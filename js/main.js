@@ -1,0 +1,834 @@
+// المنسّق: يربط منطق اللعبة بالعالم ثلاثي الأبعاد والواجهة والصوت.
+import * as THREE from 'three';
+import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
+import { GameState } from './state.js';
+import { NetworkSyncManager } from './network.js';
+import { StrategicBotAI, STYLE_NAMES } from './bot.js';
+import { slotPos, tentPos, targetPos, other, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
+import { buildWorld, buildBaseGround } from './world.js';
+import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, MATERIALS } from './models.js';
+import { Effects } from './effects.js';
+import { TacticalAudio } from './audio.js';
+import { CameraDirector } from './camera.js';
+import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store } from './ui.js';
+import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
+
+const $ = (id) => document.getElementById(id);
+const TEAM = { player: 0x3d8bff, enemy: 0xff4a3a };
+const Y_ROT = { player: 0, enemy: Math.PI };
+
+class Game {
+  constructor() {
+    this.quality = store.get('7rb.quality') || 'high';
+    const canvas = $('scene');
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality !== 'low', powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' ? 2 : 1.25));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.shadowMap.enabled = this.quality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 3000);
+    this.world = buildWorld(this.scene, this.quality);
+    this.grounds = ['player', 'enemy'].map((side) => buildBaseGround(this.scene, side, TEAM[side],
+      SLOT_LOCAL.map((_, i) => slotPos(side, i)), TENT_LOCAL.map((_, i) => tentPos(side, i))));
+    this.effects = new Effects(this.scene, this.quality);
+    this.effects.setScale(window.innerHeight);
+    this.audio = new TacticalAudio();
+    this.director = new CameraDirector(this.camera, canvas);
+    this.director.onModeChange = (m) => this.hud && this.hud.setCamMode(m);
+
+    this.satCam = new THREE.OrthographicCamera(-60, 60, 40, -40, 1, 600);
+    this.satCam.up.set(0, 0, -1);
+    this.satCam.position.set(0, 220, -136);
+    this.satCam.lookAt(0, 0, -136);
+    this.sat = null;
+
+    this.clock = new THREE.Clock();
+    this.t = 0;
+    this.lastReports = {};
+    this.newMatch();
+    this.hud = new HUD(this);
+    this.hud.setCamMode('free');
+    this.mode = 'bot';
+    this.session = null;
+    this.actSeq = 0;
+    this.setupScreen = new SetupScreen((cfg) => this.onSetupReady(cfg), this.audio, {
+      host: () => this.hostRoom(),
+      join: (code) => this.joinRoom(code),
+      leave: () => this.leaveRoom(),
+      autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
+    });
+    this.setupScreen.show(R.SETUP_SECONDS);
+    this.bindInput();
+    window.addEventListener('resize', () => this.resize());
+    this.renderer.setAnimationLoop(() => this.frame());
+    this.startBackgroundTicker();
+  }
+
+  // ---------- دورة الجولة ----------
+  newMatch() {
+    this.onlineStarted = false;
+    this.state = new GameState({ seed: Math.floor(Math.random() * 1e9) });
+    this.net = new NetworkSyncManager(this.state);
+    this.bot = null;
+    this.clearVisuals();
+    this.ended = false;
+    this.director.script = null;
+    this.director.setMode('free');
+  }
+
+  clearVisuals() {
+    if (this.slotVis) for (const side of ['player', 'enemy']) for (const v of this.slotVis[side]) this.scene.remove(v.root);
+    if (this.tentVis) for (const side of ['player', 'enemy']) for (const v of this.tentVis[side]) this.scene.remove(v.root);
+    if (this.projVis) for (const v of this.projVis.values()) this.scene.remove(v.mesh);
+    if (this.itcVis) for (const v of this.itcVis.values()) this.scene.remove(v.mesh);
+    if (this.warnVis) for (const v of this.warnVis.values()) this.scene.remove(v);
+    this.effects.emitters.clear();
+    this.projVis = new Map(); this.itcVis = new Map(); this.warnVis = new Map();
+    this.slotVis = {}; this.tentVis = {};
+    for (const side of ['player', 'enemy']) {
+      this.slotVis[side] = SLOT_LOCAL.map((_, i) => {
+        const root = new THREE.Group(); const p = slotPos(side, i);
+        root.position.set(p.x, 0.7, p.z); root.rotation.y = Y_ROT[side];
+        this.scene.add(root);
+        return { root, key: '', model: null, scaffold: null, aim: 0 };
+      });
+      this.tentVis[side] = TENT_LOCAL.map((_, i) => {
+        const root = new THREE.Group(); const p = tentPos(side, i);
+        root.position.set(p.x, 0.4, p.z); root.rotation.y = Y_ROT[side];
+        const tent = makeTent(); root.add(tent.group);
+        this.scene.add(root);
+        return { root, tent, key: '', ruins: null, star: null };
+      });
+    }
+  }
+
+  onSetupReady(cfg) {
+    if (cfg.mode !== 'online') { this.mode = 'bot'; this.begin(cfg); return true; }
+    this.applyQuality(cfg.quality);
+    if (!this.session || !this.session.peer) return false;
+    if (this.mode === 'host') {
+      this.hostCfg = cfg;
+      this.tryStartOnline();
+    } else {
+      this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });
+      this.session.send('setup', { cfg: { platforms: cfg.platforms, general: cfg.general } });
+    }
+    return false;
+  }
+
+  // ---------- غرفة الأصدقاء ----------
+  async hostRoom() {
+    this.leaveRoom();
+    const code = newRoomCode();
+    this.mode = 'host';
+    this.setupScreen.setRoom({ state: 'connecting', code, role: 'host' });
+    const sess = this.makeSession('host', code);
+    try {
+      const kind = await sess.start();
+      if (this.session !== sess) return;
+      this.setupScreen.setRoom({ state: 'waiting', code, role: 'host', kind });
+    } catch (err) {
+      if (this.session === sess) { this.session = null; this.setupScreen.setRoom({ state: 'error', text: err.message || 'تعذّر فتح الغرفة' }); }
+    }
+  }
+
+  async joinRoom(code) {
+    this.leaveRoom();
+    this.mode = 'guest';
+    this.setupScreen.setRoom({ state: 'joining', code, role: 'guest' });
+    const sess = this.makeSession('guest', code);
+    try {
+      const kind = await sess.start();
+      if (this.session !== sess) return;
+      this.setupScreen.setRoom({ state: 'joining', code, role: 'guest', kind });
+      setTimeout(() => {
+        if (this.session === sess && !sess.peer) { this.leaveRoom(); this.setupScreen.setRoom({ state: 'error', text: `ما لقيت غرفة بالكود ${code}. تأكد إن صديقك فاتحها` }); }
+      }, 9000);
+    } catch (err) {
+      if (this.session === sess) { this.session = null; this.setupScreen.setRoom({ state: 'error', text: err.message || 'تعذّر الاتصال' }); }
+    }
+  }
+
+  makeSession(role, code) {
+    const sess = new OnlineSession(role, code, {
+      onMessage: (t, m) => { if (this.session === sess) this.onNet(t, m); },
+      onPeer: () => { if (this.session === sess) this.onPeerJoined(); },
+      onLost: () => { if (this.session === sess) this.onPeerLost(); },
+    });
+    this.session = sess;
+    this.hostCfg = null; this.guestSetup = null;
+    return sess;
+  }
+
+  leaveRoom() {
+    if (this.session) this.session.close();
+    this.session = null;
+    this.hostCfg = null; this.guestSetup = null;
+  }
+
+  onPeerJoined() {
+    const sess = this.session;
+    this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role });
+    this.setupScreen.startTimer();
+    if (sess.role === 'host') sess.send('room', { autoDefense: this.setupScreen.autoValue() });
+    this.audio.buildDone();
+  }
+
+  onPeerLost() {
+    const S = this.state;
+    if (S.phase === 'setup' && !this.onlineStarted) {
+      this.leaveRoom();
+      this.setupScreen.setRoom({ state: 'error', text: this.mode === 'host' ? 'صديقك طلع من الغرفة' : 'انقطع الاتصال بصاحب الغرفة' });
+      return;
+    }
+    if (this.ended) return;
+    if (this.mode === 'host') S.finish('player', 'disconnect');
+    else this.onGameOver({ type: 'game_over', winner: 'player', reason: 'disconnect' });
+  }
+
+  onNet(t, m) {
+    const S = this.state;
+    switch (t) {
+      case 'full':
+        this.leaveRoom();
+        this.setupScreen.setRoom({ state: 'error', text: 'هالغرفة فيها لاعبين' });
+        break;
+      case 'room':
+        if (this.mode === 'guest') this.setupScreen.setAutoLocked(m.autoDefense);
+        break;
+      case 'setup':
+        if (this.mode === 'host') { this.guestSetup = m.cfg; this.tryStartOnline(); }
+        break;
+      case 'start':
+        if (this.mode === 'guest') { S.autoDefense = m.autoDefense; this.beginOnline(); }
+        break;
+      case 'snap':
+        if (this.mode === 'guest') {
+          applySnapshot(S, m.s);
+          for (const e of m.ev) this.onEvent(mirrorEvent(e));
+        }
+        break;
+      case 'action':
+        if (this.mode === 'host') {
+          const r = this.net.dispatch('enemy', m.action);
+          this.session.send('ack', { id: m.id, ok: r.ok, reason: r.reason || null });
+        }
+        break;
+      case 'ack':
+        if (this.mode === 'guest' && !m.ok) { this.hud.report(m.reason || 'ما انقبل الأمر', 'warn'); this.audio.deny(); }
+        break;
+    }
+  }
+
+  tryStartOnline() {
+    if (!this.hostCfg || !this.guestSetup) return;
+    const S = this.state;
+    S.autoDefense = this.setupScreen.autoValue();
+    let r = this.net.dispatch('player', { type: 'SETUP', platforms: this.hostCfg.platforms, general: this.hostCfg.general });
+    if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
+    if (!r.ok) { this.setupScreen.setRoom({ state: 'connected', text: r.reason }); return; }
+    this.session.send('start', { autoDefense: S.autoDefense });
+    this.beginOnline();
+  }
+
+  beginOnline() {
+    const S = this.state;
+    this.onlineStarted = true;
+    this.setupScreen.hide();
+    $('hud').classList.remove('hidden');
+    this.director.playIntro(4);
+    this.snapTimer = 0; this.outbox = [];
+    this.countdown(['3', '2', '1', 'ابدأ!'], () => {
+      if (this.mode === 'host') S.startBattle();
+      this.audio.startMusic();
+      this.hud.report(`المعركة بدأت ضد صديقك. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
+    });
+  }
+
+  begin(cfg) {
+    this.audio.unlock();
+    this.applyQuality(cfg.quality);
+    const S = this.state;
+    S.autoDefense = cfg.autoDefense;
+    this.difficulty = cfg.difficulty;
+    const r = this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });
+    if (!r.ok) { this.hud.report(r.reason, 'bad'); return; }
+    this.bot = new StrategicBotAI(S, this.net, { side: 'enemy', difficulty: cfg.difficulty, seed: Math.floor(Math.random() * 1e9) });
+    this.bot.setup();
+    $('hud').classList.remove('hidden');
+    this.director.playIntro(4);
+    this.countdown(['3', '2', '1', 'ابدأ!'], () => {
+      S.startBattle();
+      this.audio.startMusic();
+      this.hud.report(`المعركة بدأت ضد بوت ${R.BOT[cfg.difficulty].name}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
+    });
+  }
+
+  applyQuality(q) {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : 1.25));
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.world.sun.castShadow = q !== 'low';
+    this.effects.q = q === 'low' ? 0.5 : q === 'medium' ? 0.75 : 1;
+    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  countdown(words, done) {
+    const el = $('countdown');
+    el.classList.remove('hidden', 'go');
+    let i = 0;
+    const step = () => {
+      if (i >= words.length) { el.classList.add('hidden'); return; }
+      el.textContent = words[i];
+      el.classList.toggle('go', i === words.length - 1);
+      if (i < words.length - 1) this.audio.tone({ freq: 660, dur: 0.15, type: 'square', gain: 0.08 });
+      else { this.audio.tone({ freq: 990, dur: 0.4, type: 'square', gain: 0.1 }); done(); }
+      i++;
+      setTimeout(step, i === words.length ? 700 : 1000);
+    };
+    step();
+  }
+
+  // ---------- أوامر اللاعب ----------
+  act(action) {
+    if (this.mode === 'guest') return this.guestAct(action);
+    const r = this.net.dispatch('player', action);
+    if (!r.ok) { this.hud.report(r.reason, 'warn'); this.audio.deny(); }
+    else if (action.type !== 'LAUNCH' && action.type !== 'INTERCEPT') this.audio.click();
+    return r;
+  }
+
+  guestAct(action) {
+    const S = this.state;
+    if (!this.session || S.phase !== 'battle') { this.hud.report('الجولة مو شغالة', 'warn'); return { ok: false }; }
+    if (action.type === 'LAUNCH') {
+      const c = S.canLaunch('player', action.kind);
+      if (!c.ok) { this.hud.report(c.reason, 'warn'); this.audio.deny(); return c; }
+      if (!S.validTarget('player', action.target)) { this.hud.report('الهدف غير صالح', 'warn'); this.audio.deny(); return { ok: false }; }
+    }
+    this.session.send('action', { id: ++this.actSeq, action });
+    if (action.type !== 'LAUNCH' && action.type !== 'INTERCEPT') this.audio.click();
+    return { ok: true };
+  }
+
+  setCameraMode(key) {
+    this.audio.click();
+    if (key === 'follow') { if (!this.director.cycleFollow()) this.hud.report('ما عندك سلاح بالجو الحين', 'warn'); return; }
+    this.director.setMode(key);
+  }
+
+  bindInput() {
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') { this.closeSatellite(); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); return; }
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= 6 && this.state.phase !== 'setup') {
+        const keys = ['free', 'mybase', 'enemy', 'field', 'follow', 'cine'];
+        this.setCameraMode(keys[n - 1]);
+      }
+      if (this.state.phase === 'battle' && !this.sat) {
+        if (e.key === 'q' || e.key === 'ض') this.openSatellite('MISSILE');
+        if (e.key === 'e' || e.key === 'ث') this.openSatellite('DRONE');
+      }
+    });
+    $('sat-close').onclick = () => this.closeSatellite();
+    $('sat-cancel').onclick = () => this.closeSatellite();
+    $('btn-surrender').onclick = () => {
+      if (this.state.phase !== 'battle') return;
+      this.closeSatellite();
+      $('confirm').classList.remove('hidden');
+    };
+    $('confirm-no').onclick = () => $('confirm').classList.add('hidden');
+    $('confirm-yes').onclick = () => { $('confirm').classList.add('hidden'); this.act({ type: 'SURRENDER' }); };
+  }
+
+  // ---------- القمر الصناعي ----------
+  openSatellite(kind) {
+    const c = this.state.canLaunch('player', kind);
+    if (!c.ok) { this.hud.report(c.reason + (c.wait ? ` (${c.wait.toFixed(1)}ث)` : ''), 'warn'); this.audio.deny(); return; }
+    this.audio.click();
+    this.sat = { kind, selected: null, markers: [] };
+    $('satellite').classList.remove('hidden');
+    $('sat-target').innerHTML = `اضغط على هدف لل${kind === 'MISSILE' ? 'صاروخ' : 'مسيّرة'} مرة عشان تحدده، ومرة ثانية عشان تطلق`;
+    const box = $('sat-markers');
+    box.innerHTML = '';
+    for (let i = 0; i < SLOT_LOCAL.length; i++) this.sat.markers.push(this.makeMarker(box, { kind: 'slot', index: i }));
+    for (let i = 0; i < TENT_LOCAL.length; i++) this.sat.markers.push(this.makeMarker(box, { kind: 'tent', index: i }));
+  }
+
+  makeMarker(box, target) {
+    const el = document.createElement('div');
+    el.className = 'mk' + (target.kind === 'tent' ? ' tentmk' : '');
+    el.innerHTML = '<span></span>';
+    // ضغطة أولى: تحديد الهدف (أصفر). ضغطة ثانية على نفس الهدف: إطلاق (أحمر) والخريطة تتسكر لحالها
+    el.onclick = () => {
+      const sat = this.sat;
+      if (!sat || sat.firing) return;
+      if (!this.state.validTarget('player', target)) { this.audio.deny(); return; }
+      if (sat.selected !== target) {
+        sat.selected = target;
+        for (const m of sat.markers) m.el.classList.toggle('armed', m.target === target);
+        this.audio.lock();
+        $('sat-target').innerHTML = `الهدف: <b>${this.targetName('enemy', target)}</b> · اضغط عليه مرة ثانية للإطلاق`;
+        return;
+      }
+      const r = this.act({ type: 'LAUNCH', kind: sat.kind, target });
+      if (!r.ok) return;
+      sat.firing = true;
+      el.classList.remove('armed');
+      el.classList.add('fired');
+      $('sat-target').innerHTML = `<b>تم الإطلاق</b> على ${this.targetName('enemy', target)}`;
+      setTimeout(() => { if (this.sat === sat) this.closeSatellite(); }, 550);
+    };
+    box.appendChild(el);
+    return { el, target, label: el.querySelector('span') };
+  }
+
+  targetName(side, target) {
+    if (target.kind === 'tent') return TENT_NAMES[target.index];
+    const s = this.state.sides[side].slots[target.index];
+    return `${s.type ? TYPE_INFO[s.type].name : 'خانة'} (خانة ${target.index + 1})`;
+  }
+
+  closeSatellite() {
+    if (!this.sat) return;
+    this.sat = null;
+    $('satellite').classList.add('hidden');
+  }
+
+  updateSatellite() {
+    const sat = this.sat;
+    if (!sat) return;
+    const rect = $('sat-view').getBoundingClientRect();
+    const aspect = rect.width / rect.height;
+    const halfW = 64, halfH = halfW / aspect;
+    const c = this.satCam;
+    c.left = -halfW; c.right = halfW; c.top = halfH; c.bottom = -halfH; c.updateProjectionMatrix();
+    const S = this.state, foe = S.sides.enemy, known = S.sides.player.knowledge.tents;
+    const v = new THREE.Vector3();
+    for (const m of sat.markers) {
+      const p = targetPos('enemy', m.target);
+      v.set(p.x, 1, p.z).project(c);
+      m.el.style.left = `${(v.x + 1) / 2 * rect.width}px`;
+      m.el.style.top = `${(1 - v.y) / 2 * rect.height}px`;
+      let label = '', show = true, dead = false;
+      if (m.target.kind === 'slot') {
+        const s = foe.slots[m.target.index];
+        if (s.status === 'empty' || s.status === 'locked') show = false;
+        else if (s.status === 'ruins') { dead = true; label = `${m.target.index + 1} · ركام`; }
+        else label = `${m.target.index + 1} · ${TYPE_INFO[s.type].short}${s.status === 'building' ? ' (تنبني)' : ''}`;
+      } else {
+        const t = foe.tents[m.target.index];
+        dead = t.destroyed;
+        label = `${TENT_NAMES[m.target.index]}${t.destroyed ? ' · مدمّرة' : known[m.target.index] === 'survived' ? ' · صمدت' : ''}`;
+      }
+      m.el.classList.toggle('hidden', !show);
+      m.el.classList.toggle('dead', dead);
+      if (m.label.textContent !== label) m.label.textContent = label;
+      if (dead && sat.selected === m.target && !sat.firing) { sat.selected = null; m.el.classList.remove('armed'); $('sat-target').textContent = 'الهدف تدمّر، اختر هدف ثاني'; }
+    }
+    const clock = new Date();
+    $('sat-clock').textContent = `${clock.toISOString().slice(11, 19)} UTC · ALT 412KM`;
+    if (Math.floor(this.t * 20) % 2 === 0) this.hud.drawNoise();
+  }
+
+  renderSatellite() {
+    if (!this.sat) return;
+    const rect = $('sat-view').getBoundingClientRect();
+    const r = this.renderer;
+    const y = window.innerHeight - rect.bottom;
+    r.setScissorTest(true);
+    r.setViewport(rect.left, y, rect.width, rect.height);
+    r.setScissor(rect.left, y, rect.width, rect.height);
+    const fog = this.scene.fog; this.scene.fog = null;
+    r.render(this.scene, this.satCam);
+    this.scene.fog = fog;
+    r.setScissorTest(false);
+    r.setViewport(0, 0, window.innerWidth, window.innerHeight);
+  }
+
+  // ---------- الإطار ----------
+  frame() {
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.t += dt;
+    const S = this.state;
+    this.logicStep(dt);
+    this.syncVisuals(dt);
+    this.effects.update(dt);
+    this.world.update(dt, this.t);
+    for (const g of this.grounds) g.update(this.t);
+    this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
+    this.director.update(dt);
+    if (S.phase !== 'setup') this.hud.update(dt, this.t);
+    this.updateSatellite();
+    this.audio.tickMusic();
+    this.renderer.render(this.scene, this.camera);
+    this.renderSatellite();
+  }
+
+  // منطق اللعبة لوحده (بدون رسم)، عشان يقدر يشتغل حتى لو التبويب مخفي
+  logicStep(dt) {
+    const S = this.state;
+    this.lastLogic = performance.now();
+    let left = dt * (this.speed || 1); // speed للاختبار بس
+    if (this.mode === 'guest') S.predict(dt);
+    else {
+      while (left > 1e-6) {
+        const step = Math.min(0.05, left); left -= step;
+        if (S.phase === 'battle') { if (this.bot && this.mode === 'bot') this.bot.update(step); S.update(step); }
+        else if (S.phase === 'over') S.update(step);
+      }
+    }
+    const events = S.drainEvents();
+    for (const e of events) this.onEvent(e);
+    if (this.mode === 'host' && this.session && this.onlineStarted) {
+      this.outbox.push(...eventsForGuest(events));
+      this.snapTimer += dt;
+      const urgent = events.some((e) => e.type === 'game_over');
+      if ((this.snapTimer >= 0.2 || urgent) && S.phase !== 'setup') {
+        this.snapTimer = 0;
+        this.session.send('snap', { s: makeSnapshot(S), ev: this.outbox });
+        this.outbox = [];
+      }
+    }
+  }
+
+  // لو صاحب الغرفة غيّر التبويب، المتصفح يوقف الرسم، فنكمل منطق الجولة كل ثانية عشان صديقه ما يتجمد
+  startBackgroundTicker() {
+    setInterval(() => {
+      if (this.mode !== 'host' || !this.onlineStarted) return;
+      const gap = (performance.now() - (this.lastLogic || 0)) / 1000;
+      if (gap > 0.5) this.logicStep(Math.min(2, gap));
+    }, 1000);
+  }
+
+  resize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.effects.setScale(window.innerHeight);
+  }
+
+  audioDist(pos) { return Math.min(1, this.camera.position.distanceTo(new THREE.Vector3(pos.x, pos.y, pos.z)) / 420); }
+
+  // ---------- مزامنة المجسمات ----------
+  syncVisuals(dt) {
+    const S = this.state;
+    for (const side of ['player', 'enemy']) {
+      const sd = S.sides[side];
+      sd.slots.forEach((s, i) => this.syncSlot(side, i, s, dt));
+      sd.tents.forEach((t, i) => this.syncTent(side, i, t));
+    }
+    // الأسلحة بالجو
+    const alive = new Set();
+    for (const p of S.projectiles) {
+      alive.add(p.id);
+      let v = this.projVis.get(p.id);
+      if (!v) v = this.addProjectile(p);
+      const m = v.mesh;
+      m.position.set(p.pos.x, p.pos.y, p.pos.z);
+      const dx = p.pos.x - p.prev.x, dy = p.pos.y - p.prev.y, dz = p.pos.z - p.prev.z;
+      const len = Math.hypot(dx, dy, dz);
+      if (len > 1e-4) { v.dir.set(dx / len, dy / len, dz / len); }
+      if (p.state === 'crashing') {
+        if (!v.burning) this.burn(v);
+        m.lookAt(m.position.x - v.dir.x, m.position.y - v.dir.y, m.position.z - v.dir.z);
+        m.rotateZ(p.crash.spin); m.rotateX(Math.sin(p.crash.spin) * 0.6);
+        this.effects.trail('BURNING', p.pos, p.prev);
+      } else {
+        m.lookAt(m.position.x - v.dir.x, m.position.y - v.dir.y, m.position.z - v.dir.z);
+        if (p.kind === 'MISSILE') { this.effects.trail('MISSILE', p.pos, p.prev); if (m.userData.glow) m.userData.glow.scale.z = 1.5 + Math.random(); }
+        else { this.effects.trail('DRONE', p.pos, p.prev); if (m.userData.prop) m.userData.prop.rotation.z += dt * 50; m.rotateZ(Math.sin(this.t * 3 + p.id) * 0.15); }
+      }
+    }
+    for (const [id, v] of this.projVis) if (!alive.has(id)) { this.scene.remove(v.mesh); this.projVis.delete(id); }
+
+    const aliveI = new Set();
+    for (const itc of S.interceptors) {
+      aliveI.add(itc.id);
+      let v = this.itcVis.get(itc.id);
+      if (!v) { const mesh = makeInterceptor(); this.scene.add(mesh); v = { mesh, dir: new THREE.Vector3(0, 1, 0) }; this.itcVis.set(itc.id, v); }
+      v.mesh.position.set(itc.pos.x, itc.pos.y, itc.pos.z);
+      const dx = itc.pos.x - itc.prev.x, dy = itc.pos.y - itc.prev.y, dz = itc.pos.z - itc.prev.z;
+      const len = Math.hypot(dx, dy, dz);
+      if (len > 1e-4) v.dir.set(dx / len, dy / len, dz / len);
+      v.mesh.lookAt(v.mesh.position.x - v.dir.x, v.mesh.position.y - v.dir.y, v.mesh.position.z - v.dir.z);
+      this.effects.trail('ITC', itc.pos, itc.prev);
+    }
+    for (const [id, v] of this.itcVis) if (!aliveI.has(id)) { this.scene.remove(v.mesh); this.itcVis.delete(id); }
+
+    // علامة تحذير تحت أهدافنا لما الرادار مستوى 3
+    const info = S.radarInfo('player');
+    const warnAlive = new Set();
+    if (info >= 2) for (const p of S.threatsFor('player')) {
+      warnAlive.add(p.id);
+      let w = this.warnVis.get(p.id);
+      if (!w) { w = makeMarker(0xff3b2e); this.scene.add(w); this.warnVis.set(p.id, w); }
+      w.position.set(p.to.x, 1.2, p.to.z);
+      const k = 1 + Math.sin(this.t * 8) * 0.12; w.scale.set(k, k, k);
+    }
+    for (const [id, w] of this.warnVis) if (!warnAlive.has(id)) { this.scene.remove(w); this.warnVis.delete(id); }
+  }
+
+  addProjectile(p) {
+    const mesh = p.kind === 'MISSILE' ? makeMissile(TEAM[p.owner]) : makeDroneMesh(TEAM[p.owner], 1.4);
+    mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.scene.add(mesh);
+    const v = { mesh, kind: p.kind, owner: p.owner, dir: new THREE.Vector3(0, 0, -1), burning: false };
+    this.projVis.set(p.id, v);
+    return v;
+  }
+
+  burn(v) {
+    v.burning = true;
+    v.mesh.traverse((o) => { if (o.isMesh && o.material !== MATERIALS.charred && !o.material.isMeshBasicMaterial) o.material = MATERIALS.charred; });
+    if (v.mesh.userData.glow) v.mesh.userData.glow.material.color.set(0xff5010);
+  }
+
+  syncSlot(side, i, s, dt) {
+    const vis = this.slotVis[side][i];
+    const key = `${s.status}:${s.type}:${s.uid}`;
+    const ekey = `${side}-slot-${i}`;
+    if (vis.key !== key) {
+      vis.key = key;
+      vis.root.clear();
+      vis.model = null; vis.scaffold = null;
+      if (s.status === 'active') { vis.model = makePlatform(s.type, TEAM[side]); vis.root.add(vis.model.group); }
+      else if (s.status === 'building') { vis.scaffold = makeScaffold(); vis.root.add(vis.scaffold.group); }
+      else if (s.status === 'ruins') vis.root.add(makeRuins(1));
+      if (s.status === 'ruins') this.effects.setEmitter(ekey, { ...slotPos(side, i), y: 1 }, 1);
+      else this.effects.setEmitter(ekey, null);
+    }
+    if (s.status === 'active' && s.hp < R.PLATFORM_HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { ...slotPos(side, i), y: 2 }, 0.4);
+    if (vis.scaffold) {
+      const k = 1 - s.buildLeft / R.BUILD_SECONDS;
+      vis.scaffold.inner.scale.y = Math.max(0.05, k);
+      vis.scaffold.lamp.visible = Math.floor(this.t * 3) % 2 === 0;
+    }
+    const m = vis.model;
+    if (!m) return;
+    const S = this.state;
+    const blink = Math.floor(this.t * 2.5) % 2 === 0;
+    if (m.kind === 'RADAR') {
+      m.parts.head.rotation.y += dt * 1.6;
+      m.parts.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
+    } else if (m.kind === 'AIR_DEFENSE') {
+      const threats = S.projectiles.filter((p) => p.owner !== side && p.state === 'flying' && p.detected);
+      const sp = slotPos(side, i);
+      let target = null, bd = 1e9;
+      for (const p of threats) { const d = Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z); if (d < bd) { bd = d; target = p; } }
+      let yaw = Math.sin(this.t * 0.4 + i) * 0.6, pitch = 0.55;
+      if (target) {
+        const dx = target.pos.x - sp.x, dz = target.pos.z - sp.z;
+        yaw = Math.atan2(-dx, -dz) - Y_ROT[side];
+        pitch = Math.min(1.2, Math.max(0.3, Math.atan2(target.pos.y, Math.hypot(dx, dz)) + 0.3));
+      }
+      let d = yaw - vis.aim; d = Math.atan2(Math.sin(d), Math.cos(d));
+      vis.aim += d * Math.min(1, dt * 4);
+      m.parts.turret.rotation.y = vis.aim;
+      m.parts.elev.rotation.x += (pitch - m.parts.elev.rotation.x) * Math.min(1, dt * 3);
+      m.parts.tubes.forEach((tb, k) => { const on = k < s.ready; if (tb.material !== (on ? tb.userData.on : tb.userData.off)) tb.material = on ? tb.userData.on : tb.userData.off; });
+      m.parts.lamp.visible = s.ready > 0 || blink;
+    } else {
+      const kind = m.kind === 'MISSILE_LAUNCHER' ? 'MISSILE' : 'DRONE';
+      const mag = S.sides[side].mags[kind];
+      const ready = s.cooldown <= 0 && mag.ammo > 0 && mag.restockLeft <= 0;
+      const want = ready ? (kind === 'MISSILE' ? 0.95 : 0.28) : 0.08;
+      m.parts.pivot.rotation.x += (want - m.parts.pivot.rotation.x) * Math.min(1, dt * 2.5);
+      const ammoVis = kind === 'MISSILE' ? m.parts.missile : m.parts.drone;
+      ammoVis.visible = ready || (s.cooldown < 1.5 && mag.ammo > 0 && mag.restockLeft <= 0);
+      m.parts.lamp.material.emissive.setHex(ready ? 0x40ff70 : mag.restockLeft > 0 ? 0xffa020 : 0xff4030);
+      m.parts.lamp.visible = ready || blink;
+      if (m.parts.rack) m.parts.rack.visible = mag.ammo > 1;
+    }
+  }
+
+  syncTent(side, i, t) {
+    const vis = this.tentVis[side][i];
+    const key = `${t.destroyed}:${t.damaged}`;
+    if (vis.key !== key) {
+      vis.key = key;
+      const ekey = `${side}-tent-${i}`;
+      if (t.destroyed) {
+        vis.tent.group.visible = false;
+        if (!vis.ruins) { vis.ruins = makeRuins(0.8); vis.root.add(vis.ruins); }
+        this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 1 }, 0.8);
+      } else if (t.damaged) this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 3 }, 0.35);
+    }
+    if (side === 'player' && !vis.star && this.state.sides.player.ready && this.state.sides.player.general === i) {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xf2c14e, emissiveIntensity: 0.8 }));
+      star.position.set(0, 7.2, 0);
+      vis.root.add(star); vis.star = star;
+    }
+    if (vis.star) { vis.star.rotation.y += 0.03; vis.star.position.y = 7.2 + Math.sin(this.t * 2) * 0.3; vis.star.visible = !t.destroyed; }
+  }
+
+  // ---------- الأحداث ----------
+  rateLimited(key, sec) {
+    const last = this.lastReports[key] || -99;
+    if (this.t - last < sec) return true;
+    this.lastReports[key] = this.t;
+    return false;
+  }
+
+  onEvent(e) {
+    const S = this.state;
+    const H = this.hud;
+    switch (e.type) {
+      case 'launch': {
+        const p = e.proj;
+        const dir = { x: p.to.x - p.from.x, z: p.to.z - p.from.z };
+        const l = Math.hypot(dir.x, dir.z) || 1;
+        this.effects.launchBurst(p.from, { x: dir.x / l, z: dir.z / l });
+        const d = this.audioDist(p.from);
+        if (p.kind === 'MISSILE') this.audio.launchMissile(d); else this.audio.launchDrone(d);
+        if (p.owner === 'player') {
+          this.director.cineEvent('launch', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
+        }
+        break;
+      }
+      case 'detected':
+        if (e.side === 'player') {
+          this.audio.radarPing();
+          if (!this.rateLimited('detect', 7)) { this.audio.siren(); H.report('⚠ رصد تهديد قادم!', 'bad'); }
+        }
+        break;
+      case 'intercept_launch': {
+        const pos = e.itc.from;
+        this.effects.launchBurst(pos, { x: 0, z: 0 });
+        this.audio.launchInterceptor(this.audioDist(pos));
+        break;
+      }
+      case 'intercept_hit': {
+        const p = e.proj;
+        this.effects.airBurst(p.pos, 0.9);
+        this.audio.airBurst(this.audioDist(p.pos));
+        const bounty = p.kind === 'MISSILE' ? R.BOUNTY.INTERCEPT_MISSILE : R.BOUNTY.INTERCEPT_DRONE;
+        if (e.itc.owner === 'player') {
+          H.report(`✅ تم اعتراض ${KIND_NAME[p.kind]} (+${bounty}⚡)${p.kind === 'MISSILE' ? ' · المعنويات +1%' : ''}`, 'good');
+          this.director.cineEvent('intercept', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
+        } else if (!this.rateLimited('eic', 2)) H.report(`دفاع العدو أسقط ${KIND_SHORT[p.kind]} حقنا`, 'warn');
+        break;
+      }
+      case 'intercept_miss':
+        if (e.itc) { this.effects.airBurst(e.itc.pos, 0.5); this.audio.airBurst(Math.min(1, this.audioDist(e.itc.pos) + 0.2)); }
+        if (e.itc && e.itc.owner === 'player' && e.proj && e.proj.state === 'flying' && !this.rateLimited('miss', 3)) H.report('❌ صاروخ الاعتراض أخطأ، التهديد مكمّل', 'warn');
+        break;
+      case 'crash_ground':
+        this.effects.explosion(e.proj.pos, 0.55);
+        this.audio.explosion(this.audioDist(e.proj.pos), 0.6);
+        break;
+      case 'impact': this.onImpact(e); break;
+      case 'build_start':
+        if (e.side === 'player') H.report(`🏗 بدأ بناء ${TYPE_INFO[e.ptype].name} في الخانة ${e.slot + 1}`, 'info');
+        break;
+      case 'build_done':
+        if (e.side === 'player') { this.audio.buildDone(); H.report(`✅ ${TYPE_INFO[e.ptype].name} جاهزة في الخانة ${e.slot + 1}`, 'good'); }
+        break;
+      case 'restock_start':
+        if (e.side === 'player') H.report(`🔄 بدأت تعبئة مخزن ${e.kind === 'MISSILE' ? 'الصواريخ' : 'المسيّرات'}`, 'info');
+        break;
+      case 'restock_done':
+        if (e.side === 'player') { this.audio.buildDone(); H.report(`📦 مخزن ${e.kind === 'MISSILE' ? 'الصواريخ' : 'المسيّرات'} مليان`, 'good'); }
+        break;
+      case 'upgrade':
+        if (e.side === 'player') { this.audio.cash(); H.report('⬆ تمت الترقية', 'good'); }
+        break;
+      case 'fortify':
+        if (e.side === 'player') { this.audio.cash(); H.report(`🛡 تحصّنت ${TENT_NAMES[e.tent]}`, 'good'); }
+        break;
+      case 'expand':
+        if (e.side === 'player') H.report('🧱 توسّعت القاعدة، صار عندك خانة سابعة', 'good');
+        break;
+      case 'double_income':
+        this.audio.horn(); this.audio.intensifyMusic();
+        H.report('⚡ آخر 3 دقايق: الدخل مضاعف!', 'warn');
+        break;
+      case 'game_over': this.onGameOver(e); break;
+    }
+  }
+
+  onImpact(e) {
+    const p = e.proj, H = this.hud;
+    const pos = p.to;
+    const big = p.kind === 'MISSILE' ? 1.3 : 0.8;
+    this.effects.explosion({ x: pos.x, y: 1, z: pos.z }, big);
+    const d = this.audioDist(pos);
+    this.audio.explosion(d, big);
+    if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind === 'MISSILE' ? 2.2 : 1.2);
+    if (e.result === 'late') return;
+    const mine = p.owner === 'player';
+    const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';
+    const pn = e.ptype ? TYPE_INFO[e.ptype].name : '';
+    if (mine) {
+      this.director.cineEvent('impact', () => pos, 2.6);
+      switch (e.result) {
+        case 'platform': H.report(`💥 إصابة مباشرة! دمّرت ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); this.audio.cash(); break;
+        case 'platform_damaged': H.report(`🔥 أصبت ${pn} للعدو وتضررت`, 'good'); break;
+        case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
+        case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
+        case 'general': H.report('🎯 أصبت القائد!', 'good'); break;
+        case 'ruins': H.report('الهدف كان مدمّر من قبل', 'info'); break;
+      }
+    } else {
+      switch (e.result) {
+        case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+        case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+        case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله القائد مو فيها`, 'bad'); break;
+        case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
+        case 'general': H.report('☠ انضرب القائد!', 'bad'); break;
+      }
+    }
+  }
+
+  onGameOver(e) {
+    if (this.ended) return;
+    this.ended = true;
+    this.closeSatellite();
+    this.audio.stopMusic();
+    const S = this.state;
+    const won = e.winner === 'player', draw = !e.winner;
+    if (e.reason === 'general') {
+      const loser = other(e.winner);
+      const tp = tentPos(loser, e.tent);
+      this.effects.explosion({ x: tp.x, y: 1, z: tp.z }, 1.6);
+      this.director.playEnding({ x: tp.x, y: 2, z: tp.z });
+    } else this.director.playEnding({ x: 0, y: 5, z: won ? -130 : 130 });
+    setTimeout(() => { if (won) this.audio.victory(); else this.audio.defeat(); }, 900);
+    const me = S.sides.player, foe = S.sides.enemy;
+    const reason = e.reason === 'general'
+      ? (won ? `ضربت خيمة قائد العدو (${TENT_NAMES[e.tent]})` : `العدو ضرب خيمة قائدك (${TENT_NAMES[e.tent]})`)
+      : e.reason === 'surrender' ? (won ? 'العدو استسلم' : 'استسلمت')
+      : e.reason === 'disconnect' ? (won ? 'خصمك طلع من الجولة' : 'انقطع اتصالك بالجولة')
+      : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`
+        : `خلص الوقت والمعنويات متساوية (${Math.round(me.morale)}%)`;
+    const vs = this.mode === 'bot' && this.bot ? ` أسلوب البوت: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ' جولة أونلاين مع صديق.' : '';
+    setTimeout(() => {
+      $('hud').classList.add('hidden');
+      showResult({
+        title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
+        cls: draw ? 'draw' : won ? 'win' : 'lose',
+        reason: `${reason}.${vs}`,
+        stats: [
+          ['ضرباتك اللي وصلت', me.stats.hits], ['اعتراضاتك', me.stats.intercepts], ['أطلقت', me.stats.launched],
+          ['ضربات العدو', foe.stats.hits], ['فلوس كسبتها', Math.round(me.stats.earned)], ['مدة الجولة', `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}`],
+        ],
+        onAgain: () => {
+          this.leaveRoom();
+          this.mode = 'bot';
+          this.newMatch();
+          this.setupScreen.setRoom({ state: 'idle' });
+          this.setupScreen.show(R.SETUP_SECONDS);
+        },
+      });
+    }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);
+  }
+}
+
+window.game = new Game();
