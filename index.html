@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>حرب القواعد 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+
+  <!-- واجهة المعركة -->
+  <div id="hud" class="hidden">
+    <header id="topbar">
+      <div class="money" title="فلوسك">
+        <span class="bolt">⚡</span><span id="money">0</span>
+        <em id="income"></em>
+        <button id="btn-surrender" class="btn small ghost surrender" title="تنحسب عليك خسارة">🏳 استسلام</button>
+      </div>
+      <div class="clock">
+        <div id="timer">8:00</div>
+        <div id="phase-label"></div>
+      </div>
+      <div class="morale">
+        <div class="mbar ours"><label>معنوياتنا</label><div class="track"><i id="morale-ours"></i></div><b id="morale-ours-v">100%</b></div>
+        <div class="mbar theirs"><label>معنويات العدو</label><div class="track"><i id="morale-theirs"></i></div><b id="morale-theirs-v">100%</b></div>
+      </div>
+    </header>
+
+    <section id="attack-panel" class="panel">
+      <h3>الهجوم</h3>
+      <div id="weapons"></div>
+      <div id="attack-upgrades" class="upg-list"></div>
+    </section>
+
+    <section id="defense-panel" class="panel">
+      <h3>الدفاع الجوي <span id="auto-badge" class="badge"></span></h3>
+      <div class="radar-wrap">
+        <canvas id="radar" width="460" height="460"></canvas>
+        <div id="radar-range"></div>
+      </div>
+      <div id="threat-list"></div>
+      <div id="batteries"></div>
+      <div id="defense-upgrades" class="upg-list"></div>
+    </section>
+
+    <section id="base-panel" class="panel">
+      <div class="row-title">قاعدتي <small>اضغط على خانة فاضية أو ركام عشان تبني</small></div>
+      <div id="slots"></div>
+      <div class="row-title">الخيام <small>تقدر تحصّن 3 خيام، والتحصين ما ينشاف</small></div>
+      <div id="tents"></div>
+    </section>
+
+    <nav id="cam-modes"></nav>
+    <div id="feed"></div>
+    <div id="popover" class="hidden"></div>
+  </div>
+
+  <!-- القمر الصناعي -->
+  <div id="satellite" class="hidden">
+    <div class="sat-box">
+      <div class="sat-head">
+        <span class="sat-name">قمر الاستطلاع 1</span>
+        <span class="live"><i></i>مباشر</span>
+        <span id="sat-clock" class="sat-clock"></span>
+        <button id="sat-close" class="icon-btn" title="إغلاق">✕</button>
+      </div>
+      <div id="sat-view">
+        <div class="sat-grid"></div>
+        <canvas id="sat-noise" width="256" height="256"></canvas>
+        <div class="sat-compass">ش ▲</div>
+        <div class="sat-scale"><i></i>20 كم</div>
+        <div class="sat-coords top">N 24°41′ · E 46°42′</div>
+        <div id="sat-markers"></div>
+      </div>
+      <div class="sat-foot">
+        <div id="sat-target">اختر هدف من الصورة</div>
+        <div class="sat-actions">
+          <button id="sat-cancel" class="btn ghost">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- شاشة التجهيز -->
+  <div id="setup" class="screen">
+    <div class="setup-card">
+      <div class="brand">
+        <h1>حرب القواعد <span>3D</span></h1>
+        <p>جهّز قاعدتك قبل المعركة</p>
+      </div>
+      <div id="setup-mode" class="seg mode-seg"></div>
+      <div id="online-panel" class="online-panel hidden">
+        <div class="room-actions">
+          <button id="room-host" class="btn primary">افتح غرفة</button>
+          <span class="or">أو</span>
+          <input id="room-code" inputmode="numeric" maxlength="5" placeholder="كود الغرفة" autocomplete="off" />
+          <button id="room-join" class="btn">ادخل</button>
+        </div>
+        <div id="room-status" class="room-status"></div>
+      </div>
+      <div class="setup-grid">
+        <div class="setup-col">
+          <h4>منصاتك الأربع <small>أقصى شي منصتين من نفس النوع</small></h4>
+          <div id="setup-slots"></div>
+          <h4>خيمة القائد <small>خصمك ما يعرف وينه</small></h4>
+          <div id="setup-tents"></div>
+        </div>
+        <div class="setup-col">
+          <div id="diff-wrap">
+            <h4>الخصم</h4>
+            <div id="setup-difficulty" class="seg"></div>
+          </div>
+          <h4>الدفاع الآلي</h4>
+          <label class="toggle"><input type="checkbox" id="setup-auto" checked /><span></span><b>شغال للطرفين</b></label>
+          <p class="hint">إذا طفيته، تصد بنفسك من الرادار، والبوت بعد يصد بنفسه.</p>
+          <h4>جودة الجرافيكس</h4>
+          <div id="setup-quality" class="seg"></div>
+          <div class="setup-misc">
+            <label class="check"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
+            <button id="btn-audio-test" class="btn ghost small">🔊 اختبار الصوت</button>
+          </div>
+        </div>
+      </div>
+      <div id="setup-error" class="error"></div>
+      <div class="setup-foot">
+        <div class="setup-timer"><span id="setup-countdown">60</span> ثانية</div>
+        <button id="setup-ready" class="btn primary big">جاهز</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm" class="screen hidden">
+    <div class="confirm-card">
+      <h3>متأكد تبي تستسلم؟</h3>
+      <p>تنحسب عليك خسارة، وترجع لشاشة التجهيز.</p>
+      <div class="confirm-actions">
+        <button id="confirm-no" class="btn ghost">لا، أكمل</button>
+        <button id="confirm-yes" class="btn danger">نعم، استسلم</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="countdown" class="hidden"></div>
+
+  <!-- النتيجة -->
+  <div id="result" class="screen hidden">
+    <div class="result-card">
+      <h1 id="result-title"></h1>
+      <p id="result-reason"></p>
+      <div id="result-stats"></div>
+      <button id="result-again" class="btn primary big">جولة جديدة</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+          integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+          crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
