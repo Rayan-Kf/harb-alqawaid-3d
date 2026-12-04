@@ -1,0 +1,578 @@
+// منطق اللعبة كامل، بدون رسم. يشتغل في المتصفح وفي Node للاختبار.
+import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
+import { slotPos, tentPos, targetPos, baseCenter, dist2D, other } from './layout.js';
+
+export function makeRng(seed = 12345) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const KIND_OF = { MISSILE_LAUNCHER: 'MISSILE', DRONE_PAD: 'DRONE' };
+const LAUNCHER_OF = { MISSILE: TYPES.MISSILE_LAUNCHER, DRONE: TYPES.DRONE_PAD };
+
+function newSide(name) {
+  const slots = [];
+  for (let i = 0; i < R.SLOTS + R.EXPANSION_SLOTS; i++) {
+    slots.push({
+      index: i, type: null, status: i < R.SLOTS ? 'empty' : 'locked',
+      buildLeft: 0, cooldown: 0, ready: 0, reloadT: 0, hp: 0,
+      destroyed: false, rebuilt: false, uid: 0,
+    });
+  }
+  const tents = [];
+  for (let i = 0; i < R.TENTS; i++) tents.push({ index: i, level: 0, hp: R.TENT_HP[0], maxHp: R.TENT_HP[0], damaged: false, destroyed: false });
+  return {
+    name, money: R.ECONOMY.START, morale: R.MORALE.START, general: 0, ready: false,
+    slots, tents, expanded: false,
+    radarLevel: 0, batteryCap: 0, batteryReload: 0, launchSpeed: 0,
+    mags: {
+      MISSILE: { level: 0, ammo: R.MAGAZINE.START.MISSILE, restockLeft: 0 },
+      DRONE: { level: 0, ammo: R.MAGAZINE.START.DRONE, restockLeft: 0 },
+    },
+    stats: { launched: 0, hits: 0, intercepts: 0, interceptorsFired: 0, earned: 0, spent: 0 },
+    knowledge: { tents: [null, null, null, null, null] }, // وش يعرف هالطرف عن خيام خصمه
+  };
+}
+
+export class GameState {
+  constructor({ seed = Date.now() % 1e9, autoDefense = true } = {}) {
+    this.rng = makeRng(seed);
+    this.time = 0;
+    this.phase = 'setup';
+    this.autoDefense = autoDefense;
+    this.sides = { player: newSide('player'), enemy: newSide('enemy') };
+    this.projectiles = [];
+    this.interceptors = [];
+    this.nextId = 1;
+    this.events = [];
+    this.winner = null;
+    this.endReason = null;
+    this.incomeAcc = 0;
+  }
+
+  emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
+  drainEvents() { const e = this.events; this.events = []; return e; }
+
+  // ---------- معلومات ----------
+  countType(side, type) {
+    return this.sides[side].slots.filter((s) => s.type === type && (s.status === 'active' || s.status === 'building')).length;
+  }
+  activeOf(side, type) { return this.sides[side].slots.filter((s) => s.type === type && s.status === 'active'); }
+  batteryCapacity(side) { return R.BATTERY.CAPACITY[this.sides[side].batteryCap]; }
+  batteryReloadTime(side) { return R.BATTERY.RELOAD[this.sides[side].batteryReload]; }
+  radarRange(side) {
+    if (this.activeOf(side, TYPES.RADAR).length === 0) return R.RADAR.OPTICAL_RANGE;
+    return R.RADAR.RANGE[this.sides[side].radarLevel];
+  }
+  // وش يقدر يعرف هالطرف عن التهديد: 0 مجهول، 1 النوع، 2 النوع والهدف
+  radarInfo(side) {
+    if (this.activeOf(side, TYPES.RADAR).length === 0) return 0;
+    return this.sides[side].radarLevel;
+  }
+  launchCooldown(side, kind) {
+    return R.WEAPONS[kind].cooldown * (this.sides[side].launchSpeed ? R.LAUNCH_SPEED_FACTOR : 1);
+  }
+  magCapacity(side, kind) { return R.MAGAZINE[kind].capacity[this.sides[side].mags[kind].level]; }
+  refillPrice(side, kind) { return R.MAGAZINE[kind].refill[this.sides[side].mags[kind].level]; }
+  incomeRate() { return this.time >= R.DOUBLE_INCOME_AT ? R.ECONOMY.INCOME_DOUBLE : R.ECONOMY.INCOME; }
+  fortifiedCount(side) { return this.sides[side].tents.filter((t) => t.level > 0).length; }
+  timeLeft() { return Math.max(0, R.MATCH_SECONDS - this.time); }
+
+  canLaunch(side, kind) {
+    const s = this.sides[side];
+    const m = s.mags[kind];
+    if (m.restockLeft > 0) return { ok: false, reason: 'المخزن يتعبّى' };
+    if (m.ammo <= 0) return { ok: false, reason: 'المخزن فاضي' };
+    const pads = this.activeOf(side, LAUNCHER_OF[kind]);
+    if (pads.length === 0) return { ok: false, reason: kind === 'MISSILE' ? 'ما عندك منصة صواريخ شغالة' : 'ما عندك منصة مسيّرات شغالة' };
+    const readyPad = pads.find((p) => p.cooldown <= 0);
+    if (!readyPad) return { ok: false, reason: 'المنصة تتجهز', wait: Math.min(...pads.map((p) => p.cooldown)) };
+    return { ok: true, pad: readyPad };
+  }
+
+  validTarget(attacker, target) {
+    const d = this.sides[other(attacker)];
+    if (!target) return false;
+    if (target.kind === 'tent') return target.index >= 0 && target.index < R.TENTS && !d.tents[target.index].destroyed;
+    if (target.kind === 'slot') {
+      const sl = d.slots[target.index];
+      return !!sl && (sl.status === 'active' || sl.status === 'building');
+    }
+    return false;
+  }
+
+  // ---------- الأوامر ----------
+  apply(side, action) {
+    const fn = this['act_' + action.type];
+    if (!fn) return { ok: false, reason: 'أمر غير معروف' };
+    if (this.phase === 'over') return { ok: false, reason: 'الجولة انتهت' };
+    if (this.phase === 'setup' && action.type !== 'SETUP') return { ok: false, reason: 'الجولة ما بدأت' };
+    return fn.call(this, side, action);
+  }
+
+  spend(side, amount) {
+    const s = this.sides[side];
+    if (s.money < amount) return false;
+    s.money -= amount; s.stats.spent += amount;
+    return true;
+  }
+  earn(side, amount) {
+    const s = this.sides[side];
+    const before = s.money;
+    s.money = Math.min(R.ECONOMY.CAP, s.money + amount);
+    s.stats.earned += s.money - before;
+  }
+
+  act_SETUP(side, { general, platforms }) {
+    const s = this.sides[side];
+    if (!Array.isArray(platforms) || platforms.length !== R.START_PLATFORMS) return { ok: false, reason: 'لازم تختار 4 منصات' };
+    const counts = {};
+    for (const t of platforms) {
+      if (!TYPE_INFO[t]) return { ok: false, reason: 'نوع غير معروف' };
+      counts[t] = (counts[t] || 0) + 1;
+      if (counts[t] > R.MAX_PER_TYPE) return { ok: false, reason: 'أقصى شي منصتين من نفس النوع' };
+    }
+    if (!(general >= 0 && general < R.TENTS)) return { ok: false, reason: 'اختر خيمة القائد' };
+    s.general = general;
+    platforms.forEach((t, i) => this.placePlatform(side, i, t));
+    s.ready = true;
+    return { ok: true };
+  }
+
+  placePlatform(side, i, type) {
+    const sl = this.sides[side].slots[i];
+    sl.type = type; sl.status = 'active'; sl.cooldown = 0; sl.uid = this.nextId++; sl.hp = R.PLATFORM_HP;
+    if (type === TYPES.AIR_DEFENSE) { sl.ready = this.batteryCapacity(side); sl.reloadT = 0; }
+  }
+
+  act_LAUNCH(side, { kind, target }) {
+    if (!R.WEAPONS[kind]) return { ok: false, reason: 'سلاح غير معروف' };
+    if (!this.validTarget(side, target)) return { ok: false, reason: 'الهدف غير صالح' };
+    const c = this.canLaunch(side, kind);
+    if (!c.ok) return c;
+    const s = this.sides[side];
+    s.mags[kind].ammo -= 1;
+    c.pad.cooldown = this.launchCooldown(side, kind);
+    s.stats.launched++;
+    const from = slotPos(side, c.pad.index);
+    from.y = kind === 'MISSILE' ? 3 : 2;
+    const to = targetPos(other(side), target);
+    to.y = 1;
+    const p = {
+      id: this.nextId++, owner: side, kind, target: { ...target }, from, to,
+      t: 0, dur: R.WEAPONS[kind].flight, pos: { ...from }, prev: { ...from },
+      state: 'flying', detected: false, detectedAt: 0, engaged: 0, padIndex: c.pad.index,
+      weave: (this.rng() - 0.5) * 2, weaveF: 2 + this.rng() * 2,
+    };
+    this.projectiles.push(p);
+    this.emit('launch', { proj: p });
+    return { ok: true, proj: p };
+  }
+
+  act_RESTOCK(side, { kind }) {
+    const s = this.sides[side];
+    const m = s.mags[kind];
+    if (!m) return { ok: false, reason: 'نوع غير معروف' };
+    if (m.restockLeft > 0) return { ok: false, reason: 'يتعبّى الحين' };
+    if (m.ammo >= this.magCapacity(side, kind)) return { ok: false, reason: 'المخزن مليان' };
+    const price = this.refillPrice(side, kind);
+    if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
+    m.restockLeft = R.WEAPONS[kind].restock;
+    this.emit('restock_start', { side, kind });
+    return { ok: true };
+  }
+
+  act_BUILD(side, { slot, platform: type }) {
+    const s = this.sides[side];
+    const sl = s.slots[slot];
+    if (!sl || !TYPE_INFO[type]) return { ok: false, reason: 'خانة غير صالحة' };
+    if (sl.status === 'locked') return { ok: false, reason: 'وسّع القاعدة أول' };
+    const isRebuild = sl.status === 'ruins';
+    if (isRebuild && sl.rebuilt) return { ok: false, reason: 'هالخانة انبنت مرة من قبل' };
+    if (sl.status !== 'empty' && !isRebuild) return { ok: false, reason: 'الخانة مشغولة' };
+    if (this.countType(side, type) >= R.MAX_PER_TYPE) return { ok: false, reason: 'أقصى شي منصتين من نفس النوع' };
+    if (!this.spend(side, R.COSTS.BUILD)) return { ok: false, reason: `تحتاج ${R.COSTS.BUILD}⚡` };
+    if (isRebuild) sl.rebuilt = true;
+    sl.type = type; sl.status = 'building'; sl.buildLeft = R.BUILD_SECONDS; sl.cooldown = 0; sl.uid = this.nextId++; sl.hp = R.PLATFORM_HP;
+    this.emit('build_start', { side, slot, ptype: type });
+    return { ok: true };
+  }
+
+  act_SURRENDER(side) {
+    if (this.phase !== 'battle') return { ok: false, reason: 'الجولة مو شغالة' };
+    this.finish(other(side), 'surrender', { surrendered: side });
+    return { ok: true };
+  }
+
+  act_EXPAND(side) {
+    const s = this.sides[side];
+    if (s.expanded) return { ok: false, reason: 'القاعدة موسّعة' };
+    if (!this.spend(side, R.COSTS.EXPAND)) return { ok: false, reason: `تحتاج ${R.COSTS.EXPAND}⚡` };
+    s.expanded = true;
+    s.slots[R.SLOTS].status = 'empty';
+    this.emit('expand', { side });
+    return { ok: true };
+  }
+
+  upgradeInfo(side, what) {
+    const s = this.sides[side];
+    const C = R.COSTS;
+    switch (what) {
+      case 'RADAR': return s.radarLevel < 2 ? { price: C.RADAR[s.radarLevel + 1] } : null;
+      case 'BATTERY_CAPACITY': return s.batteryCap < 1 ? { price: C.BATTERY_CAPACITY } : null;
+      case 'BATTERY_RELOAD': return s.batteryReload < 1 ? { price: C.BATTERY_RELOAD } : null;
+      case 'LAUNCH_SPEED': return s.launchSpeed < 1 ? { price: C.LAUNCH_SPEED } : null;
+      case 'MAG_MISSILE': return s.mags.MISSILE.level < 2 ? { price: C.MAGAZINE[s.mags.MISSILE.level + 1] } : null;
+      case 'MAG_DRONE': return s.mags.DRONE.level < 2 ? { price: C.MAGAZINE[s.mags.DRONE.level + 1] } : null;
+      default: return null;
+    }
+  }
+
+  act_UPGRADE(side, { what }) {
+    const s = this.sides[side];
+    const info = this.upgradeInfo(side, what);
+    if (!info) return { ok: false, reason: 'وصلت أعلى مستوى' };
+    if (!this.spend(side, info.price)) return { ok: false, reason: `تحتاج ${info.price}⚡` };
+    switch (what) {
+      case 'RADAR': s.radarLevel++; break;
+      case 'BATTERY_CAPACITY': s.batteryCap = 1; break;
+      case 'BATTERY_RELOAD': s.batteryReload = 1; break;
+      case 'LAUNCH_SPEED': s.launchSpeed = 1; break;
+      case 'MAG_MISSILE': s.mags.MISSILE.level++; break;
+      case 'MAG_DRONE': s.mags.DRONE.level++; break;
+    }
+    this.emit('upgrade', { side, what });
+    return { ok: true };
+  }
+
+  act_FORTIFY(side, { tent }) {
+    const s = this.sides[side];
+    const t = s.tents[tent];
+    if (!t || t.destroyed) return { ok: false, reason: 'الخيمة غير موجودة' };
+    if (t.damaged) return { ok: false, reason: 'الخيمة انضربت وما تنحصّن' };
+    if (t.level >= 2) return { ok: false, reason: 'وصلت أعلى تحصين' };
+    if (t.level === 0 && this.fortifiedCount(side) >= R.MAX_FORTIFIED_TENTS) return { ok: false, reason: 'تقدر تحصّن 3 خيام بس' };
+    const price = R.COSTS.FORTIFY[t.level];
+    if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
+    t.level++; t.hp = t.maxHp = R.TENT_HP[t.level];
+    this.emit('fortify', { side, tent });
+    return { ok: true };
+  }
+
+  act_INTERCEPT(side, { targetId }) {
+    const p = this.projectiles.find((q) => q.id === targetId);
+    if (!p || p.owner === side || p.state !== 'flying') return { ok: false, reason: 'الهدف مو موجود' };
+    if (!p.detected) return { ok: false, reason: 'الهدف مو ظاهر على الرادار' };
+    if (p.t > 0.97) return { ok: false, reason: 'متأخر' };
+    return this.fireInterceptor(side, p) ? { ok: true } : { ok: false, reason: 'ما فيه صواريخ اعتراض جاهزة' };
+  }
+
+  fireInterceptor(side, p) {
+    const bats = this.activeOf(side, TYPES.AIR_DEFENSE).filter((b) => b.ready > 0);
+    if (bats.length === 0) return false;
+    bats.sort((a, b) => dist2D(slotPos(side, a.index), p.pos) - dist2D(slotPos(side, b.index), p.pos));
+    const bat = bats[0];
+    bat.ready--;
+    const s = this.sides[side];
+    s.stats.interceptorsFired++;
+    const from = slotPos(side, bat.index); from.y = 3;
+    const willHit = this.rng() < R.WEAPONS[p.kind].interceptChance;
+    const ang = this.rng() * Math.PI * 2;
+    const mag = R.BATTERY.MISS_OFFSET[0] + this.rng() * (R.BATTERY.MISS_OFFSET[1] - R.BATTERY.MISS_OFFSET[0]);
+    const itc = {
+      id: this.nextId++, owner: side, targetId: p.id, from, pos: { ...from }, prev: { ...from },
+      t: 0, dur: R.BATTERY.INTERCEPTOR_FLIGHT, willHit,
+      offset: { x: Math.cos(ang) * mag, y: Math.abs(Math.sin(ang)) * mag * 0.6 + 2, z: Math.sin(ang) * mag * 0.4 },
+      batteryIndex: bat.index, done: false,
+    };
+    p.engaged++;
+    this.interceptors.push(itc);
+    this.emit('intercept_launch', { itc, proj: p });
+    return true;
+  }
+
+  // ---------- التحديث ----------
+  startBattle() {
+    this.phase = 'battle';
+    this.time = 0;
+    this.emit('battle_start');
+  }
+
+  update(dt) {
+    if (this.phase !== 'battle') { this.updateFlight(dt, true); return; }
+    const before = this.time;
+    this.time += dt;
+    if (before < R.DOUBLE_INCOME_AT && this.time >= R.DOUBLE_INCOME_AT) this.emit('double_income');
+
+    this.incomeAcc += dt;
+    while (this.incomeAcc >= 1) {
+      this.incomeAcc -= 1;
+      for (const side of SIDES) this.earn(side, this.incomeRate());
+    }
+
+    for (const side of SIDES) this.updateSide(side, dt);
+    this.updateFlight(dt, false);
+    if (this.phase === 'battle' && this.autoDefense) for (const side of SIDES) this.autoEngage(side);
+
+    if (this.phase === 'battle' && this.time >= R.MATCH_SECONDS) {
+      const pm = Math.round(this.sides.player.morale), em = Math.round(this.sides.enemy.morale);
+      if (pm > em) this.finish('player', 'morale');
+      else if (em > pm) this.finish('enemy', 'morale');
+      else this.finish(null, 'draw');
+    }
+  }
+
+  updateSide(side, dt) {
+    const s = this.sides[side];
+    for (const sl of s.slots) {
+      if (sl.status === 'building') {
+        sl.buildLeft -= dt;
+        if (sl.buildLeft <= 0) {
+          sl.status = 'active'; sl.buildLeft = 0;
+          if (sl.type === TYPES.AIR_DEFENSE) { sl.ready = this.batteryCapacity(side); sl.reloadT = 0; }
+          this.emit('build_done', { side, slot: sl.index, ptype: sl.type });
+        }
+      } else if (sl.status === 'active') {
+        if (sl.cooldown > 0) sl.cooldown = Math.max(0, sl.cooldown - dt);
+        if (sl.type === TYPES.AIR_DEFENSE) {
+          const cap = this.batteryCapacity(side);
+          if (sl.ready < cap) {
+            sl.reloadT += dt;
+            const rt = this.batteryReloadTime(side);
+            if (sl.reloadT >= rt) { sl.reloadT -= rt; sl.ready++; }
+          } else sl.reloadT = 0;
+        }
+      }
+    }
+    for (const kind of ['MISSILE', 'DRONE']) {
+      const m = s.mags[kind];
+      if (m.restockLeft > 0) {
+        m.restockLeft -= dt;
+        if (m.restockLeft <= 0) { m.restockLeft = 0; m.ammo = this.magCapacity(side, kind); this.emit('restock_done', { side, kind }); }
+      }
+    }
+  }
+
+  projPosAt(p, t) {
+    const { from, to } = p;
+    const x = from.x + (to.x - from.x) * t;
+    const z = from.z + (to.z - from.z) * t;
+    if (p.kind === 'MISSILE') {
+      const y = from.y + (to.y - from.y) * t + R.WEAPONS.MISSILE.apex * 4 * t * (1 - t);
+      return { x, y, z };
+    }
+    const alt = R.WEAPONS.DRONE.altitude;
+    let y;
+    if (t < 0.06) y = from.y + (alt - from.y) * (t / 0.06);
+    else if (t > 0.93) y = alt + (to.y - alt) * ((t - 0.93) / 0.07);
+    else y = alt + Math.sin(t * 40) * 0.25;
+    const fade = Math.min(1, t / 0.15) * Math.min(1, (1 - t) / 0.2);
+    return { x: x + Math.sin(t * Math.PI * p.weaveF) * 4 * p.weave * fade, y, z };
+  }
+
+  updateFlight(dt, visualOnly) {
+    for (const p of this.projectiles) {
+      if (p.state === 'done') continue;
+      p.prev = { ...p.pos };
+      if (p.state === 'crashing') {
+        const c = p.crash;
+        c.vy -= 32 * dt;
+        p.pos = { x: p.pos.x + c.vx * dt, y: p.pos.y + c.vy * dt, z: p.pos.z + c.vz * dt };
+        c.spin += dt * c.spinRate;
+        if (p.pos.y <= 0.3) {
+          p.pos.y = 0.3; p.state = 'done';
+          this.emit('crash_ground', { proj: p });
+        }
+        continue;
+      }
+      if (visualOnly && this.phase === 'setup') continue;
+      p.t += dt / p.dur;
+      if (p.t >= 1) {
+        p.t = 1; p.pos = { ...p.to };
+        p.state = 'done';
+        if (visualOnly) this.emit('impact', { proj: p, result: 'late', side: other(p.owner) });
+        else this.impact(p);
+        continue;
+      }
+      p.pos = this.projPosAt(p, p.t);
+      if (!p.detected) {
+        const def = other(p.owner);
+        let range = this.radarRange(def);
+        if (p.kind === 'DRONE') range *= R.RADAR.DRONE_FACTOR;
+        if (dist2D(p.pos, baseCenter(def)) <= range) {
+          p.detected = true; p.detectedAt = this.time;
+          this.emit('detected', { proj: p, side: def });
+        }
+      }
+    }
+    for (const itc of this.interceptors) {
+      if (itc.done) continue;
+      const p = this.projectiles.find((q) => q.id === itc.targetId);
+      itc.prev = { ...itc.pos };
+      itc.t += dt / itc.dur;
+      const live = p && p.state === 'flying';
+      if (live) itc.lastTarget = { ...p.pos };
+      const aimBase = itc.lastTarget || itc.pos;
+      const k = itc.willHit ? 0 : Math.min(1, itc.t * 1.2);
+      const aim = { x: aimBase.x + itc.offset.x * k, y: aimBase.y + itc.offset.y * k, z: aimBase.z + itc.offset.z * k };
+      const e = Math.min(1, itc.t);
+      const ease = e * e * (3 - 2 * e) * 0.35 + e * 0.65;
+      itc.pos = {
+        x: itc.from.x + (aim.x - itc.from.x) * ease,
+        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * 6,
+        z: itc.from.z + (aim.z - itc.from.z) * ease,
+      };
+      if (itc.t >= 1) {
+        itc.done = true;
+        itc.pos = aim;
+        if (p) p.engaged = Math.max(0, p.engaged - 1);
+        if (visualOnly) { this.emit('intercept_miss', { itc, proj: p }); continue; }
+        if (live && itc.willHit) this.interceptHit(itc, p);
+        else this.emit('intercept_miss', { itc, proj: p });
+      }
+    }
+    this.interceptors = this.interceptors.filter((i) => !i.done);
+    this.projectiles = this.projectiles.filter((p) => p.state !== 'done');
+  }
+
+  // للضيف في الأونلاين: يحرّك الأسلحة بين لقطة ولقطة عشان الحركة تكون ناعمة، بدون ما يقرر أي نتيجة
+  predict(dt) {
+    if (this.phase === 'battle') this.time += dt;
+    for (const p of this.projectiles) {
+      p.prev = { ...p.pos };
+      if (p.state === 'crashing' && p.crash) {
+        const c = p.crash;
+        c.vy -= 32 * dt;
+        p.pos = { x: p.pos.x + c.vx * dt, y: Math.max(0.3, p.pos.y + c.vy * dt), z: p.pos.z + c.vz * dt };
+        c.spin += dt * c.spinRate;
+      } else if (p.state === 'flying') {
+        p.t = Math.min(0.995, p.t + dt / p.dur);
+        p.pos = this.projPosAt(p, p.t);
+      }
+    }
+    for (const itc of this.interceptors) {
+      const p = this.projectiles.find((q) => q.id === itc.targetId);
+      itc.prev = { ...itc.pos };
+      itc.t = Math.min(0.99, itc.t + dt / itc.dur);
+      if (p && p.state === 'flying') itc.lastTarget = { ...p.pos };
+      const base = itc.lastTarget || itc.pos;
+      const k = itc.willHit ? 0 : Math.min(1, itc.t * 1.2);
+      const aim = { x: base.x + itc.offset.x * k, y: base.y + itc.offset.y * k, z: base.z + itc.offset.z * k };
+      const e = itc.t;
+      const ease = e * e * (3 - 2 * e) * 0.35 + e * 0.65;
+      itc.pos = {
+        x: itc.from.x + (aim.x - itc.from.x) * ease,
+        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * 6,
+        z: itc.from.z + (aim.z - itc.from.z) * ease,
+      };
+    }
+  }
+
+  interceptHit(itc, p) {
+    const def = itc.owner;
+    const s = this.sides[def];
+    s.stats.intercepts++;
+    const a = this.projPosAt(p, Math.min(1, p.t + 0.01));
+    const sp = 60 / p.dur;
+    p.state = 'crashing';
+    p.crash = {
+      vx: (a.x - p.pos.x) * sp * 0.6 + (this.rng() - 0.5) * 6,
+      vy: p.kind === 'MISSILE' ? 4 : 2,
+      vz: (a.z - p.pos.z) * sp * 0.6,
+      spin: 0, spinRate: 3 + this.rng() * 4,
+    };
+    if (p.kind === 'MISSILE') {
+      this.earn(def, R.BOUNTY.INTERCEPT_MISSILE);
+      s.morale = Math.min(100, s.morale + R.MORALE.INTERCEPT_MISSILE);
+    } else this.earn(def, R.BOUNTY.INTERCEPT_DRONE);
+    this.emit('intercept_hit', { itc, proj: p });
+  }
+
+  impact(p) {
+    const att = p.owner, def = other(p.owner);
+    if (this.phase !== 'battle') { this.emit('impact', { proj: p, result: 'late', side: def }); return; }
+    const A = this.sides[att], D = this.sides[def];
+    const tg = p.target;
+    let result = 'none';
+    if (tg.kind === 'slot') {
+      const sl = D.slots[tg.index];
+      if (sl.status === 'active' || sl.status === 'building') {
+        const type = sl.type;
+        sl.hp -= R.WEAPONS[p.kind].damage;
+        A.stats.hits++;
+        if (sl.hp > 0) {
+          this.emit('impact', { proj: p, result: 'platform_damaged', ptype: type, slot: tg.index, side: def });
+          return;
+        }
+        sl.hp = 0;
+        sl.status = 'ruins'; sl.destroyed = true; sl.ready = 0; sl.buildLeft = 0; sl.cooldown = 0;
+        const info = TYPE_INFO[type];
+        this.earn(att, info.bounty);
+        D.morale = Math.max(0, D.morale - info.morale);
+        result = 'platform';
+        this.emit('impact', { proj: p, result, ptype: type, slot: tg.index, side: def });
+      } else {
+        this.emit('impact', { proj: p, result: 'ruins', slot: tg.index, side: def });
+      }
+    } else {
+      const t = D.tents[tg.index];
+      if (t.destroyed) {
+        this.emit('impact', { proj: p, result: 'ruins', tent: tg.index, side: def });
+      } else {
+        t.hp -= R.WEAPONS[p.kind].damage;
+        t.damaged = true;
+        A.stats.hits++;
+        if (t.hp <= 0) {
+          t.hp = 0; t.destroyed = true;
+          if (D.general === tg.index) {
+            A.knowledge.tents[tg.index] = 'general';
+            this.emit('impact', { proj: p, result: 'general', tent: tg.index, side: def });
+            this.finish(att, 'general', { tent: tg.index });
+            return;
+          }
+          A.knowledge.tents[tg.index] = 'empty';
+          this.earn(att, R.BOUNTY.EMPTY_TENT);
+          D.morale = Math.max(0, D.morale - R.MORALE.EMPTY_TENT);
+          this.emit('impact', { proj: p, result: 'tent_empty', tent: tg.index, side: def });
+        } else {
+          A.knowledge.tents[tg.index] = 'survived';
+          D.morale = Math.max(0, D.morale - R.MORALE.FORTIFIED_SURVIVED);
+          this.emit('impact', { proj: p, result: 'tent_survived', tent: tg.index, side: def });
+        }
+      }
+    }
+  }
+
+  autoEngage(side) {
+    const threats = this.projectiles
+      .filter((p) => p.owner !== side && p.state === 'flying' && p.detected && p.engaged === 0 && p.t < 0.95)
+      .sort((a, b) => a.detectedAt - b.detectedAt || a.id - b.id);
+    for (const p of threats) {
+      if (!this.fireInterceptor(side, p)) break;
+      // عقيدة الدفاع الحقيقية: صاروخين على البالستي إذا فيه ذخيرة كافية
+      if (p.kind === 'MISSILE') {
+        const spare = this.activeOf(side, TYPES.AIR_DEFENSE).reduce((n, b) => n + b.ready, 0);
+        if (spare >= R.BATTERY.DOUBLE_TAP_MIN - 1) this.fireInterceptor(side, p);
+      }
+    }
+  }
+
+  finish(winner, reason, extra = {}) {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    this.winner = winner;
+    this.endReason = reason;
+    this.emit('game_over', { winner, reason, ...extra });
+  }
+
+  threatsFor(side) {
+    return this.projectiles.filter((p) => p.owner !== side && p.state === 'flying' && p.detected);
+  }
+}
+
+export { KIND_OF, LAUNCHER_OF, tentPos, slotPos };
