@@ -1,0 +1,645 @@
+// الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { GAME_RULES as R, TYPES, TYPE_INFO, fmtTime } from './rules.js';
+import { CAMERA_MODES } from './camera.js';
+import { baseCenter, dist2D } from './layout.js';
+
+const $ = (id) => document.getElementById(id);
+// التخزين المحلي ممكن يكون مقفل في بعض المتصفحات، فنحميه
+export const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* تجاهل */ } },
+};
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة' };
+const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة' };
+const UPG = {
+  RADAR: { name: 'الرادار' },
+  BATTERY_CAPACITY: { name: 'صواريخ اعتراض أكثر' },
+  BATTERY_RELOAD: { name: 'تعبئة الدفاع أسرع' },
+  LAUNCH_SPEED: { name: 'إطلاق أسرع' },
+  MAG_MISSILE: { name: 'مخزن الصواريخ' },
+  MAG_DRONE: { name: 'مخزن المسيّرات' },
+};
+export const TENT_NAMES = ['خيمة 1', 'خيمة 2', 'خيمة 3', 'خيمة 4', 'خيمة 5'];
+
+export class HUD {
+  constructor(game) {
+    this.g = game;
+    this.lastText = 0;
+    this.radarSweep = 0;
+    this.radarHit = [];
+    this.buildStatic();
+  }
+
+  get S() { return this.g.state; }
+
+  // ---------- بناء العناصر الثابتة ----------
+  buildStatic() {
+    // الأسلحة
+    const wrap = $('weapons');
+    wrap.innerHTML = '';
+    this.wEls = {};
+    for (const kind of ['MISSILE', 'DRONE']) {
+      const el = h('div', 'weapon');
+      el.innerHTML = `
+        <div class="w-head"><span>${kind === 'MISSILE' ? '🚀 صواريخ بالستية' : '✈ مسيّرات انتحارية'}</span><span class="w-count"></span></div>
+        <div class="ammo ${kind === 'DRONE' ? 'drone' : ''}"></div>
+        <div class="w-meta"><span class="w-a"></span><span class="w-b"></span></div>
+        <div class="w-actions">
+          <button class="btn danger w-fire">إطلاق<div class="cool"></div></button>
+          <button class="btn w-restock">تعبئة</button>
+        </div>`;
+      el.querySelector('.w-fire').onclick = () => this.g.openSatellite(kind);
+      el.querySelector('.w-restock').onclick = () => this.g.act({ type: 'RESTOCK', kind });
+      wrap.appendChild(el);
+      this.wEls[kind] = el;
+    }
+    // أوضاع الكاميرا
+    const nav = $('cam-modes');
+    nav.innerHTML = '';
+    this.camBtns = {};
+    for (const m of CAMERA_MODES) {
+      const b = h('button', '', `<span class="k">${m.id}</span>${m.icon}`);
+      b.dataset.name = m.name;
+      b.onclick = () => this.g.setCameraMode(m.key);
+      nav.appendChild(b);
+      this.camBtns[m.key] = b;
+    }
+    // الرادار: الضغط على نقطة تهديد يطلق صاروخ اعتراض
+    const radar = $('radar');
+    this.rctx = radar.getContext('2d');
+    radar.onclick = (e) => {
+      const r = radar.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (radar.width / r.width), y = (e.clientY - r.top) * (radar.height / r.height);
+      let best = null, bd = 30;
+      for (const hit of this.radarHit) { const d = Math.hypot(hit.x - x, hit.y - y); if (d < bd) { bd = d; best = hit; } }
+      if (best) this.g.act({ type: 'INTERCEPT', targetId: best.id });
+    };
+    document.addEventListener('click', (e) => {
+      const pop = $('popover');
+      if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('.slot')) pop.classList.add('hidden');
+    });
+    // تشويش صورة القمر الصناعي
+    const nz = $('sat-noise');
+    this.noiseCtx = nz.getContext('2d');
+    this.noiseImg = this.noiseCtx.createImageData(256, 256);
+  }
+
+  setCamMode(key) { for (const [k, b] of Object.entries(this.camBtns)) b.classList.toggle('active', k === key); }
+
+  // ---------- الأخبار ----------
+  report(text, tone = 'info') {
+    const feed = $('feed');
+    const m = h('div', `msg ${tone}`, text);
+    feed.prepend(m);
+    while (feed.children.length > 5) feed.lastChild.remove();
+    setTimeout(() => m.classList.add('fade'), 4200);
+    setTimeout(() => m.remove(), 4800);
+  }
+
+  // ---------- التحديث كل إطار ----------
+  update(dt, now) {
+    this.drawRadar(dt);
+    if (now - this.lastText < 0.1) return;
+    this.lastText = now;
+    const S = this.S, me = S.sides.player, foe = S.sides.enemy;
+
+    // الشريط العلوي
+    $('money').textContent = Math.floor(me.money);
+    const rate = S.incomeRate();
+    $('income').textContent = `+${rate}/ث`;
+    document.querySelector('.money').classList.toggle('double', rate > R.ECONOMY.INCOME);
+    const left = S.phase === 'battle' ? S.timeLeft() : R.MATCH_SECONDS;
+    const tEl = $('timer');
+    tEl.textContent = fmtTime(left);
+    tEl.classList.toggle('warn', left <= 180 && left > 30);
+    tEl.classList.toggle('crit', left <= 30 && S.phase === 'battle');
+    $('phase-label').textContent = S.time >= R.DOUBLE_INCOME_AT ? '⚡ الدخل مضاعف ×2' : `الدخل يتضاعف بعد ${fmtTime(Math.max(0, R.DOUBLE_INCOME_AT - S.time))}`;
+    const mo = Math.round(me.morale), mt = Math.round(foe.morale);
+    $('morale-ours').style.width = mo + '%'; $('morale-ours-v').textContent = mo + '%';
+    $('morale-theirs').style.width = mt + '%'; $('morale-theirs-v').textContent = mt + '%';
+
+    this.updateWeapons();
+    this.updateDefense();
+    this.updateBase();
+    if (!$('popover').classList.contains('hidden') && this.popSlot !== undefined) this.renderPopover(this.popSlot);
+  }
+
+  updateWeapons() {
+    const S = this.S, me = S.sides.player;
+    for (const kind of ['MISSILE', 'DRONE']) {
+      const el = this.wEls[kind];
+      const m = me.mags[kind];
+      const cap = S.magCapacity('player', kind);
+      const ammoEl = el.querySelector('.ammo');
+      if (ammoEl.childElementCount !== cap) { ammoEl.innerHTML = ''; for (let i = 0; i < cap; i++) ammoEl.appendChild(h('i')); }
+      [...ammoEl.children].forEach((c, i) => c.classList.toggle('full', i < m.ammo));
+      el.querySelector('.w-count').textContent = `${m.ammo}/${cap}`;
+      const c = S.canLaunch('player', kind);
+      const fire = el.querySelector('.w-fire');
+      fire.disabled = S.phase !== 'battle' || !c.ok;
+      const pads = S.activeOf('player', kind === 'MISSILE' ? TYPES.MISSILE_LAUNCHER : TYPES.DRONE_PAD);
+      const cd = S.launchCooldown('player', kind);
+      const minCd = pads.length ? Math.min(...pads.map((p) => p.cooldown)) : 0;
+      el.querySelector('.cool').style.transform = `scaleX(${pads.length && minCd > 0 ? minCd / cd : 0})`;
+      const a = el.querySelector('.w-a'), b = el.querySelector('.w-b');
+      if (m.restockLeft > 0) { a.innerHTML = `<span class="restocking">يتعبّى… ${m.restockLeft.toFixed(1)}ث</span>`; }
+      else if (!pads.length) a.textContent = 'ما عندك منصة شغالة';
+      else if (minCd > 0) a.textContent = `جاهز بعد ${minCd.toFixed(1)}ث`;
+      else a.textContent = `${pads.length} منصة جاهزة`;
+      b.textContent = `طيران ${R.WEAPONS[kind].flight}ث`;
+      const rs = el.querySelector('.w-restock');
+      const price = S.refillPrice('player', kind);
+      rs.textContent = m.restockLeft > 0 ? 'يتعبّى…' : `تعبئة ${price}⚡`;
+      rs.disabled = S.phase !== 'battle' || m.restockLeft > 0 || m.ammo >= cap || me.money < price;
+    }
+    this.renderUpgrades('attack-upgrades', ['MAG_MISSILE', 'MAG_DRONE', 'LAUNCH_SPEED']);
+  }
+
+  renderUpgrades(id, list) {
+    const S = this.S, me = S.sides.player;
+    const box = $(id);
+    if (!box._rows) {
+      box.innerHTML = '';
+      box._rows = list.map((what) => {
+        const row = h('div', 'upg');
+        const label = h('span');
+        const btn = h('button', 'btn small');
+        const max = h('span', '', 'أعلى مستوى');
+        btn.onclick = () => this.g.act({ type: 'UPGRADE', what });
+        row.append(label, btn, max);
+        box.appendChild(row);
+        return { what, label, btn, max };
+      });
+    }
+    for (const r of box._rows) {
+      const info = S.upgradeInfo('player', r.what);
+      const text = `${UPG[r.what].name}: <b>${this.upgradeLevelText(r.what)}</b>`;
+      if (r.label.innerHTML !== text) r.label.innerHTML = text;
+      r.btn.classList.toggle('hidden', !info);
+      r.max.classList.toggle('hidden', !!info);
+      if (info) {
+        const t = `ترقية ${info.price}⚡`;
+        if (r.btn.textContent !== t) r.btn.textContent = t;
+        r.btn.disabled = me.money < info.price || S.phase !== 'battle';
+      }
+    }
+  }
+
+  upgradeLevelText(what) {
+    const S = this.S, s = S.sides.player;
+    switch (what) {
+      case 'RADAR': return `مستوى ${s.radarLevel + 1}`;
+      case 'BATTERY_CAPACITY': return `${S.batteryCapacity('player')} لكل بطارية`;
+      case 'BATTERY_RELOAD': return `كل ${S.batteryReloadTime('player')}ث`;
+      case 'LAUNCH_SPEED': return s.launchSpeed ? 'مطوّر' : 'عادي';
+      case 'MAG_MISSILE': return `${S.magCapacity('player', 'MISSILE')} صواريخ`;
+      case 'MAG_DRONE': return `${S.magCapacity('player', 'DRONE')} مسيّرات`;
+    }
+    return '';
+  }
+
+  updateDefense() {
+    const S = this.S;
+    const badge = $('auto-badge');
+    badge.textContent = S.autoDefense ? 'آلي + يدوي' : 'يدوي';
+    badge.classList.toggle('off', !S.autoDefense);
+    const range = S.radarRange('player');
+    const info = S.radarInfo('player');
+    const hasRadar = S.activeOf('player', TYPES.RADAR).length > 0;
+    $('radar-range').textContent = hasRadar ? `المدى ${range} كم · مستوى ${S.sides.player.radarLevel + 1}` : `⚠ بدون رادار: ${range} كم بالنظر`;
+
+    // قائمة التهديدات: كل تهديد له صف ثابت، عشان زر الاعتراض ما يتبدّل وأنت تضغطه
+    const list = $('threat-list');
+    if (!this.threatRows) { this.threatRows = new Map(); list.innerHTML = ''; this.noThreat = h('div', 'no-threat', 'ما فيه تهديدات على الرادار'); list.appendChild(this.noThreat); }
+    const threats = S.threatsFor('player').sort((a, b) => a.id - b.id).slice(0, 6);
+    const ids = new Set(threats.map((p) => p.id));
+    for (const [id, row] of this.threatRows) if (!ids.has(id)) { row.el.remove(); this.threatRows.delete(id); }
+    for (const p of threats) {
+      let row = this.threatRows.get(p.id);
+      if (!row) {
+        const el = h('div', 'threat');
+        const label = h('span', 't-label');
+        const btn = h('button', 'btn small danger');
+        btn.onclick = () => this.g.act({ type: 'INTERCEPT', targetId: p.id });
+        el.append(label, btn);
+        list.appendChild(el);
+        row = { el, label, btn };
+        this.threatRows.set(p.id, row);
+      }
+      const d = Math.round(dist2D(p.pos, baseCenter('player')));
+      const name = info >= 1 ? KIND_SHORT[p.kind] : 'مجهول ؟';
+      const tgt = info >= 2 ? ` → ${p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
+      const text = `<b>●</b> ${name}${tgt} · ${d} كم`;
+      if (row.label.innerHTML !== text) row.label.innerHTML = text;
+      row.el.classList.toggle('engaged', p.engaged > 0);
+      const bt = p.engaged > 0 ? 'اعتراض إضافي' : 'اعتراض';
+      if (row.btn.textContent !== bt) row.btn.textContent = bt;
+    }
+    this.noThreat.classList.toggle('hidden', threats.length > 0);
+    // البطاريات
+    const bats = S.sides.player.slots.filter((s) => s.type === TYPES.AIR_DEFENSE && s.status !== 'empty');
+    const cap = S.batteryCapacity('player');
+    const bk = bats.map((b) => `${b.index}:${b.status}:${b.ready}`).join('|') + cap;
+    const bEl = $('batteries');
+    if (bEl.dataset.key !== bk) {
+      bEl.dataset.key = bk;
+      bEl.innerHTML = '';
+      if (!bats.length) bEl.appendChild(h('div', 'no-threat', 'ما عندك بطارية دفاع جوي'));
+      for (const b of bats) {
+        const row = h('div', 'battery');
+        row.appendChild(h('span', '', `بطارية خانة ${b.index + 1}`));
+        if (b.status === 'active') {
+          const pips = h('span', 'pips');
+          for (let i = 0; i < cap; i++) pips.appendChild(h('i', i < b.ready ? 'on' : ''));
+          row.appendChild(pips);
+        } else row.appendChild(h('span', '', b.status === 'building' ? 'تنبني' : 'مدمّرة'));
+        bEl.appendChild(row);
+      }
+    }
+    this.renderUpgrades('defense-upgrades', ['RADAR', 'BATTERY_CAPACITY', 'BATTERY_RELOAD']);
+  }
+
+  updateBase() {
+    const S = this.S, me = S.sides.player;
+    const sEl = $('slots');
+    if (!this.slotEls) {
+      sEl.innerHTML = '';
+      this.slotEls = me.slots.map((_, i) => {
+        const el = h('div', 'slot');
+        const icon = h('div', 's-icon'), name = h('div', 's-name'), status = h('div', 's-status');
+        const hp = h('div', 'hp'), bar = h('div', 'bar');
+        for (let k = 0; k < R.PLATFORM_HP; k++) hp.appendChild(h('i'));
+        el.append(icon, name, status, hp, bar);
+        el.title = `خانة ${i + 1}`;
+        el.onclick = (e) => { e.stopPropagation(); this.openSlot(i, el); };
+        sEl.appendChild(el);
+        return { el, icon, name, status, hp, bar };
+      });
+    }
+    me.slots.forEach((s, i) => {
+      const v = this.slotEls[i];
+      const info = s.type ? TYPE_INFO[s.type] : null;
+      let icon = '＋', name = 'فاضية', status = 'ابنِ هنا';
+      if (s.status === 'locked') { icon = '🔒'; name = 'مقفلة'; status = `توسيع ${R.COSTS.EXPAND}⚡`; }
+      else if (s.status === 'active') { icon = info.icon; name = info.short; status = 'شغالة'; }
+      else if (s.status === 'building') { icon = '🏗'; name = info.short; status = `تنبني ${Math.ceil(s.buildLeft)}ث`; }
+      else if (s.status === 'ruins') { icon = '💥'; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.BUILD}⚡`; }
+      const cls = `slot ${s.status}`;
+      if (v.el.className !== cls) v.el.className = cls;
+      if (v.icon.textContent !== icon) v.icon.textContent = icon;
+      if (v.name.textContent !== name) v.name.textContent = name;
+      if (v.status.textContent !== status) v.status.textContent = status;
+      const showHp = s.status === 'active' || s.status === 'building';
+      v.hp.classList.toggle('hidden', !showHp);
+      [...v.hp.children].forEach((pip, k) => pip.classList.toggle('lost', k >= s.hp));
+      v.bar.classList.toggle('hidden', s.status !== 'building');
+      if (s.status === 'building') v.bar.style.width = `${(1 - s.buildLeft / R.BUILD_SECONDS) * 100}%`;
+    });
+
+    const tEl = $('tents');
+    if (!this.tentEls) {
+      tEl.innerHTML = '';
+      this.tentEls = me.tents.map((_, i) => {
+        const el = h('div', 'tent');
+        const name = h('div', 't-name', TENT_NAMES[i]), info = h('div', 't-info');
+        const btn = h('button', 'btn small');
+        btn.onclick = (e) => { e.stopPropagation(); this.g.act({ type: 'FORTIFY', tent: i }); };
+        el.append(name, info, btn);
+        tEl.appendChild(el);
+        return { el, info, btn };
+      });
+    }
+    me.tents.forEach((t, i) => {
+      const v = this.tentEls[i];
+      const cls = `tent ${i === me.general ? 'general' : ''} ${t.destroyed ? 'destroyed' : ''}`;
+      if (v.el.className !== cls) v.el.className = cls;
+      let info;
+      if (t.destroyed) info = 'مدمّرة';
+      else if (t.damaged) info = `انضربت · يتحمل ${t.hp}`;
+      else info = `${t.level ? `<span class="shield">🛡${t.level}</span> ` : ''}يتحمل ${t.hp}`;
+      if (v.info.innerHTML !== info) v.info.innerHTML = info;
+      const canFort = !t.destroyed && !t.damaged && t.level < 2;
+      v.btn.classList.toggle('hidden', !canFort);
+      if (canFort) {
+        const price = R.COSTS.FORTIFY[t.level];
+        const blocked = t.level === 0 && S.fortifiedCount('player') >= R.MAX_FORTIFIED_TENTS;
+        const text = blocked ? 'وصلت 3 خيام' : `تحصين ${price}⚡`;
+        if (v.btn.textContent !== text) v.btn.textContent = text;
+        v.btn.disabled = blocked || me.money < price || S.phase !== 'battle';
+      }
+    });
+  }
+
+  // ---------- قائمة البناء ----------
+  openSlot(i, anchor) {
+    const S = this.S, s = S.sides.player.slots[i];
+    if (s.status === 'locked') { this.g.act({ type: 'EXPAND' }); return; }
+    if (s.status === 'active' || s.status === 'building') {
+      this.report(`${TYPE_INFO[s.type].name} في الخانة ${i + 1}. التطويرات في لوحة الهجوم والدفاع.`, 'info');
+      return;
+    }
+    if (s.status === 'ruins' && s.rebuilt) { this.report('هالخانة انبنت مرة من قبل، وتظل ركام لين آخر الجولة', 'warn'); return; }
+    this.popSlot = i;
+    const pop = $('popover');
+    pop.innerHTML = '';
+    pop.appendChild(h('h5', '', `${s.status === 'ruins' ? 'إعادة بناء' : 'بناء'} في الخانة ${i + 1} · ${R.COSTS.BUILD}⚡`));
+    this.popBtns = Object.keys(TYPE_INFO).map((t) => {
+      const b = h('button', 'btn opt');
+      const label = h('span', '', `${TYPE_INFO[t].icon} ${TYPE_INFO[t].name}`), count = h('span');
+      b.append(label, count);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (this.g.act({ type: 'BUILD', slot: i, platform: t }).ok) this.closePopover();
+      };
+      pop.appendChild(b);
+      return { t, b, count };
+    });
+    this.popNote = h('p', 'note');
+    pop.appendChild(this.popNote);
+    pop.classList.remove('hidden');
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 230, r.left + r.width / 2 - 110))}px`;
+    pop.style.top = `${r.top - 10}px`;
+    pop.style.transform = 'translateY(-100%)';
+    this.renderPopover(i);
+  }
+
+  closePopover() { $('popover').classList.add('hidden'); this.popSlot = undefined; }
+
+  renderPopover(i) {
+    const S = this.S, me = S.sides.player, s = me.slots[i];
+    if (!(s.status === 'empty' || (s.status === 'ruins' && !s.rebuilt))) { this.closePopover(); return; }
+    const poor = me.money < R.COSTS.BUILD;
+    for (const pb of this.popBtns) {
+      const n = S.countType('player', pb.t);
+      const c = `${n}/${R.MAX_PER_TYPE}`;
+      if (pb.count.textContent !== c) pb.count.textContent = c;
+      pb.b.disabled = n >= R.MAX_PER_TYPE || poor || S.phase !== 'battle';
+    }
+    const note = poor
+      ? `فلوسك ${Math.floor(me.money)}⚡، تحتاج ${R.COSTS.BUILD}⚡ عشان تبني`
+      : `البناء ياخذ ${R.BUILD_SECONDS} ثانية، والمنصة ما تشتغل لين يخلص.${s.status === 'ruins' ? ' وهذي آخر مرة تنبني فيها هالخانة.' : ''}`;
+    if (this.popNote.textContent !== note) this.popNote.textContent = note;
+  }
+
+  // ---------- الرادار ----------
+  drawRadar(dt) {
+    const S = this.S, ctx = this.rctx;
+    const W = ctx.canvas.width, cx = W / 2, cy = W / 2, Rpx = W / 2 - 8;
+    const scale = Rpx / 280;
+    this.radarSweep = (this.radarSweep + dt * Math.PI) % (Math.PI * 2);
+    ctx.clearRect(0, 0, W, W);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#06140b'; ctx.fillRect(0, 0, W, W);
+    const range = S.radarRange('player');
+    ctx.fillStyle = 'rgba(70,170,90,0.10)';
+    ctx.beginPath(); ctx.arc(cx, cy, range * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(110,220,130,0.18)'; ctx.lineWidth = 1.5;
+    for (let r = 50; r <= 250; r += 50) { ctx.beginPath(); ctx.arc(cx, cy, r * scale, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(cx - Rpx, cy); ctx.lineTo(cx + Rpx, cy); ctx.moveTo(cx, cy - Rpx); ctx.lineTo(cx, cy + Rpx); ctx.stroke();
+    // المسيّرة تنكشف على مدى أقل
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,181,71,0.35)';
+    ctx.beginPath(); ctx.arc(cx, cy, range * R.RADAR.DRONE_FACTOR * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(140,255,160,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, range * scale, 0, Math.PI * 2); ctx.stroke();
+    // شعاع المسح
+    const a = this.radarSweep;
+    const grad = ctx.createConicGradient ? ctx.createConicGradient(a - 0.9, cx, cy) : null;
+    if (grad) {
+      grad.addColorStop(0, 'rgba(120,255,140,0)'); grad.addColorStop(0.14, 'rgba(120,255,140,0.28)'); grad.addColorStop(0.145, 'rgba(120,255,140,0)');
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, Rpx, a - 0.9, a); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(150,255,170,0.7)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * Rpx, cy + Math.sin(a) * Rpx); ctx.stroke();
+    // القواعد
+    const toScreen = (p) => ({ x: cx + p.x * scale, y: cy + (p.z - 130) * scale });
+    const eb = toScreen({ x: 0, z: -130 });
+    ctx.fillStyle = 'rgba(255,90,74,0.85)'; ctx.fillRect(eb.x - 7, eb.y - 7, 14, 14);
+    ctx.fillStyle = '#4ea4ff'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+    // أسلحتي بالجو (خافتة)
+    for (const p of S.projectiles) {
+      if (p.owner !== 'player' || p.state !== 'flying') continue;
+      const s = toScreen(p.pos);
+      ctx.fillStyle = 'rgba(120,180,255,0.55)'; ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const itc of S.interceptors) {
+      if (itc.owner !== 'player') continue;
+      const s = toScreen(itc.pos);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // التهديدات
+    const info = S.radarInfo('player');
+    this.radarHit = [];
+    const t = performance.now() / 1000;
+    for (const p of S.threatsFor('player')) {
+      const s = toScreen(p.pos);
+      this.radarHit.push({ id: p.id, x: s.x, y: s.y });
+      const pulse = 0.6 + Math.sin(t * 8) * 0.4;
+      if (info >= 2) {
+        const tg = toScreen(p.to);
+        ctx.strokeStyle = 'rgba(255,90,74,0.4)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tg.x, tg.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (info === 0) {
+        ctx.fillStyle = `rgba(255,220,80,${pulse})`; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1a1300'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1);
+      } else if (p.kind === 'MISSILE') {
+        ctx.fillStyle = `rgba(255,70,55,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(255,170,60,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8, 0); ctx.lineTo(0, 8); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+      }
+      if (p.engaged > 0) { ctx.strokeStyle = '#4ea4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(140,220,150,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // ---------- القمر الصناعي ----------
+  drawNoise() {
+    const d = this.noiseImg.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    this.noiseCtx.putImageData(this.noiseImg, 0, 0);
+  }
+}
+
+// ---------- شاشة التجهيز ----------
+export class SetupScreen {
+  constructor(onReady, audio, online) {
+    this.onReady = onReady;
+    this.audio = audio;
+    this.online = online; // { host(), join(code), leave(), autoChanged(v) }
+    const saved = JSON.parse(store.get('7rb.formation') || 'null');
+    this.platforms = saved?.platforms || ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
+    this.general = saved?.general ?? 2;
+    this.difficulty = store.get('7rb.difficulty') || 'field';
+    this.quality = store.get('7rb.quality') || 'high';
+    this.mode = 'bot';
+    this.room = { state: 'idle' };
+    this.waiting = false;
+    $('setup-auto').checked = store.get('7rb.auto') !== 'off';
+    $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.autoChanged($('setup-auto').checked); };
+    $('setup-ready').onclick = () => this.ready();
+    $('btn-audio-test').onclick = () => { this.audio.unlock(); this.audio.testChime(); };
+    $('room-host').onclick = () => { this.audio.unlock(); this.online.host(); };
+    $('room-join').onclick = () => {
+      const code = $('room-code').value.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+      if (!/^\d{5}$/.test(code)) { this.setRoom({ state: 'error', text: 'الكود لازم يكون 5 أرقام' }); return; }
+      this.audio.unlock();
+      this.online.join(code);
+    };
+    this.render();
+  }
+
+  render() {
+    const modeSeg = $('setup-mode');
+    modeSeg.innerHTML = '';
+    for (const [k, v, sub] of [['bot', 'ضد البوت', 'تدريب ونقاط'], ['online', 'أونلاين مع صديق', 'غرفة بكود']]) {
+      const b = h('button', k === this.mode ? 'on' : '', `${v}<small>${sub}</small>`);
+      b.onclick = () => {
+        if (this.mode === k || this.waiting) return;
+        if (this.mode === 'online') this.online.leave();
+        this.mode = k; this.room = { state: 'idle' };
+        clearInterval(this.iv);
+        $('setup-countdown').textContent = k === 'bot' ? R.SETUP_SECONDS : '—';
+        if (k === 'bot') this.show(R.SETUP_SECONDS);
+        this.render();
+      };
+      modeSeg.appendChild(b);
+    }
+    const online = this.mode === 'online';
+    $('online-panel').classList.toggle('hidden', !online);
+    $('diff-wrap').classList.toggle('hidden', online);
+    this.renderRoom();
+
+    const slots = $('setup-slots');
+    slots.innerHTML = '';
+    this.platforms.forEach((t, i) => {
+      const el = h('div', 'ss');
+      el.innerHTML = `<div class="ss-n">خانة ${i + 1}</div><div class="ss-cur">${TYPE_INFO[t].icon}</div><div class="ss-name">${TYPE_INFO[t].short}</div>`;
+      const opts = h('div', 'ss-opts');
+      for (const k of Object.keys(TYPE_INFO)) {
+        const b = h('button', k === t ? 'on' : '', TYPE_INFO[k].icon);
+        b.title = TYPE_INFO[k].name;
+        b.onclick = () => { if (this.waiting) return; this.platforms[i] = k; this.render(); };
+        opts.appendChild(b);
+      }
+      el.appendChild(opts);
+      slots.appendChild(el);
+    });
+    const tents = $('setup-tents');
+    tents.innerHTML = '';
+    TENT_NAMES.forEach((n, i) => {
+      const b = h('button', i === this.general ? 'on' : '', `${n}${i === this.general ? ' ★' : ''}`);
+      b.onclick = () => { if (this.waiting) return; this.general = i; this.render(); };
+      tents.appendChild(b);
+    });
+    const diff = $('setup-difficulty');
+    diff.innerHTML = '';
+    for (const [k, v] of Object.entries(R.BOT)) {
+      const pts = k === 'training' ? 'بدون نقاط' : k === 'field' ? 'نص النقاط' : 'نقاط كاملة';
+      const b = h('button', k === this.difficulty ? 'on' : '', `${v.name}<small>${pts}</small>`);
+      b.onclick = () => { this.difficulty = k; this.render(); };
+      diff.appendChild(b);
+    }
+    const q = $('setup-quality');
+    q.innerHTML = '';
+    for (const [k, v] of [['high', 'عالية'], ['medium', 'متوسطة'], ['low', 'منخفضة']]) {
+      const b = h('button', k === this.quality ? 'on' : '', v);
+      b.onclick = () => { this.quality = k; this.render(); };
+      q.appendChild(b);
+    }
+    const readyBtn = $('setup-ready');
+    readyBtn.disabled = this.waiting || (online && this.room.state !== 'connected');
+    readyBtn.textContent = this.waiting ? 'جاهز ✓' : 'جاهز';
+    $('setup-error').textContent = this.validate() || '';
+  }
+
+  renderRoom() {
+    const r = this.room;
+    const st = $('room-status');
+    const guestLocked = this.mode === 'online' && r.role === 'guest' && r.state === 'connected';
+    $('setup-auto').disabled = guestLocked || this.waiting;
+    $('room-host').disabled = $('room-join').disabled = $('room-code').disabled = ['connecting', 'waiting', 'connected', 'joining'].includes(r.state);
+    const local = r.kind === 'local' ? '<br><small>⚠ السيرفر لسه ما انربط: الغرفة تشتغل بين تبويبين في نفس المتصفح بس</small>' : '';
+    let html = '', cls = 'room-status';
+    switch (r.state) {
+      case 'idle': html = 'افتح غرفة وأرسل الكود لصديقك، أو اكتب الكود اللي أرسله لك'; break;
+      case 'connecting': html = 'نجهّز الغرفة…'; break;
+      case 'waiting': html = `كود الغرفة: <b class="code">${r.code}</b><br>أرسله لصديقك، وبانتظاره يدخل…${local}`; break;
+      case 'joining': html = `ندوّر على الغرفة ${r.code}…`; break;
+      case 'connected': html = `✅ ${r.role === 'host' ? 'صديقك دخل الغرفة' : 'دخلت الغرفة'} <b class="code">${r.code}</b>${this.waiting ? '<br>بانتظار صديقك يضغط جاهز…' : ''}${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
+      case 'error': html = `⚠ ${r.text}`; cls += ' err'; break;
+    }
+    if (r.text && r.state !== 'error') html += `<br><small>${r.text}</small>`;
+    st.className = cls;
+    st.innerHTML = html;
+  }
+
+  setRoom(room) {
+    this.room = { ...this.room, ...room };
+    if (room.state === 'error' || room.state === 'idle') { this.waiting = false; this.room = { state: room.state, text: room.text }; }
+    if (room.state !== 'connected') { clearInterval(this.iv); $('setup-countdown').textContent = '—'; }
+    this.render();
+  }
+  setAutoLocked(v) { $('setup-auto').checked = v; }
+  autoValue() { return $('setup-auto').checked; }
+
+  validate() {
+    const c = {};
+    for (const t of this.platforms) { c[t] = (c[t] || 0) + 1; if (c[t] > R.MAX_PER_TYPE) return `أقصى شي منصتين من نوع ${TYPE_INFO[t].short}`; }
+    return null;
+  }
+
+  show(seconds) {
+    this.waiting = false;
+    $('setup').classList.remove('hidden');
+    clearInterval(this.iv);
+    if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-countdown').textContent = '—'; this.render(); return; }
+    this.startTimer(seconds);
+    this.render();
+  }
+
+  startTimer(seconds = R.SETUP_SECONDS) {
+    this.left = seconds;
+    $('setup-countdown').textContent = seconds;
+    clearInterval(this.iv);
+    this.iv = setInterval(() => {
+      this.left--;
+      $('setup-countdown').textContent = Math.max(0, this.left);
+      if (this.left <= 0) { clearInterval(this.iv); if (!this.waiting) this.ready(true); }
+    }, 1000);
+  }
+
+  hide() { clearInterval(this.iv); this.waiting = false; $('setup').classList.add('hidden'); }
+
+  ready(auto = false) {
+    if (this.waiting) return;
+    let err = this.validate();
+    if (err && auto) { this.platforms = ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE']; err = null; }
+    if (err) { $('setup-error').textContent = err; this.audio.deny(); return; }
+    if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-error').textContent = 'لازم صديقك يدخل الغرفة أول'; this.audio.deny(); return; }
+    this.audio.unlock();
+    const autoDef = $('setup-auto').checked;
+    store.set('7rb.difficulty', this.difficulty);
+    store.set('7rb.quality', this.quality);
+    if (!(this.mode === 'online' && this.room.role === 'guest')) store.set('7rb.auto', autoDef ? 'on' : 'off');
+    if ($('setup-save').checked) store.set('7rb.formation', JSON.stringify({ platforms: this.platforms, general: this.general }));
+    const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, quality: this.quality });
+    if (startsNow) this.hide();
+    else { this.waiting = true; clearInterval(this.iv); this.render(); }
+  }
+}
+
+export function showResult({ title, cls, reason, stats, onAgain }) {
+  $('result').classList.remove('hidden');
+  const t = $('result-title'); t.textContent = title; t.className = cls;
+  $('result-reason').textContent = reason;
+  const st = $('result-stats'); st.innerHTML = '';
+  for (const [label, val] of stats) st.appendChild(h('div', 'stat', `<b>${val}</b><span>${label}</span>`));
+  $('result-again').onclick = () => { $('result').classList.add('hidden'); onAgain(); };
+}
+
+export { KIND_NAME, KIND_SHORT };
