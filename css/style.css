@@ -36,7 +36,7 @@ button { font-family: inherit; }
 .badge.off { background: rgba(255, 181, 71, 0.15); color: var(--amber); }
 
 /* ---------- الشريط العلوي ---------- */
-#hud { position: fixed; top: 0; left: 0; width: calc(100vw / var(--ui)); height: calc(100vh / var(--ui)); height: calc(100dvh / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0; pointer-events: none; }
+#hud { position: fixed; top: env(safe-area-inset-top); left: env(safe-area-inset-left); width: calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--ui)); height: calc(100vh / var(--ui)); height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #topbar { position: absolute; top: 0; left: 0; right: 0; height: 58px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 16px;
   background: linear-gradient(rgba(8, 11, 10, 0.92), rgba(8, 11, 10, 0.55)); border-bottom: 1px solid var(--line); }
@@ -299,10 +299,10 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #hud.port .money { font-size: 21px; flex-wrap: wrap; } #hud.port .money .surrender { margin-inline-start: 0; padding: 8px; }
 #hud.port .ui-size .btn { width: 38px; height: 34px; } #hud.port #timer { font-size: 22px; }
 #hud.port .morale { grid-column: 1 / -1; flex-direction: row; gap: 10px; } #hud.port .mbar { flex: 1; grid-template-columns: auto 1fr 34px; gap: 5px; font-size: 11px; }
-#hud.port #tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+#hud.port #tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: absolute; left: 8px; right: 8px; bottom: 8px; }
 #tabs button { height: 48px; border-radius: 6px; border: 1px solid var(--line-strong); background: rgba(12, 16, 14, .92); color: var(--text); font-size: 15px; font-weight: 600; position: relative; }
 #tabs button.on { background: linear-gradient(#5f9a3f, #3f7428); border-color: #9be070; } #tabs button.alert:not(.on) { border-color: var(--red); color: #ff9a8e; animation: blink .8s infinite; }
-#hud.port .panel { display: none; top: auto; left: 8px; right: 8px; width: auto; bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 46%; overflow-y: auto; }
+#hud.port .panel { display: none; top: auto; left: 8px; right: 8px; width: auto; bottom: 64px; max-height: 46%; overflow-y: auto; }
 #hud.port[data-tab="attack"] #attack-panel, #hud.port[data-tab="defense"] #defense-panel, #hud.port[data-tab="base"] #base-panel { display: block; }
 #hud.port #weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #hud.port .weapon .w-head { font-size: 12px; } #hud.port .weapon .w-meta { flex-direction: column; } #hud.port .weapon .w-actions .btn { padding: 11px 2px; font-size: 12px; }
 #hud.port .radar-wrap { float: right; width: 160px; margin: 0 0 6px 10px; } #hud.port #radar { width: 160px; height: 160px; } #hud.port .upg-list { clear: both; }
@@ -310,5 +310,18 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #hud.port #slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } #hud.port .tent { padding: 5px 2px; } #hud.port .tent .btn { padding: 7px 3px; font-size: 10.5px; }
 #hud.port #cam-modes { top: 112px; bottom: auto; grid-template-columns: 40px; } #hud.port #feed { top: 112px; width: calc(100% - 116px); } #hud.port .msg { font-size: 12.5px; }
 #hud.port.sat-open .panel, #hud.port.sat-open #tabs { visibility: hidden; }
-#hud.port #cam-modes { grid-template-columns: repeat(2, 40px); } #hud.port #feed { left: auto; right: 8px; transform: none; }
+#hud.port #cam-modes { grid-template-columns: repeat(2, 40px); }
 @media (max-width: 700px) and (orientation: portrait) { #sat-view { height: 330px; } }
+#safe { position: fixed; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.screen, #satellite { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.fs-btn { width: 32px; height: 26px; padding: 0 !important; align-self: center; font-size: 13px; text-shadow: none; }
+@media (pointer: coarse) { .fs-btn { width: 46px; height: 40px; font-size: 17px; } #hud.port .fs-btn { width: 38px; height: 34px; } }
+@media (display-mode: standalone) { .fs-btn:not(.msg-btn) { display: none; } }
+#fs-info { z-index: 90; } #fs-info ol { text-align: right; margin: 0 0 16px; padding-inline-start: 22px; line-height: 2; font-size: 15px; } #fs-info p { line-height: 1.7; }
+/* الرسائل: صغيرة وعلى اليسار جنب الرادار، ولها زر إخفاء */
+#feed { left: 286px; top: 68px; width: 230px; transform: none; gap: 4px; }
+#hud.compact #feed { left: 258px; }
+.msg, #hud.port .msg { font-size: 11.5px; line-height: 1.45; padding: 4px 8px; background: rgba(8, 11, 10, .68); }
+#hud.port #feed { left: 8px; top: 242px; width: 210px; }
+#hud.no-feed #feed { display: none; }
+.off-line { display: none; } #hud.no-feed .off-line { display: inline; stroke: var(--red); } #hud.no-feed .msg-btn { opacity: .75; }

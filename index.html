@@ -2,8 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>حرب القواعد 3D</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="حرب القواعد" />
+  <meta name="theme-color" content="#0a0d0c" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -17,7 +24,7 @@
         <span class="bolt">⚡</span><span id="money">0</span>
         <em id="income"></em>
         <button id="btn-surrender" class="btn small ghost surrender" title="تنحسب عليك خسارة">🏳 استسلام</button>
-        <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span>
+        <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span><button id="btn-feed" class="btn small fs-btn msg-btn" title="إظهار أو إخفاء الرسائل" aria-label="إظهار أو إخفاء الرسائل"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12.5h5"/><path class="off-line" d="M3 3l18 18"/></svg></button><button class="btn small fs-btn" title="شاشة كاملة" aria-label="شاشة كاملة"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
       <div class="clock">
         <div id="timer">8:00</div>
@@ -121,7 +128,7 @@
           <div id="setup-quality" class="seg"></div>
           <div class="setup-misc">
             <label class="check"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
-            <span class="ui-size-wrap">حجم القوائم <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></span>
+            <span class="ui-size-wrap">حجم القوائم <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span><button class="btn small fs-btn" title="شاشة كاملة" aria-label="شاشة كاملة"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></span>
             <button id="btn-audio-test" class="btn ghost small">🔊 اختبار الصوت</button>
           </div>
         </div>
@@ -145,6 +152,15 @@
     </div>
   </div>
 
+  <div id="safe"></div>
+  <div id="fs-info" class="screen hidden">
+    <div class="confirm-card">
+      <h3>شاشة كاملة على الآيفون</h3>
+      <p>سفاري ما يسمح للموقع يخفي شريطه، بس تقدر تفتح اللعبة كتطبيق بدون أي شريط:</p>
+      <ol><li>اضغط زر المشاركة <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg> في سفاري</li><li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة»</li><li>افتح اللعبة من أيقونتها</li></ol>
+      <div class="confirm-actions"><button id="fs-close" class="btn primary">فهمت</button></div>
+    </div>
+  </div>
   <div id="countdown" class="hidden"></div>
 
   <!-- النتيجة -->

@@ -1,0 +1,12 @@
+{
+  "name": "حرب القواعد 3D",
+  "short_name": "حرب القواعد",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0a0d0c",
+  "theme_color": "#0a0d0c",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
