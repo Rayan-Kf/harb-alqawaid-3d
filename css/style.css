@@ -324,4 +324,5 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .msg, #hud.port .msg { font-size: 11.5px; line-height: 1.45; padding: 4px 8px; background: rgba(8, 11, 10, .68); }
 #hud.port #feed { left: 8px; top: 242px; width: 210px; }
 #hud.no-feed #feed { display: none; }
-.off-line { display: none; } #hud.no-feed .off-line { display: inline; stroke: var(--red); } #hud.no-feed .msg-btn { opacity: .75; }
+.off-line { display: none; } #hud.no-feed #btn-feed .off-line, .muted .off-line { display: inline; stroke: var(--red); } #hud.no-feed #btn-feed { opacity: .75; } .muted .snd-on { display: none; }
+#hud.port .ui-val { display: none; }

@@ -3,6 +3,7 @@ export class TacticalAudio {
   constructor() {
     this.ctx = null;
     this.vol = { master: 0.8, sfx: 0.9, music: 0.35 };
+    this.muted = false;
     this.lastSiren = -99; this.lastPing = -99; this.pan = 0;
   }
 
@@ -12,7 +13,7 @@ export class TacticalAudio {
     if (!AC) return;
     this.ctx = new AC();
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = this.vol.master;
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol.master;
     this.comp = c.createDynamicsCompressor();
     this.comp.threshold.value = -14; this.comp.ratio.value = 4;
     this.master.connect(this.comp); this.comp.connect(c.destination);
@@ -32,9 +33,14 @@ export class TacticalAudio {
 
   setVolume(ch, v) {
     this.vol[ch] = v;
-    if (!this.ctx) return;
+    if (!this.ctx || (ch === 'master' && this.muted)) return;
     const node = ch === 'master' ? this.master : ch === 'sfx' ? this.sfx : this.musicBus;
     node.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+
+  setMuted(on) {
+    this.muted = on;
+    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : this.vol.master, this.ctx.currentTime, 0.02);
   }
 
   now() { return this.ctx ? this.ctx.currentTime : 0; }
