@@ -1,5 +1,6 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
 import { GAME_RULES as R, TYPES, TYPE_INFO, fmtTime } from './rules.js';
+import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
 import { baseCenter, dist2D } from './layout.js';
 
@@ -42,7 +43,7 @@ export class HUD {
     for (const kind of ['MISSILE', 'DRONE']) {
       const el = h('div', 'weapon');
       el.innerHTML = `
-        <div class="w-head"><span>${kind === 'MISSILE' ? '🚀 صواريخ بالستية' : '✈ مسيّرات انتحارية'}</span><span class="w-count"></span></div>
+        <div class="w-head"><span>${kind === 'MISSILE' ? `${ICONS.missile} صواريخ بالستية` : `${ICONS.drone} مسيّرات انتحارية`}</span><span class="w-count"></span></div>
         <div class="ammo ${kind === 'DRONE' ? 'drone' : ''}"></div>
         <div class="w-meta"><span class="w-a"></span><span class="w-b"></span></div>
         <div class="w-actions">
@@ -280,14 +281,14 @@ export class HUD {
     me.slots.forEach((s, i) => {
       const v = this.slotEls[i];
       const info = s.type ? TYPE_INFO[s.type] : null;
-      let icon = '＋', name = 'فاضية', status = 'ابنِ هنا';
-      if (s.status === 'locked') { icon = '🔒'; name = 'مقفلة'; status = `توسيع ${R.COSTS.EXPAND}⚡`; }
+      let icon = ICONS.plus, name = 'فاضية', status = 'ابنِ هنا';
+      if (s.status === 'locked') { icon = ICONS.lock; name = 'مقفلة'; status = `توسيع ${R.COSTS.EXPAND}⚡`; }
       else if (s.status === 'active') { icon = info.icon; name = info.short; status = 'شغالة'; }
-      else if (s.status === 'building') { icon = '🏗'; name = info.short; status = `تنبني ${Math.ceil(s.buildLeft)}ث`; }
-      else if (s.status === 'ruins') { icon = '💥'; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.BUILD}⚡`; }
+      else if (s.status === 'building') { icon = ICONS.build; name = info.short; status = `تنبني ${Math.ceil(s.buildLeft)}ث`; }
+      else if (s.status === 'ruins') { icon = ICONS.ruin; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.BUILD}⚡`; }
       const cls = `slot ${s.status}`;
       if (v.el.className !== cls) v.el.className = cls;
-      if (v.icon.textContent !== icon) v.icon.textContent = icon;
+      if (v.iconKey !== icon) { v.iconKey = icon; v.icon.innerHTML = icon; }
       if (v.name.textContent !== name) v.name.textContent = name;
       if (v.status.textContent !== status) v.status.textContent = status;
       const showHp = s.status === 'active' || s.status === 'building';
