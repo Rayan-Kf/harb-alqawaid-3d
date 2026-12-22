@@ -12,7 +12,7 @@ import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDrone
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
-import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store } from './ui.js';
+import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale } from './ui.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -68,6 +68,7 @@ class Game {
       autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
     });
     this.setupScreen.show(R.SETUP_SECONDS);
+    uiScale.init();
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
     this.renderer.setAnimationLoop(() => this.frame());
@@ -347,6 +348,8 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') return;
       if (e.key === 'Escape') { this.closeSatellite(); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); return; }
+      if (!e.metaKey && !e.ctrlKey && (e.key === '+' || e.key === '=')) uiScale.step(1);
+      if (!e.metaKey && !e.ctrlKey && e.key === '-') uiScale.step(-1);
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= 6 && this.state.phase !== 'setup') {
         const keys = ['free', 'mybase', 'enemy', 'field', 'follow', 'cine'];
