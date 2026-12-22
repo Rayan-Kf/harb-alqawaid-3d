@@ -150,7 +150,7 @@ button { font-family: inherit; }
 
 /* ---------- القمر الصناعي ---------- */
 #satellite { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; }
-.sat-box { width: min(820px, max(560px, calc(100vw - 570px))); display: flex; flex-direction: column; }
+.sat-box { width: min(820px, 97vw, max(560px, calc(100vw - 570px))); display: flex; flex-direction: column; }
 .sat-head, .sat-foot { background: var(--bg-solid); border: 1px solid var(--line-strong); padding: 8px 12px; display: flex; align-items: center; gap: 12px; }
 .sat-head { border-radius: 10px 10px 0 0; border-bottom: 0; font-family: 'Courier New', monospace; }
 .sat-foot { border-radius: 0 0 10px 10px; border-top: 0; justify-content: space-between; }
@@ -286,8 +286,29 @@ button { font-family: inherit; }
 
 /* ---------- الجوال ---------- */
 button, .slot, .tent, .mk { touch-action: manipulation; }
-#rotate { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; background: #0a0d0c; color: var(--accent); text-align: center; }
-#rotate h3 { margin: 16px 0 4px; font-size: 24px; color: var(--text); } #rotate p { margin: 0; color: var(--muted); }
-@media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
 @media (pointer: coarse) { .ui-size .btn { width: 46px; height: 40px; font-size: 22px; } }
 @media (max-height: 500px) { #sat-view { height: 62vh; } .sat-head, .sat-foot { padding: 4px 10px; font-size: 13px; } .mk { font-size: 8.5px; width: 44px; height: 44px; } .mk span { top: -14px; padding: 0 3px; } .sat-coords { display: none; } }
+#tabs { display: none; }
+@media (max-width: 700px) {
+  .mk { font-size: 8.5px; width: 40px; height: 40px; } .mk.tentmk { width: 34px; height: 34px; } .mk span { top: -14px; padding: 0 3px; }
+  .sat-coords, .sat-clock { display: none; } .sat-foot { font-size: 13px; } .live { margin-inline-start: auto; }
+  .setup-grid { grid-template-columns: 1fr; gap: 0; } .setup-card { padding: 14px; } .brand h1 { font-size: 26px; } .setup-foot { position: sticky; bottom: -14px; background: #0a0e0c; padding: 8px 0; }
+}
+/* الجوال بالطول: لوحة وحدة كل مرة، وتتنقل بينها من تحت */
+#hud.port #topbar { height: auto; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 6px 10px; }
+#hud.port .money { font-size: 21px; flex-wrap: wrap; } #hud.port .money .surrender { margin-inline-start: 0; padding: 8px; }
+#hud.port .ui-size .btn { width: 38px; height: 34px; } #hud.port #timer { font-size: 22px; }
+#hud.port .morale { grid-column: 1 / -1; flex-direction: row; gap: 10px; } #hud.port .mbar { flex: 1; grid-template-columns: auto 1fr 34px; gap: 5px; font-size: 11px; }
+#hud.port #tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+#tabs button { height: 48px; border-radius: 6px; border: 1px solid var(--line-strong); background: rgba(12, 16, 14, .92); color: var(--text); font-size: 15px; font-weight: 600; position: relative; }
+#tabs button.on { background: linear-gradient(#5f9a3f, #3f7428); border-color: #9be070; } #tabs button.alert:not(.on) { border-color: var(--red); color: #ff9a8e; animation: blink .8s infinite; }
+#hud.port .panel { display: none; top: auto; left: 8px; right: 8px; width: auto; bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 46%; overflow-y: auto; }
+#hud.port[data-tab="attack"] #attack-panel, #hud.port[data-tab="defense"] #defense-panel, #hud.port[data-tab="base"] #base-panel { display: block; }
+#hud.port #weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #hud.port .weapon .w-head { font-size: 12px; } #hud.port .weapon .w-meta { flex-direction: column; } #hud.port .weapon .w-actions .btn { padding: 11px 2px; font-size: 12px; }
+#hud.port .radar-wrap { float: right; width: 160px; margin: 0 0 6px 10px; } #hud.port #radar { width: 160px; height: 160px; } #hud.port .upg-list { clear: both; }
+#hud.port .threat .btn { padding: 9px 10px; } #hud.port .upg .btn { padding: 9px 10px; }
+#hud.port #slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } #hud.port .tent { padding: 5px 2px; } #hud.port .tent .btn { padding: 7px 3px; font-size: 10.5px; }
+#hud.port #cam-modes { top: 112px; bottom: auto; grid-template-columns: 40px; } #hud.port #feed { top: 112px; width: calc(100% - 116px); } #hud.port .msg { font-size: 12.5px; }
+#hud.port.sat-open .panel, #hud.port.sat-open #tabs { visibility: hidden; }
+#hud.port #cam-modes { grid-template-columns: repeat(2, 40px); } #hud.port #feed { left: auto; right: 8px; transform: none; }
+@media (max-width: 700px) and (orientation: portrait) { #sat-view { height: 330px; } }

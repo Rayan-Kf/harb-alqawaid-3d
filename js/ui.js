@@ -15,13 +15,15 @@ export const defaultQuality = () => (window.matchMedia('(pointer: coarse)').matc
 // حجم القوائم: تبدأ بالمقاس المناسب للشاشة، وما تكبر لين تتراكب
 export const uiScale = {
   want: Number(store.get('7rb.ui')) || 0, value: 1,
-  fit() { return Math.min(1, window.innerWidth / 1100, window.innerHeight / 620); },
-  min() { return Math.max(0.35, Math.min(0.6, this.fit() - 0.15)); },
-  max() { return Math.min(1.5, Math.max(this.fit(), Math.floor(window.innerWidth / 100) / 10)); },
+  port() { return window.innerWidth < 700 && window.innerHeight > window.innerWidth; },
+  fit() { return this.port() ? Math.min(1, window.innerWidth / 380) : Math.min(1, window.innerWidth / 1100, window.innerHeight / 620); },
+  min() { return this.port() ? 0.7 : Math.max(0.35, Math.min(0.6, this.fit() - 0.15)); },
+  max() { return this.port() ? 1.2 : Math.min(1.5, Math.max(this.fit(), Math.floor(window.innerWidth / 100) / 10)); },
   apply() {
     this.value = Math.min(this.max(), Math.max(this.min(), this.want || this.fit()));
     document.documentElement.style.setProperty('--ui', this.value);
-    $('hud').classList.toggle('compact', window.innerWidth / this.value < 1200);
+    $('hud').classList.toggle('port', this.port());
+    $('hud').classList.toggle('compact', !this.port() && window.innerWidth / this.value < 1200);
     $('popover').classList.add('hidden');
     for (const e of document.querySelectorAll('.ui-val')) e.textContent = `${Math.round(this.value * 100)}%`;
     for (const e of document.querySelectorAll('.ui-minus')) e.disabled = this.value <= this.min() + 0.001;
@@ -31,6 +33,11 @@ export const uiScale = {
   init() {
     for (const e of document.querySelectorAll('.ui-minus')) e.onclick = () => this.step(-1);
     for (const e of document.querySelectorAll('.ui-plus')) e.onclick = () => this.step(1);
+    // تبويبات الجوال: الضغط على المفتوح يسكّره عشان تشوف الساحة
+    const tabs = [...document.querySelectorAll('#tabs button')];
+    const open = (t) => { $('hud').dataset.tab = t; $('popover').classList.add('hidden'); for (const b of tabs) b.classList.toggle('on', b.dataset.tab === t); };
+    for (const b of tabs) b.onclick = () => open($('hud').dataset.tab === b.dataset.tab ? '' : b.dataset.tab);
+    open('attack');
     window.addEventListener('resize', () => this.apply());
     this.apply();
   },
@@ -263,6 +270,7 @@ export class HUD {
       if (row.btn.textContent !== bt) row.btn.textContent = bt;
     }
     this.noThreat.classList.toggle('hidden', threats.length > 0);
+    document.querySelector('#tabs [data-tab=defense]')?.classList.toggle('alert', threats.length > 0);
     // البطاريات
     const bats = S.sides.player.slots.filter((s) => s.type === TYPES.AIR_DEFENSE && s.status !== 'empty');
     const cap = S.batteryCapacity('player');
