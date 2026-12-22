@@ -12,7 +12,7 @@ import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDrone
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
-import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale } from './ui.js';
+import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, defaultQuality } from './ui.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +21,7 @@ const Y_ROT = { player: 0, enemy: Math.PI };
 
 class Game {
   constructor() {
-    this.quality = store.get('7rb.quality') || 'high';
+    this.quality = store.get('7rb.quality') || defaultQuality();
     const canvas = $('scene');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality !== 'low', powerPreference: 'high-performance' });
     setTextureQuality(this.quality);
