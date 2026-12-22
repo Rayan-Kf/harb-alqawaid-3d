@@ -10,6 +10,27 @@ export const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* تجاهل */ } },
 };
+// حجم القوائم: من 60% إلى 150%، وما نخليها تكبر لين تتراكب على شاشة صغيرة
+export const uiScale = {
+  want: Number(store.get('7rb.ui')) || 1, value: 1,
+  max() { return Math.min(1.5, Math.max(1, Math.floor(window.innerWidth / 100) / 10)); },
+  apply() {
+    this.value = Math.min(this.max(), Math.max(0.6, this.want));
+    document.documentElement.style.setProperty('--ui', this.value);
+    $('hud').classList.toggle('compact', window.innerWidth / this.value < 1200);
+    $('popover').classList.add('hidden');
+    for (const e of document.querySelectorAll('.ui-val')) e.textContent = `${Math.round(this.value * 100)}%`;
+    for (const e of document.querySelectorAll('.ui-minus')) e.disabled = this.value <= 0.6;
+    for (const e of document.querySelectorAll('.ui-plus')) e.disabled = this.value >= this.max();
+  },
+  step(d) { this.want = Math.round((this.value + d * 0.1) * 10) / 10; this.apply(); this.want = this.value; store.set('7rb.ui', this.value); },
+  init() {
+    for (const e of document.querySelectorAll('.ui-minus')) e.onclick = () => this.step(-1);
+    for (const e of document.querySelectorAll('.ui-plus')) e.onclick = () => this.step(1);
+    window.addEventListener('resize', () => this.apply());
+    this.apply();
+  },
+};
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة' };
 const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة' };
@@ -359,9 +380,9 @@ export class HUD {
     this.popNote = h('p', 'note');
     pop.appendChild(this.popNote);
     pop.classList.remove('hidden');
-    const r = anchor.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 230, r.left + r.width / 2 - 110))}px`;
-    pop.style.top = `${r.top - 10}px`;
+    const r = anchor.getBoundingClientRect(), z = uiScale.value;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth / z - 230, (r.left + r.width / 2) / z - 110))}px`;
+    pop.style.top = `${r.top / z - 10}px`;
     pop.style.transform = 'translateY(-100%)';
     this.renderPopover(i);
   }
