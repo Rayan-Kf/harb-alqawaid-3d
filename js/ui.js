@@ -119,6 +119,14 @@ export class HUD {
       this.wEls[kind] = el;
     }
     // أوضاع الكاميرا
+    const setMute = (on) => {
+      this.g.audio.setMuted(on); store.set('7rb.mute', on ? 'on' : 'off');
+      const b = $('btn-mute'), t = on ? 'تشغيل الصوت' : 'كتم الصوت';
+      b.classList.toggle('muted', on); b.title = t; b.setAttribute('aria-label', t);
+    };
+    this.setMute = setMute;
+    $('btn-mute').onclick = () => setMute(!this.g.audio.muted);
+    setMute(store.get('7rb.mute') === 'on');
     const nav = $('cam-modes');
     nav.innerHTML = '';
     this.camBtns = {};
@@ -547,7 +555,7 @@ export class SetupScreen {
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
     $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.autoChanged($('setup-auto').checked); };
     $('setup-ready').onclick = () => this.ready();
-    $('btn-audio-test').onclick = () => { this.audio.unlock(); this.audio.testChime(); };
+    $('btn-audio-test').onclick = () => { this.audio.unlock(); game.hud.setMute(false); this.audio.testChime(); };
     $('room-host').onclick = () => { this.audio.unlock(); this.online.host(); };
     $('room-join').onclick = () => {
       const code = $('room-code').value.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
