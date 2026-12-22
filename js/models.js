@@ -1,157 +1,250 @@
-// مجسّمات المنصات والخيام والأسلحة، كلها مرسومة بالكود.
+// مجسّمات المنصات والخيام والأسلحة. كل مجسّم يندمج في قطع قليلة حسب الخامة عشان يكون مفصّل وخفيف.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { materials } from './textures.js';
 
-const M = {
-  olive: new THREE.MeshStandardMaterial({ color: 0x5b6140, roughness: 0.8, metalness: 0.15, flatShading: true }),
-  oliveDark: new THREE.MeshStandardMaterial({ color: 0x3f4430, roughness: 0.85, metalness: 0.1, flatShading: true }),
-  sandCamo: new THREE.MeshStandardMaterial({ color: 0xa08a62, roughness: 0.85, flatShading: true }),
-  steel: new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.45, metalness: 0.7 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.7, metalness: 0.3 }),
-  tire: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.95 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.5, metalness: 0.2 }),
-  charred: new THREE.MeshStandardMaterial({ color: 0x1e1a17, roughness: 1, flatShading: true }),
-  scaffold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.6, metalness: 0.4 }),
-  canvas: new THREE.MeshStandardMaterial({ color: 0x8c8158, roughness: 0.95, flatShading: true }),
-};
-export const MATERIALS = M;
+export const MATERIALS = { get charred() { return materials().charred; } };
+const TEAM_KEY = (team) => (team === 0xff4a3a ? 'enemy' : 'player');
 
-function box(w, h, d, mat, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
-function cyl(rt, rb, h, mat, seg = 10) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
-function light(color, size = 0.35) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 3 });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), mat);
-  return m;
-}
-function wheels(group, n, x0, dx, z, y = 0.55) {
-  for (let i = 0; i < n; i++) {
-    for (const s of [-1, 1]) {
-      const w = cyl(0.55, 0.55, 0.45, M.tire, 12);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(s * 1.25, y, x0 + i * dx);
-      group.add(w);
+// إسقاط الخامة حسب المقاس الحقيقي عشان ما تتمطط
+function boxUV(g, scale, off) {
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a);
+    b.cross(c); const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z);
+    for (let k = 0; k < 3; k++) {
+      const px = p.getX(i + k), py = p.getY(i + k), pz = p.getZ(i + k);
+      const u = x > y && x > z ? pz : px, v = y >= x && y > z ? pz : py;
+      uv[(i + k) * 2] = u * scale + off; uv[(i + k) * 2 + 1] = v * scale + off * 1.7;
     }
   }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
-// كل المنصات تطالع "قدّام" باتجاه -z في إحداثياتها، وبعدين نلفها باتجاه العدو
-export function makeMissileLauncher(team) {
-  const g = new THREE.Group();
-  g.add(box(2.8, 1.0, 7.2, M.olive, 0, 1.2, 0));
-  g.add(box(2.6, 1.6, 1.8, M.oliveDark, 0, 2.2, -2.8));
-  g.add(box(2.3, 0.6, 1.0, M.dark, 0, 2.35, -3.7));
-  wheels(g, 4, -2.6, 1.6, 0);
-  const pivot = new THREE.Group();
-  pivot.position.set(0, 1.9, 2.6);
-  const rail = box(1.4, 0.4, 6.2, M.oliveDark, 0, 0.2, -3.0);
-  pivot.add(rail);
-  const missile = new THREE.Group();
-  const body = cyl(0.42, 0.42, 5.4, M.white, 12); body.rotation.x = Math.PI / 2; missile.add(body);
-  const nose = cyl(0.02, 0.42, 1.3, M.white, 12); nose.rotation.x = -Math.PI / 2; nose.position.z = -3.3; missile.add(nose);
-  const band = cyl(0.44, 0.44, 0.35, new THREE.MeshStandardMaterial({ color: team, roughness: 0.6 }), 12); band.rotation.x = Math.PI / 2; band.position.z = -1.6; missile.add(band);
-  for (let i = 0; i < 4; i++) {
-    const f = box(0.06, 0.9, 0.8, M.steel, 0, 0, 2.2);
-    f.rotation.z = (i * Math.PI) / 2; f.position.x = Math.cos(i * Math.PI / 2) * 0.45; f.position.y = Math.sin(i * Math.PI / 2) * 0.45;
-    missile.add(f);
+export class Builder {
+  constructor() { this.parts = new Map(); this.n = 0; }
+  add(geo, mat, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, uv = 0.13, keepUV = false } = {}) {
+    let g = geo.index ? geo.toNonIndexed() : geo;
+    if (!keepUV) boxUV(g, uv, (this.n++ * 0.37) % 1);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
+    if (!this.parts.has(mat)) this.parts.set(mat, []);
+    this.parts.get(mat).push(g);
+    return this;
   }
-  missile.position.set(0, 0.85, -3.0);
-  pivot.add(missile);
-  pivot.rotation.x = 0.95;
-  g.add(pivot);
-  const lamp = light(0x40ff70); lamp.position.set(0.9, 3.1, -2.6); g.add(lamp);
-  return { group: g, parts: { pivot, missile, lamp }, kind: 'MISSILE_LAUNCHER' };
+  box(w, h, d, mat, x, y, z, o = {}) {
+    const m = Math.min(w, h, d), r = o.r ?? (m > 0.3 ? Math.min(0.09, m * 0.16) : 0);
+    return this.add(r ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d), mat, { x, y, z, ...o });
+  }
+  cyl(r1, r2, h, mat, x, y, z, o = {}) {
+    const g = new THREE.CylinderGeometry(r1, r2, h, o.seg || 14, 1, !!o.open);
+    if (o.axis === 'x') g.rotateZ(Math.PI / 2); if (o.axis === 'z') g.rotateX(-Math.PI / 2);
+    return this.add(g, mat, { x, y, z, ...o });
+  }
+  // شكل دوراني على محور z، ومقدمته باتجاه -z
+  lathe(pts, mat, x = 0, y = 0, z = 0, seg = 20, o = {}) {
+    const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg); g.rotateX(-Math.PI / 2);
+    return this.add(g, mat, { x, y, z, ...o });
+  }
+  geometries() {
+    if (this.done) return this.done;
+    this.done = [...this.parts].map(([mat, list]) => {
+      const n = list.reduce((s, g) => s + g.attributes.position.count, 0);
+      const out = new THREE.BufferGeometry();
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+        const arr = new Float32Array(n * size); let o = 0;
+        for (const g of list) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+        out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+      }
+      return [mat, out];
+    });
+    return this.done;
+  }
+  build() {
+    const g = new THREE.Group();
+    for (const [mat, geo] of this.geometries()) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+    return g;
+  }
+}
+
+// نبني كل شكل مرة وحدة ونعيد استخدامه
+const cache = new Map();
+function piece(key, fn) {
+  if (!cache.has(key)) { const b = new Builder(); fn(b); cache.set(key, b); }
+  return cache.get(key).build();
+}
+
+function lamp(color, x, y, z, s = 0.16) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 2.6 }));
+  m.position.set(x, y, z); return m;
+}
+
+function wheel(b, M, x, z, r = 0.74, w = 0.6) {
+  const s = Math.sign(x), e = r * 0.86;
+  const g = new THREE.LatheGeometry([[r * 0.55, -w / 2], [e, -w / 2], [r, -w * 0.32], [r, w * 0.32], [e, w / 2], [r * 0.55, w / 2]].map(([a, h]) => new THREE.Vector2(a, h)), 20);
+  g.rotateZ(Math.PI / 2); b.add(g, M.tire, { x, y: r, z, uv: 0.9 });
+  b.cyl(r * 0.56, r * 0.5, w * 0.7, M.paintDark, x + s * 0.03, r, z, { axis: 'x' });
+  b.cyl(r * 0.2, r * 0.24, w * 1.05, M.steel, x + s * 0.03, r, z, { axis: 'x', seg: 8 });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.cyl(0.045, 0.045, w * 0.86, M.steel, x + s * 0.03, r + Math.cos(a) * r * 0.36, z + Math.sin(a) * r * 0.36, { axis: 'x', seg: 5 }); }
+}
+
+// شاحنة عسكرية: كابينة وشاصي وعجلات. مقدمتها باتجاه -z
+function truck(b, M, P, { front, rear, axles }) {
+  const len = rear - front, cz = (front + rear) / 2, cab = front + 1.15;
+  b.box(1.0, 0.42, len, M.dark, 0, 1.06, cz);
+  b.box(3.0, 0.22, len - 2.5, P, 0, 1.5, cz + 1.25);
+  // الكابينة
+  b.box(3.0, 1.0, 2.3, P, 0, 1.72, cab, { r: 0.14 });
+  b.box(2.8, 1.0, 1.9, P, 0, 2.6, cab + 0.18, { r: 0.16 });
+  b.box(2.5, 0.72, 0.1, M.glass, 0, 2.62, cab - 0.78, { rx: 0.1 });
+  b.box(0.1, 0.8, 0.14, P, 0, 2.62, cab - 0.82, { rx: 0.1 });
+  for (const s of [-1, 1]) {
+    b.box(0.08, 0.6, 1.0, M.glass, s * 1.39, 2.66, cab + 0.12);
+    b.box(0.06, 1.5, 0.05, M.dark, s * 1.52, 1.95, cab + 0.72); b.box(0.05, 0.07, 0.26, M.steel, s * 1.54, 1.98, cab + 0.5);
+    b.box(0.12, 0.62, 0.3, M.dark, s * 1.78, 2.7, cab - 0.85); b.box(0.4, 0.05, 0.05, M.steel, s * 1.58, 2.9, cab - 0.85);
+    b.cyl(0.17, 0.17, 0.1, M.lens, s * 1.12, 1.55, front - 0.03, { axis: 'z' }); b.cyl(0.22, 0.22, 0.08, M.dark, s * 1.12, 1.55, front - 0.01, { axis: 'z' });
+    b.box(0.3, 0.12, 0.06, M.red, s * 1.25, 1.32, rear + 0.02);
+    b.box(0.62, 0.1, len - 2.6, P, s * 1.4, 1.62, cz + 1.2);
+    b.box(0.5, 0.05, 0.4, M.steel, s * 1.45, 0.95, cab + 0.5);
+    b.box(0.04, 0.5, 0.6, M.tire, s * 1.4, 0.85, rear - 0.05, { rx: 0.05 });
+  }
+  b.box(3.05, 0.34, 0.34, M.dark, 0, 1.1, front - 0.08);
+  for (let i = 0; i < 6; i++) b.box(1.6, 0.05, 0.05, M.dark, 0, 1.45 + i * 0.1, front - 0.02);
+  b.cyl(0.3, 0.3, 0.08, P, 0.6, 3.14, cab + 0.3); b.cyl(0.02, 0.03, 1.9, M.dark, -1.2, 3.9, cab + 0.8, { seg: 5 });
+  b.cyl(0.13, 0.13, 1.9, M.steel, 1.3, 2.5, front + 2.5); b.box(0.5, 0.6, 1.1, M.paintDark, 1.45, 1.05, cz + 0.2); b.cyl(0.34, 0.34, 1.2, P, -1.4, 1.0, cz + 0.2, { axis: 'z' });
+  b.box(2.6, 1.3, 0.4, M.paintDark, 0, 2.2, front + 2.55);
+  for (const z of axles) for (const s of [-1, 1]) wheel(b, M, s * 1.36, z);
+}
+
+function jacks(b, M, zs) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.7, 0.2, 0.24, M.paintDark, s * 1.75, 1.15, z); b.cyl(0.11, 0.11, 1.2, M.steel, s * 2.0, 0.65, z, { seg: 8 }); b.cyl(0.36, 0.42, 0.12, M.steel, s * 2.0, 0.07, z); } }
+
+function fins(b, mat, { n = 4, r, z, span, chord, sweep = 0.4, off = Math.PI / 4 }) {
+  for (let i = 0; i < n; i++) {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(span, chord * sweep); sh.lineTo(span, chord); sh.lineTo(0, chord);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }); g.translate(r, 0, -0.025); g.rotateX(Math.PI / 2); // الوتر على z
+    g.rotateZ((i / n) * Math.PI * 2 + off); b.add(g, mat, { z });
+  }
+}
+
+function missileBody(b, M, T, L = 7.2, r = 0.46) {
+  const n = 1.9;
+  const og = []; for (let i = 0; i <= 8; i++) { const t = i / 8; og.push([r * Math.pow(t, 0.62) + 0.001, L / 2 - t * n]); }
+  b.lathe(og, M.paintDark, 0, 0, 0, 22);
+  b.lathe([[r, L / 2 - n], [r, -L / 2 + 0.7], [r * 1.02, -L / 2 + 0.68], [r * 1.02, -L / 2 + 0.05], [r * 0.7, -L / 2], [0.001, -L / 2]], M.white, 0, 0, 0, 22);
+  b.lathe([[r + 0.012, L / 2 - n - 0.25], [r + 0.012, L / 2 - n - 0.6]], T, 0, 0, 0, 22);
+  b.lathe([[r + 0.008, 0.02], [r + 0.008, -0.05]], M.dark, 0, 0, 0, 22); b.lathe([[r + 0.008, -1.62], [r + 0.008, -1.68]], M.dark, 0, 0, 0, 22);
+  b.box(0.12, 0.08, L * 0.55, M.paintDark, 0, r + 0.02, 0.6);
+  b.lathe([[r * 0.42, -L / 2 + 0.1], [r * 0.72, -L / 2 - 0.35], [r * 0.68, -L / 2 - 0.35], [r * 0.36, -L / 2 + 0.1]], M.dark, 0, 0, 0, 16);
+  fins(b, M.paintDark, { r: r * 0.95, z: L / 2 - 1.35, span: 0.62, chord: 1.2, sweep: 0.55 });
+}
+
+export function makeMissileLauncher(team) {
+  const k = TEAM_KEY(team), M = materials(), P = M.paint[k];
+  const g = piece('ml-' + k, (b) => {
+    truck(b, M, P, { front: -6, rear: 5.4, axles: [-4.6, -2.7, 2.2, 3.9] });
+    jacks(b, M, [-1.2, 4.9]);
+    b.box(0.5, 0.9, 5.2, P, -1.2, 2.05, 1.2); b.box(0.5, 0.9, 5.2, P, 1.2, 2.05, 1.2);
+    for (const s of [-1, 1]) { b.box(0.3, 1.1, 0.7, M.paintDark, s * 0.85, 2.1, 4.7); b.cyl(0.13, 0.13, 2.4, M.steel, s * 0.5, 1.95, 1.6, { axis: 'z' }); }
+  });
+  const pivot = new THREE.Group(); pivot.position.set(0, 2.2, 4.7);
+  pivot.add(piece('ml-arm-' + k, (b) => {
+    b.box(0.35, 0.35, 7.4, P, -0.42, 0.05, -3.4); b.box(0.35, 0.35, 7.4, P, 0.42, 0.05, -3.4);
+    for (let i = 0; i < 7; i++) b.box(0.8, 0.16, 0.2, M.paintDark, 0, 0.05, -0.3 - i * 1.05);
+    for (const z of [-1.4, -4.6]) { b.box(1.3, 0.3, 0.35, M.paintDark, 0, 0.32, z); for (const s of [-1, 1]) b.box(0.16, 0.7, 0.35, M.paintDark, s * 0.6, 0.62, z, { rz: s * 0.25 }); }
+    b.box(1.5, 0.9, 0.3, P, 0, 0.5, 0.75);
+  }));
+  const missile = piece('ml-msl-' + k, (b) => missileBody(b, M, M.team[k]));
+  missile.position.set(0, 0.88, -3.2); pivot.add(missile); pivot.rotation.x = 0.95; g.add(pivot);
+  const l = lamp(0x40ff70, 1.1, 3.3, -4.2); g.add(l);
+  return { group: g, parts: { pivot, missile, lamp: l }, kind: 'MISSILE_LAUNCHER' };
 }
 
 export function makeDroneMesh(team, scale = 1) {
-  const g = new THREE.Group();
-  const shape = new THREE.Shape();
-  shape.moveTo(0, -1.4); shape.lineTo(1.5, 0.9); shape.lineTo(0.35, 0.75); shape.lineTo(0, 1.0); shape.lineTo(-0.35, 0.75); shape.lineTo(-1.5, 0.9); shape.lineTo(0, -1.4);
-  const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.6, flatShading: true }));
-  wing.rotation.x = -Math.PI / 2; wing.castShadow = true;
-  g.add(wing);
-  const fus = cyl(0.16, 0.2, 2.3, new THREE.MeshStandardMaterial({ color: 0x9d998d, roughness: 0.6 }), 8);
-  fus.rotation.x = Math.PI / 2; fus.position.y = 0.1; g.add(fus);
-  for (const s of [-1, 1]) { const fin = box(0.05, 0.45, 0.5, M.steel, s * 1.4, 0.25, 0.75); g.add(fin); }
-  const prop = box(0.9, 0.05, 0.08, M.dark, 0, 0.1, 1.2); g.add(prop);
-  const stripe = box(0.4, 0.14, 0.3, new THREE.MeshStandardMaterial({ color: team }), 0, 0.12, -0.4); g.add(stripe);
-  g.scale.setScalar(scale);
-  g.userData.prop = prop;
+  const k = TEAM_KEY(team), M = materials();
+  const g = piece('drone-' + k, (b) => {
+    // جناح دلتا بسماكة، وجسم أسطواني ومحرك خلفي
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.35); sh.lineTo(0.3, 1.05); sh.lineTo(1.75, -0.75); sh.lineTo(1.75, -1.2); sh.lineTo(0.4, -1.15); sh.lineTo(-0.4, -1.15); sh.lineTo(-1.75, -1.2); sh.lineTo(-1.75, -0.75); sh.lineTo(-0.3, 1.05);
+    const w = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 2 }); w.rotateX(-Math.PI / 2);
+    b.add(w, M.drone, { uv: 0.3 });
+    b.lathe([[0.001, 1.85], [0.1, 1.78], [0.2, 1.55], [0.26, 1.1], [0.27, -0.7], [0.2, -1.25], [0.001, -1.27]], M.drone, 0, 0.1, 0, 16, { uv: 0.3 });
+    b.lathe([[0.262, 0.95], [0.27, 0.7]], M.team[k], 0, 0.1, 0, 16);
+    for (const s of [-1, 1]) { b.box(0.05, 0.75, 0.42, M.drone, s * 1.77, 0.05, 0.98); b.box(0.5, 0.03, 0.05, M.dark, s * 1.1, 0.13, 1.1); b.cyl(0.09, 0.09, 0.3, M.steel, s * 0.22, 0.12, 1.2, { axis: 'x', seg: 8 }); }
+    b.box(0.26, 0.24, 0.3, M.dark, 0, 0.12, 1.25); b.cyl(0.05, 0.05, 0.3, M.steel, 0, 0.12, 1.5, { axis: 'z', seg: 8 }); b.cyl(0.04, 0.04, 0.14, M.white, 0, 0.42, -0.3, { seg: 8 });
+  });
+  const prop = new THREE.Group(); prop.position.set(0, 0.12, 1.62);
+  prop.add(piece('prop', (b) => { b.box(1.1, 0.06, 0.02, M.dark, 0, 0, 0, { rx: 0.3 }); b.cyl(0.02, 0.07, 0.14, M.steel, 0, 0, 0.05, { axis: 'z', seg: 8 }); }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.58, 20), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  prop.add(disc); g.add(prop); g.scale.setScalar(scale); g.userData.prop = prop; g.userData.disc = disc;
   return g;
 }
 
 export function makeDronePad(team) {
-  const g = new THREE.Group();
-  g.add(box(7, 0.8, 7, M.sandCamo, 0, 0.9, 0));
-  const pivot = new THREE.Group();
-  pivot.position.set(0, 1.3, 1.6);
-  pivot.add(box(0.5, 0.35, 5.5, M.steel, 0, 0.3, -2.4));
-  pivot.add(box(1.6, 0.8, 1.0, M.oliveDark, 0, 0.4, 0.2));
-  const drone = makeDroneMesh(team, 1.05);
-  drone.position.set(0, 0.85, -2.4);
-  pivot.add(drone);
-  pivot.rotation.x = 0.28;
-  g.add(pivot);
-  // مسيّرات احتياط على الرف
+  const k = TEAM_KEY(team), M = materials(), P = M.paint[k];
+  const g = piece('dp-' + k, (b) => {
+    truck(b, M, P, { front: -5.6, rear: 4.6, axles: [-4.2, 1.6, 3.2] }); jacks(b, M, [-1.6, 4.2]);
+    b.box(3.1, 0.5, 6.2, P, 0, 1.86, 1.4); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(0.1, 0.55, 0.12, M.paintDark, s * 1.57, 1.86, -1.2 + i * 1.05);
+    b.box(1.0, 0.7, 0.9, M.crate, 1.0, 2.45, -1.0); b.box(0.8, 0.5, 0.7, M.crate, -1.0, 2.35, -1.0);
+  });
+  const pivot = new THREE.Group(); pivot.position.set(0, 2.2, 4.0);
+  pivot.add(piece('dp-rail-' + k, (b) => {
+    for (const s of [-1, 1]) { b.box(0.14, 0.2, 5.6, M.steel, s * 0.32, 0.2, -2.6); b.cyl(0.06, 0.06, 1.6, M.steel, s * 0.5, -0.1, -2.4, { rx: 0.5, seg: 8 }); }
+    for (let i = 0; i < 7; i++) b.box(0.7, 0.08, 0.1, M.paintDark, 0, 0.18, -0.2 - i * 0.82);
+    b.cyl(0.13, 0.13, 1.7, M.red, 0, 0.42, -0.6, { axis: 'z' });
+  }));
+  const drone = makeDroneMesh(team, 1.25); drone.userData.disc.visible = false; drone.position.set(0, 0.62, -3.0); pivot.add(drone); pivot.rotation.x = 0.28; g.add(pivot);
   const rack = new THREE.Group();
-  for (let i = 0; i < 2; i++) { const d = makeDroneMesh(team, 0.7); d.position.set(-2.4 + i * 4.8, 1.5, 2.3); d.rotation.y = Math.PI; rack.add(d); }
+  rack.add(piece('dp-rack', (b) => { for (const s of [-1, 1]) { b.box(3.0, 0.12, 0.12, M.steel, s * 4, 0.55, -1); b.box(3.0, 0.12, 0.12, M.steel, s * 4, 0.55, 1); for (const q of [-1, 1]) for (const z of [-1, 1]) b.box(0.1, 0.55, 0.1, M.steel, s * 4 + q * 1.3, 0.28, z); } }));
+  for (const s of [-1, 1]) { const d = makeDroneMesh(team, 0.95); d.userData.disc.visible = false; d.position.set(s * 4, 0.75, 0); rack.add(d); }
   g.add(rack);
-  g.add(box(1.4, 1.6, 1.2, M.oliveDark, 2.7, 2.0, -2.3));
-  const lamp = light(0x40ff70); lamp.position.set(2.7, 3.0, -2.3); g.add(lamp);
-  return { group: g, parts: { pivot, drone, lamp, rack }, kind: 'DRONE_PAD' };
+  const l = lamp(0x40ff70, 1.1, 3.3, -3.8); g.add(l);
+  return { group: g, parts: { pivot, drone, lamp: l, rack }, kind: 'DRONE_PAD' };
 }
 
 export function makeRadar(team) {
-  const g = new THREE.Group();
-  g.add(box(5, 1.2, 5, M.olive, 0, 1.1, 0));
-  g.add(box(3, 2.2, 2.4, M.oliveDark, 0, 2.8, 1.0));
-  const mast = cyl(0.3, 0.4, 5, M.steel, 8); mast.position.set(0, 4.2, -0.6); g.add(mast);
-  const head = new THREE.Group();
-  head.position.set(0, 6.8, -0.6);
-  const dish = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 8, 0, Math.PI * 2, 0, 0.55), new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide }));
-  dish.rotation.x = Math.PI / 2 - 0.3; dish.position.z = -0.3; dish.castShadow = true;
-  head.add(dish);
-  const feed = cyl(0.06, 0.06, 2, M.steel, 6); feed.rotation.x = Math.PI / 2 - 0.3; feed.position.set(0, 0.3, -1.4); head.add(feed);
-  const panel = box(4.2, 1.2, 0.25, M.oliveDark, 0, -0.6, 0.5); head.add(panel);
+  const k = TEAM_KEY(team), M = materials(), P = M.paint[k];
+  const g = piece('rd-' + k, (b) => {
+    truck(b, M, P, { front: -5.4, rear: 4.6, axles: [-4.0, 1.6, 3.2] }); jacks(b, M, [-1.6, 4.2]);
+    b.box(3.0, 1.9, 3.0, P, 0, 2.55, -0.9); b.box(0.9, 1.4, 0.06, M.paintDark, 0.7, 2.4, 0.62); b.box(1.0, 0.7, 0.08, M.dark, -0.8, 2.8, 0.62);
+    for (let i = 0; i < 5; i++) b.box(0.9, 0.05, 0.06, M.steel, -0.8, 2.55 + i * 0.12, 0.66);
+    b.box(1.3, 0.8, 0.9, M.paintDark, -0.5, 3.8, -1.4); b.cyl(1.15, 1.35, 0.5, M.paintDark, 0, 1.85, 2.6); b.cyl(0.55, 0.7, 1.2, M.steel, 0, 2.6, 2.6);
+    // مولّد كهرباء وكيابل
+    b.box(1.6, 1.2, 2.4, P, 4.4, 0.95, 1.5); b.box(1.2, 0.7, 0.06, M.dark, 4.4, 1.0, 0.28); b.cyl(0.08, 0.08, 0.7, M.steel, 4.9, 1.8, 2.2); for (const s of [-1, 1]) wheel(b, M, 4.4 + s * 0.85, 1.6, 0.4, 0.3);
+    b.cyl(0.06, 0.06, 2.6, M.dark, 2.7, 0.1, 1.5, { axis: 'x', seg: 6 });
+  });
+  const head = new THREE.Group(); head.position.set(0, 3.2, 2.6);
+  head.add(piece('rd-head-' + k, (b) => {
+    b.box(1.5, 0.5, 1.3, M.paintDark, 0, 0.2, 0);
+    b.box(6.2, 3.7, 0.5, P, 0, 2.35, -0.25, { rx: 0.22 }); b.box(5.8, 3.3, 0.06, M.array, 0, 2.29, -0.54, { rx: 0.22, uv: 0.34 });
+    b.box(6.0, 0.35, 0.3, M.array, 0, 4.42, 0.1, { rx: 0.22, uv: 0.34 });
+    for (const s of [-1, 1]) { b.cyl(0.08, 0.08, 2.7, M.steel, s * 1.4, 1.5, 0.75, { rx: -0.42, seg: 8 }); b.box(0.2, 3.3, 0.2, M.paintDark, s * 2.2, 2.4, 0.12, { rx: 0.22 }); }
+    for (const y of [1.3, 2.4, 3.4]) b.box(5.6, 0.14, 0.18, M.paintDark, 0, y, 0.1 + (y - 2.4) * 0.22);
+  }));
   g.add(head);
-  const lamp = light(0xff3030, 0.3); lamp.position.set(0, 8.4, -0.6); g.add(lamp);
-  return { group: g, parts: { head, lamp }, kind: 'RADAR' };
+  const l = lamp(0xff3030, 0, 4.85, 0.3); head.add(l);
+  return { group: g, parts: { head, lamp: l }, kind: 'RADAR' };
 }
 
 export function makeAirDefense(team) {
-  const g = new THREE.Group();
-  g.add(box(3, 1.0, 6.4, M.olive, 0, 1.2, 0));
-  wheels(g, 3, -1.8, 1.8, 0);
-  const turret = new THREE.Group();
-  turret.position.set(0, 1.9, 0.4);
-  turret.add(cyl(1.3, 1.5, 0.6, M.oliveDark, 12));
-  const elev = new THREE.Group();
-  elev.position.set(0, 0.6, 0);
-  const launcher = box(3.0, 2.0, 4.6, M.olive, 0, 0.9, -0.6);
-  elev.add(launcher);
-  const tubes = [];
-  const capOn = new THREE.MeshStandardMaterial({ color: 0x2f3324, emissive: team, emissiveIntensity: 0.35 });
-  const capOff = new THREE.MeshStandardMaterial({ color: 0x0c0c0c });
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-    const cap = cyl(0.3, 0.3, 0.12, capOn, 10);
-    cap.rotation.x = Math.PI / 2;
-    cap.position.set(-1.05 + c * 0.7, 0.45 + r * 0.85, -2.95);
-    cap.userData = { on: capOn, off: capOff };
-    elev.add(cap); tubes.push(cap);
-  }
-  elev.rotation.x = 0.55;
-  turret.add(elev);
-  g.add(turret);
-  const radar = box(1.6, 1.2, 0.2, M.oliveDark, 0, 3.6, 2.8); g.add(radar);
-  const lamp = light(0x40ff70); lamp.position.set(1.2, 2.6, 2.6); g.add(lamp);
-  return { group: g, parts: { turret, elev, tubes, lamp }, kind: 'AIR_DEFENSE' };
+  const k = TEAM_KEY(team), M = materials(), P = M.paint[k];
+  const g = piece('ad-' + k, (b) => {
+    truck(b, M, P, { front: -6.2, rear: 4.8, axles: [-4.8, -2.9, 1.8, 3.5] }); jacks(b, M, [-1.5, 4.4]);
+    b.box(2.6, 1.0, 1.2, P, 0, 2.1, -2.4); b.cyl(1.4, 1.5, 0.3, M.paintDark, 0, 1.75, 1.2, { seg: 24 });
+    b.cyl(0.07, 0.1, 3.2, M.steel, -1.3, 3.3, -2.6, { seg: 8 }); b.box(0.5, 0.5, 0.5, M.paintDark, -1.3, 4.9, -2.6);
+  });
+  const turret = new THREE.Group(); turret.position.set(0, 1.9, 1.2);
+  turret.add(piece('ad-tur-' + k, (b) => { b.cyl(1.25, 1.35, 0.4, M.paintDark, 0, 0.1, 0, { seg: 24 }); for (const s of [-1, 1]) { b.box(0.28, 1.5, 1.5, P, s * 1.0, 0.85, 1.0, { rx: -0.2 }); b.cyl(0.12, 0.12, 1.5, M.steel, s * 0.6, 0.7, -0.4, { rx: 0.7, seg: 8 }); } }));
+  const elev = new THREE.Group(); elev.position.set(0, 1.35, 1.2);
+  elev.add(piece('ad-box-' + k, (b) => {
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) b.box(0.84, 0.94, 6.0, P, -1.32 + c * 0.88, 0.35 + r * 0.98, -2.2);
+    for (const z of [0.2, -1.6, -3.6, -4.9]) { b.box(3.7, 0.12, 0.2, M.paintDark, 0, 1.86, z); b.box(3.7, 0.14, 0.2, M.paintDark, 0, -0.18, z); for (const s of [-1, 1]) b.box(0.12, 2.1, 0.2, M.paintDark, s * 1.8, 0.84, z); }
+    b.box(2.2, 0.35, 5.0, M.paintDark, 0, -0.38, -1.8);
+  }));
+  const on = M.capOn || (M.capOn = new THREE.MeshStandardMaterial({ color: 0x9a8f78, roughness: 0.7 })), off = M.capOff || (M.capOff = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }));
+  const cg = cache.capGeo || (cache.capGeo = new THREE.BoxGeometry(0.68, 0.78, 0.06)), tubes = [];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const t = new THREE.Mesh(cg, on); t.position.set(-1.32 + c * 0.88, 0.35 + r * 0.98, -5.21); t.userData = { on, off }; elev.add(t); tubes.push(t); }
+  elev.rotation.x = 0.55; turret.add(elev); g.add(turret);
+  const l = lamp(0x40ff70, 1.1, 3.3, -4.4); g.add(l);
+  return { group: g, parts: { turret, elev, tubes, lamp: l }, kind: 'AIR_DEFENSE' };
 }
 
 export function makePlatform(type, team) {
@@ -164,80 +257,90 @@ export function makePlatform(type, team) {
   return null;
 }
 
-export function makeTent() {
-  const g = new THREE.Group();
-  const body = cyl(2.6, 2.6, 7, M.canvas, 3);
-  body.rotation.z = Math.PI / 2; body.rotation.y = Math.PI / 2;
-  body.scale.set(1, 1, 1.25);
-  body.position.y = 1.4;
-  g.add(body);
-  g.add(box(5.6, 0.25, 7.4, M.oliveDark, 0, 0.15, 0));
-  const door = box(1.4, 1.8, 0.1, M.dark, 0, 1.0, -3.52); g.add(door);
-  const pole = cyl(0.06, 0.06, 2.4, M.steel, 6); pole.position.set(0, 4.4, 2.8); g.add(pole);
-  const ant = cyl(0.03, 0.03, 3, M.steel, 4); ant.position.set(2.2, 3.5, 3); g.add(ant);
-  return { group: g, body };
+// خيمة قماش بترهّل طبيعي وحبال وأوتاد
+export function makeTent(side = 'player') {
+  const M = materials(), W = 3.3, L = 9;
+  const g = piece('tent-' + side, (b) => {
+    const C = M.canvas[side], prof = [[-W, 0], [-W * 0.97, 1.75], [-W * 0.5, 2.75], [0, 3.75], [W * 0.5, 2.75], [W * 0.97, 1.75], [W, 0]], N = 16, pos = [];
+    const pt = (i, j) => { const [x, y] = prof[i], z = (j / N - 0.5) * L, sag = Math.abs(Math.sin((j / N) * Math.PI * 4)); const e = i === 0 || i === 6 ? 0 : 1; return [x + (i === 1 || i === 5 ? -Math.sign(x) * (1 - sag) * 0.0 : 0), y - e * (1 - sag * 0.0) * (0.16 * Math.sin((j / N) * Math.PI * 4) ** 2) , z]; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < 6; i++) { const a = pt(i, j), q = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1); pos.push(...a, ...d, ...q, ...q, ...d, ...c); }
+    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); s.computeVertexNormals(); b.add(s, C, { uv: 0.2 });
+    for (const z of [-L / 2, L / 2]) {
+      const sh = new THREE.Shape(); prof.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); const e = new THREE.ShapeGeometry(sh); if (z < 0) e.rotateY(Math.PI); b.add(e, C, { z, uv: 0.2 });
+    }
+    b.box(1.5, 2.1, 0.08, M.dark, 0, 1.05, -L / 2 - 0.03); for (const q of [-1, 1]) b.box(0.55, 2.2, 0.1, C, q * 0.95, 1.1, -L / 2 - 0.1, { ry: q * 0.5 });
+    b.box(2.2, 0.06, 1.7, C, 0, 2.35, -L / 2 - 0.85, { rx: -0.12 }); for (const q of [-1, 1]) b.cyl(0.04, 0.04, 2.3, M.steel, q * 1.0, 1.15, -L / 2 - 1.6, { seg: 6 });
+    for (const q of [-1, 1]) for (const z of [-3.6, 0, 3.6]) { b.cyl(0.025, 0.025, 2.4, M.bag, q * 4.0, 0.88, z, { rz: q * 0.75, seg: 4 }); b.cyl(0.05, 0.03, 0.4, M.steel, q * 4.8, 0.1, z, { seg: 5 }); }
+    for (const z of [-2.2, 2.2]) b.box(0.08, 0.6, 0.9, M.dark, W * 0.985, 1.05, z), b.box(0.08, 0.6, 0.9, M.dark, -W * 0.985, 1.05, z);
+    b.box(1.0, 0.8, 1.2, M.paint[side], 4.1, 0.5, 1.8); b.cyl(0.18, 0.18, 1.0, M.dark, 3.5, 0.8, 1.8, { axis: 'x' });
+    b.box(0.8, 0.5, 0.6, M.crate, -4.1, 0.3, -3.6); b.box(0.8, 0.5, 0.6, M.crate, -4.1, 0.82, -3.55, { ry: 0.3 });
+    b.cyl(0.03, 0.05, 4.4, M.steel, -2.6, 2.6, 4.2, { seg: 6 });
+  });
+  return { group: g, body: g };
 }
 
-export function makeRuins(scale = 1) {
-  const g = new THREE.Group();
-  for (let i = 0; i < 9; i++) {
-    const b = box(0.6 + Math.random() * 2.2, 0.3 + Math.random() * 1.2, 0.6 + Math.random() * 2.2, Math.random() < 0.7 ? M.charred : M.oliveDark,
-      (Math.random() - 0.5) * 6 * scale, 0.5, (Math.random() - 0.5) * 6 * scale);
-    b.rotation.set(Math.random() * 0.8, Math.random() * 3, Math.random() * 0.8);
-    g.add(b);
+// حطام نفس المركبة محترقة، مو كومة عشوائية
+export function makeRuins(scale = 1, type = null, team = 0) {
+  const M = materials(), g = new THREE.Group();
+  const char = (o) => o.traverse((m) => { if (m.isMesh) { if (m.material.transparent) m.visible = false; else m.material = M.charred; } });
+  if (type) {
+    const w = makePlatform(type, team); const p = w.parts; p.lamp.visible = false;
+    if (p.missile) { p.missile.visible = false; p.pivot.rotation.set(0.32, 0.2, 0.35); }
+    if (p.drone) { p.drone.visible = false; p.rack.visible = false; p.pivot.rotation.set(0.1, 0.4, 0.5); }
+    if (p.head) { p.head.position.set(2.6, 0.2, 4.2); p.head.rotation.set(1.1, 0.7, 0.3); }
+    if (p.turret) { p.turret.position.set(0.9, 1.0, 1.6); p.turret.rotation.set(-0.1, 0.9, 0.42); p.elev.rotation.x = 0.05; }
+    w.group.rotation.set(0.05, 0.12, 0.13); w.group.position.y = -0.35; char(w.group); g.add(w.group);
+  } else {
+    const t = makeTent(team === 0xff4a3a ? 'enemy' : 'player').group; t.scale.set(1.1, 0.2, 1.0); t.rotation.z = 0.05; char(t); g.add(t);
   }
-  const crater = new THREE.Mesh(new THREE.CircleGeometry(4.5 * scale, 16), new THREE.MeshBasicMaterial({ color: 0x140f0c, transparent: true, opacity: 0.75, depthWrite: false }));
-  crater.rotation.x = -Math.PI / 2; crater.position.y = 0.75;
-  g.add(crater);
+  const b = new Builder();
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * 6.28, r = 1.5 + Math.random() * 5 * scale, s = 0.15 + Math.random() ** 2 * 1.1;
+    b.box(s, s * (0.2 + Math.random() * 0.5), s * (0.5 + Math.random()), M.charred, Math.cos(a) * r, s * 0.15, Math.sin(a) * r, { rx: Math.random(), ry: Math.random() * 3, rz: Math.random(), r: 0 });
+  }
+  g.add(b.build());
   return g;
 }
 
 export function makeScaffold() {
-  const g = new THREE.Group();
-  const inner = new THREE.Group();
-  for (const x of [-3, 0, 3]) for (const z of [-3, 0, 3]) {
-    if (x === 0 && z === 0) continue;
-    const p = box(0.18, 5, 0.18, M.scaffold, x, 2.5, z);
-    inner.add(p);
-  }
-  for (const y of [1.6, 3.4, 5]) {
-    inner.add(box(6.2, 0.14, 0.14, M.scaffold, 0, y, -3));
-    inner.add(box(6.2, 0.14, 0.14, M.scaffold, 0, y, 3));
-    inner.add(box(0.14, 0.14, 6.2, M.scaffold, -3, y, 0));
-    inner.add(box(0.14, 0.14, 6.2, M.scaffold, 3, y, 0));
-  }
-  const crate = box(2.2, 1.2, 2.2, M.sandCamo, 0, 1.1, 0); g.add(crate);
+  const M = materials(), g = new THREE.Group();
+  const inner = piece('scaf', (b) => {
+    for (const x of [-3.2, 0, 3.2]) for (const z of [-4.5, 0, 4.5]) { if (!x && !z) continue; b.cyl(0.07, 0.07, 5.2, M.steel, x, 2.6, z, { seg: 8 }); }
+    for (const y of [1.7, 3.4, 5.1]) { for (const z of [-4.5, 4.5]) b.cyl(0.055, 0.055, 6.4, M.scaffold, 0, y, z, { axis: 'x', seg: 6 }); for (const x of [-3.2, 3.2]) { b.cyl(0.055, 0.055, 9, M.scaffold, x, y, 0, { axis: 'z', seg: 6 }); b.box(0.9, 0.07, 9, M.crate, x, y - 0.1, 0); } }
+    for (const x of [-3.2, 3.2]) for (const s of [-1, 1]) b.cyl(0.04, 0.04, 5.6, M.scaffold, x, 2.55, s * 2.25, { rx: 0.72 * s, seg: 5 });
+  });
   g.add(inner);
-  const lamp = light(0xffb020, 0.3); lamp.position.set(3, 5.3, 3); g.add(lamp);
-  return { group: g, inner, lamp };
+  g.add(piece('scaf-b', (b) => {
+    b.box(1.0, 0.42, 9, M.dark, 0, 0.9, 0); b.box(2.8, 0.2, 6, M.paintDark, 0, 1.25, 1); b.box(1.6, 1.1, 1.6, M.crate, 4.8, 0.55, -2); b.box(1.2, 0.8, 1.2, M.crate, 4.7, 0.4, 0.2, { ry: 0.4 });
+    for (let i = 0; i < 4; i++) b.cyl(0.09, 0.09, 4, M.steel, -4.7 + i * 0.2, 0.1, 1, { axis: 'z', seg: 6 });
+    for (const z of [-3.5, 3]) for (const s of [-1, 1]) b.box(0.4, 0.7, 0.5, M.scaffold, s * 0.8, 0.35, z);
+  }));
+  const l = lamp(0xffb020, 3.2, 5.4, 4.5, 0.22); g.add(l);
+  return { group: g, inner, lamp: l };
+}
+
+function flame(len, r, color, power) {
+  const g = new THREE.ConeGeometry(r, len, 12, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, len / 2);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 }
 
 export function makeMissile(team) {
-  const g = new THREE.Group();
-  const body = cyl(0.55, 0.55, 5.2, M.white, 12); body.rotation.x = Math.PI / 2; g.add(body);
-  const nose = cyl(0.02, 0.55, 1.6, M.white, 12); nose.rotation.x = -Math.PI / 2; nose.position.z = -3.4; g.add(nose);
-  const band = cyl(0.57, 0.57, 0.5, new THREE.MeshStandardMaterial({ color: team, emissive: team, emissiveIntensity: 0.25 }), 12); band.rotation.x = Math.PI / 2; band.position.z = -1.5; g.add(band);
-  for (let i = 0; i < 4; i++) {
-    const f = box(0.06, 1.2, 1.0, M.steel, 0, 0, 2.2);
-    f.rotation.z = (i * Math.PI) / 2; f.position.x = Math.cos(i * Math.PI / 2) * 0.6; f.position.y = Math.sin(i * Math.PI / 2) * 0.6;
-    g.add(f);
-  }
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.position.z = 2.9; glow.scale.set(1, 1, 1.6); g.add(glow);
-  g.userData.glow = glow;
+  const k = TEAM_KEY(team), M = materials(), g = piece('ml-msl-' + k, (b) => missileBody(b, M, M.team[k]));
+  const glow = flame(2.6, 0.34, 0xff9a40, 5); glow.position.z = 3.8; g.add(glow); g.userData.glow = glow;
   return g;
 }
 
 export function makeInterceptor() {
-  const g = new THREE.Group();
-  const body = cyl(0.22, 0.22, 2.6, M.white, 8); body.rotation.x = Math.PI / 2; g.add(body);
-  const nose = cyl(0.01, 0.22, 0.6, M.white, 8); nose.rotation.x = -Math.PI / 2; nose.position.z = -1.6; g.add(nose);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
-  glow.position.z = 1.4; g.add(glow);
+  const M = materials();
+  const g = piece('itc', (b) => {
+    b.lathe([[0.001, 2.2], [0.09, 1.85], [0.15, 1.4], [0.17, 1.0], [0.17, -1.9], [0.001, -1.9]], M.white, 0, 0, 0, 12, { uv: 0.4 });
+    fins(b, M.dark, { r: 0.16, z: 1.25, span: 0.3, chord: 0.55 }); fins(b, M.dark, { r: 0.16, z: -0.6, span: 0.2, chord: 0.35, off: 0 });
+  });
+  const f = flame(1.7, 0.16, 0xffd890, 8); f.position.z = 1.9; g.add(f);
   return g;
 }
 
-// خط علامة الإسقاط تحت الهدف
+// علامة الإسقاط تحت الهدف
 export function makeMarker(color) {
   const m = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
   m.rotation.x = -Math.PI / 2;

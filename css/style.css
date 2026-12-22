@@ -149,7 +149,7 @@ button { font-family: inherit; }
 
 /* ---------- القمر الصناعي ---------- */
 #satellite { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; }
-.sat-box { width: min(820px, 92vw); display: flex; flex-direction: column; }
+.sat-box { width: min(820px, max(560px, calc(100vw - 570px))); display: flex; flex-direction: column; }
 .sat-head, .sat-foot { background: var(--bg-solid); border: 1px solid var(--line-strong); padding: 8px 12px; display: flex; align-items: center; gap: 12px; }
 .sat-head { border-radius: 10px 10px 0 0; border-bottom: 0; font-family: 'Courier New', monospace; }
 .sat-foot { border-radius: 0 0 10px 10px; border-top: 0; justify-content: space-between; }
@@ -265,3 +265,14 @@ button { font-family: inherit; }
 .room-status.ok { color: var(--accent); }
 .room-status.err { color: #ff8a7a; }
 .room-status .code { font-size: 22px; letter-spacing: 4px; color: var(--gold); direction: ltr; display: inline-block; }
+
+/* ---------- لمسات غرفة العمليات ---------- */
+.ic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; }
+.slot .s-icon { color: #c9d8bd; height: 24px; } .slot .s-icon .ic, .ss .ss-cur .ic { width: 24px; height: 24px; }
+.ss .ss-opts button { display: flex; justify-content: center; } .slot.ruins .s-icon { color: #ff8a7a; } .slot.building .s-icon { color: var(--amber); }
+.ss .ss-cur { color: var(--accent); line-height: 1.2; }
+.panel { background: linear-gradient(180deg, rgba(20, 24, 20, .84), rgba(11, 14, 12, .8)); border-radius: 4px; box-shadow: 0 8px 26px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.panel::before, .panel::after { content: ''; position: absolute; width: 12px; height: 12px; border: 2px solid var(--accent); opacity: .6; pointer-events: none; }
+.panel::before { top: -1px; right: -1px; border-left: 0; border-bottom: 0; } .panel::after { bottom: -1px; left: -1px; border-right: 0; border-top: 0; }
+#vignette { background: none; }
+#hud.sat-open #base-panel, #hud.sat-open #feed, #hud.sat-open #cam-modes { visibility: hidden; }

@@ -5,7 +5,9 @@ import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { StrategicBotAI, STYLE_NAMES } from './bot.js';
 import { slotPos, tentPos, targetPos, other, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
+import { setTextureQuality } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
+import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, MATERIALS } from './models.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
@@ -22,29 +24,32 @@ class Game {
     this.quality = store.get('7rb.quality') || 'high';
     const canvas = $('scene');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality !== 'low', powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' ? 2 : 1.25));
+    setTextureQuality(this.quality);
+    this.ratio = this.maxRatio(); this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = this.quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 3000);
-    this.world = buildWorld(this.scene, this.quality);
+    this.world = buildWorld(this.scene, this.quality, this.renderer);
     this.grounds = ['player', 'enemy'].map((side) => buildBaseGround(this.scene, side, TEAM[side],
       SLOT_LOCAL.map((_, i) => slotPos(side, i)), TENT_LOCAL.map((_, i) => tentPos(side, i))));
     this.effects = new Effects(this.scene, this.quality);
-    this.effects.setScale(window.innerHeight);
+    this.effects.setScale(window.innerHeight * this.ratio);
     this.audio = new TacticalAudio();
+    this.effects.onCook = (p) => this.audio.explosion(this.audioDist(p), 0.45);
+    this.post = this.quality === 'low' ? null : new PostFX(this.renderer, this.scene, this.camera);
     this.director = new CameraDirector(this.camera, canvas);
     this.director.onModeChange = (m) => this.hud && this.hud.setCamMode(m);
 
     this.satCam = new THREE.OrthographicCamera(-60, 60, 40, -40, 1, 600);
     this.satCam.up.set(0, 0, -1);
     this.satCam.position.set(0, 220, -136);
-    this.satCam.lookAt(0, 0, -136);
+    this.satCam.lookAt(0, 0, -136); this.satCam.updateMatrixWorld();
     this.sat = null;
 
     this.clock = new THREE.Clock();
@@ -87,7 +92,7 @@ class Game {
     if (this.projVis) for (const v of this.projVis.values()) this.scene.remove(v.mesh);
     if (this.itcVis) for (const v of this.itcVis.values()) this.scene.remove(v.mesh);
     if (this.warnVis) for (const v of this.warnVis.values()) this.scene.remove(v);
-    this.effects.emitters.clear();
+    this.effects.reset();
     this.projVis = new Map(); this.itcVis = new Map(); this.warnVis = new Map();
     this.slotVis = {}; this.tentVis = {};
     for (const side of ['player', 'enemy']) {
@@ -100,7 +105,7 @@ class Game {
       this.tentVis[side] = TENT_LOCAL.map((_, i) => {
         const root = new THREE.Group(); const p = tentPos(side, i);
         root.position.set(p.x, 0.4, p.z); root.rotation.y = Y_ROT[side];
-        const tent = makeTent(); root.add(tent.group);
+        const tent = makeTent(side); root.add(tent.group);
         this.scene.add(root);
         return { root, tent, key: '', ruins: null, star: null };
       });
@@ -272,11 +277,26 @@ class Game {
   applyQuality(q) {
     if (q === this.quality) return;
     this.quality = q;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : 1.25));
+    this.ratio = this.maxRatio();
+    if (q === 'low') this.post = null; else if (!this.post) this.post = new PostFX(this.renderer, this.scene, this.camera);
     this.renderer.shadowMap.enabled = q !== 'low';
     this.world.sun.castShadow = q !== 'low';
     this.effects.q = q === 'low' ? 0.5 : q === 'medium' ? 0.75 : 1;
-    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+    this.resize();
+  }
+
+  maxRatio() { return Math.min(window.devicePixelRatio, this.quality === 'high' ? 2 : 1.25); }
+
+  // إذا الجهاز ما لحق، ننزّل دقة الرسم شوي بدل ما تقطّع اللعبة
+  adaptRatio(raw) {
+    if (document.hidden || raw > 0.4) return;
+    this.avg = (this.avg || 0.016) * 0.97 + raw * 0.03; this.sinceAdapt = (this.sinceAdapt || 0) + raw;
+    if (this.sinceAdapt < 3) return;
+    if (this.avg > 0.027 && this.ratio > 0.75) this.ratio = Math.max(0.75, this.ratio * 0.82);
+    else if (this.avg < 0.0125 && this.ratio < this.maxRatio()) this.ratio = Math.min(this.maxRatio(), this.ratio * 1.1);
+    else return;
+    this.sinceAdapt = 0; this.resize();
   }
 
   countdown(words, done) {
@@ -354,7 +374,7 @@ class Game {
     if (!c.ok) { this.hud.report(c.reason + (c.wait ? ` (${c.wait.toFixed(1)}ث)` : ''), 'warn'); this.audio.deny(); return; }
     this.audio.click();
     this.sat = { kind, selected: null, markers: [] };
-    $('satellite').classList.remove('hidden');
+    $('satellite').classList.remove('hidden'); $('hud').classList.add('sat-open');
     $('sat-target').innerHTML = `اضغط على هدف لل${kind === 'MISSILE' ? 'صاروخ' : 'مسيّرة'} مرة عشان تحدده، ومرة ثانية عشان تطلق`;
     const box = $('sat-markers');
     box.innerHTML = '';
@@ -399,7 +419,7 @@ class Game {
   closeSatellite() {
     if (!this.sat) return;
     this.sat = null;
-    $('satellite').classList.add('hidden');
+    $('satellite').classList.add('hidden'); $('hud').classList.remove('sat-open');
   }
 
   updateSatellite() {
@@ -455,8 +475,9 @@ class Game {
 
   // ---------- الإطار ----------
   frame() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.t += dt;
+    this.adaptRatio(raw);
     const S = this.state;
     this.logicStep(dt);
     this.syncVisuals(dt);
@@ -468,7 +489,9 @@ class Game {
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
     this.updateSatellite();
     this.audio.tickMusic();
-    this.renderer.render(this.scene, this.camera);
+    this.audio.setDrones(S.projectiles.filter((p) => p.kind === 'DRONE' && p.state === 'flying').reduce((m, p) => Math.max(m, 1 - this.audioDist(p.pos) * 1.7), 0));
+    this.camera.updateMatrixWorld(); this.effects.setCamera(this.camera);
+    if (this.post) this.post.render(dt, this.t); else this.renderer.render(this.scene, this.camera);
     this.renderSatellite();
   }
 
@@ -511,11 +534,18 @@ class Game {
   resize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.effects.setScale(window.innerHeight);
+    if (this.post) this.post.setSize(window.innerWidth, window.innerHeight, this.ratio);
+    this.effects.setScale(window.innerHeight * this.ratio);
   }
 
-  audioDist(pos) { return Math.min(1, this.camera.position.distanceTo(new THREE.Vector3(pos.x, pos.y, pos.z)) / 420); }
+  audioDist(pos) {
+    // اتجاه الصوت يمين أو يسار حسب الكاميرا
+    const e = this.camera.matrixWorld.elements, c = this.camera.position, dx = pos.x - c.x, dz = pos.z - c.z;
+    this.audio.pan = Math.max(-0.9, Math.min(0.9, (dx * e[0] + dz * e[2]) / (Math.hypot(dx, dz) + 30)));
+    return Math.min(1, this.camera.position.distanceTo(new THREE.Vector3(pos.x, pos.y, pos.z)) / 420);
+  }
 
   // ---------- مزامنة المجسمات ----------
   syncVisuals(dt) {
@@ -543,7 +573,7 @@ class Game {
         this.effects.trail('BURNING', p.pos, p.prev);
       } else {
         m.lookAt(m.position.x - v.dir.x, m.position.y - v.dir.y, m.position.z - v.dir.z);
-        if (p.kind === 'MISSILE') { this.effects.trail('MISSILE', p.pos, p.prev); if (m.userData.glow) m.userData.glow.scale.z = 1.5 + Math.random(); }
+        if (p.kind === 'MISSILE') { this.effects.trail('MISSILE', p.pos, p.prev); if (m.userData.glow) m.userData.glow.scale.z = 0.8 + Math.random() * 0.5; }
         else { this.effects.trail('DRONE', p.pos, p.prev); if (m.userData.prop) m.userData.prop.rotation.z += dt * 50; m.rotateZ(Math.sin(this.t * 3 + p.id) * 0.15); }
       }
     }
@@ -587,8 +617,8 @@ class Game {
 
   burn(v) {
     v.burning = true;
-    v.mesh.traverse((o) => { if (o.isMesh && o.material !== MATERIALS.charred && !o.material.isMeshBasicMaterial) o.material = MATERIALS.charred; });
-    if (v.mesh.userData.glow) v.mesh.userData.glow.material.color.set(0xff5010);
+    v.mesh.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial && o.material !== MATERIALS.charred ) o.material = MATERIALS.charred; });
+    if (v.mesh.userData.glow) v.mesh.userData.glow.visible = false;
   }
 
   syncSlot(side, i, s, dt) {
@@ -601,7 +631,7 @@ class Game {
       vis.model = null; vis.scaffold = null;
       if (s.status === 'active') { vis.model = makePlatform(s.type, TEAM[side]); vis.root.add(vis.model.group); }
       else if (s.status === 'building') { vis.scaffold = makeScaffold(); vis.root.add(vis.scaffold.group); }
-      else if (s.status === 'ruins') vis.root.add(makeRuins(1));
+      else if (s.status === 'ruins') vis.root.add(makeRuins(1, s.type, TEAM[side]));
       if (s.status === 'ruins') this.effects.setEmitter(ekey, { ...slotPos(side, i), y: 1 }, 1);
       else this.effects.setEmitter(ekey, null);
     }
@@ -657,12 +687,12 @@ class Game {
       const ekey = `${side}-tent-${i}`;
       if (t.destroyed) {
         vis.tent.group.visible = false;
-        if (!vis.ruins) { vis.ruins = makeRuins(0.8); vis.root.add(vis.ruins); }
+        if (!vis.ruins) { vis.ruins = makeRuins(0.8, null, TEAM[side]); vis.root.add(vis.ruins); }
         this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 1 }, 0.8);
       } else if (t.damaged) this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 3 }, 0.35);
     }
     if (side === 'player' && !vis.star && this.state.sides.player.ready && this.state.sides.player.general === i) {
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xf2c14e, emissiveIntensity: 0.8 }));
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xf2c14e, emissiveIntensity: 0.8 }));
       star.position.set(0, 7.2, 0);
       vis.root.add(star); vis.star = star;
     }
@@ -685,7 +715,8 @@ class Game {
         const p = e.proj;
         const dir = { x: p.to.x - p.from.x, z: p.to.z - p.from.z };
         const l = Math.hypot(dir.x, dir.z) || 1;
-        this.effects.launchBurst(p.from, { x: dir.x / l, z: dir.z / l });
+        this.effects.launchBurst(p.from, { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
+        if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake(0.7);
         const d = this.audioDist(p.from);
         if (p.kind === 'MISSILE') this.audio.launchMissile(d); else this.audio.launchDrone(d);
         if (p.owner === 'player') {
@@ -701,7 +732,7 @@ class Game {
         break;
       case 'intercept_launch': {
         const pos = e.itc.from;
-        this.effects.launchBurst(pos, { x: 0, z: 0 });
+        this.effects.launchBurst(pos, { x: 0, z: 0 }, 0.9);
         this.audio.launchInterceptor(this.audioDist(pos));
         break;
       }
@@ -757,11 +788,13 @@ class Game {
   onImpact(e) {
     const p = e.proj, H = this.hud;
     const pos = p.to;
-    const big = p.kind === 'MISSILE' ? 1.3 : 0.8;
+    const big = p.kind === 'MISSILE' ? 1.25 : 0.7;
     this.effects.explosion({ x: pos.x, y: 1, z: pos.z }, big);
     const d = this.audioDist(pos);
     this.audio.explosion(d, big);
     if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind === 'MISSILE' ? 2.2 : 1.2);
+    if (this.post && d < 0.5) this.post.hit = Math.min(1.5, (0.5 - d) * 3 * big);
+    if (e.result === 'platform' || e.result === 'general') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
     if (e.result === 'late') return;
     const mine = p.owner === 'player';
     const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';

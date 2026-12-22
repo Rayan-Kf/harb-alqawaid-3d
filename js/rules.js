@@ -1,4 +1,20 @@
 // قواعد اللعبة: كل الأرقام في مكان واحد، وكل النصوص في الواجهة تقرأ منها.
+// أيقونات مرسومة بدل الإيموجي، شكلها واحد على كل الأجهزة
+const I = (d, extra = '') => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/>${extra}</svg>`;
+const F = 'fill="currentColor" stroke="none"';
+export const ICONS = {
+  missile: I('M2 17h15l3-3h-6M4 20h12', `<circle cx="5.5" cy="20" r="1.6" ${F}/><circle cx="14.5" cy="20" r="1.6" ${F}/><path ${F} d="M5 14 15.5 5.2c1.6-1.3 4-2 5.5-2-.2 1.6-1.2 3.6-2.7 4.900L8 16.800z"/>`),
+  drone: I('M12 21v-3M9.5 21h5', `<path ${F} d="M12 2.5 21.5 16v2.500L12 16.5 2.5 18.500V16z"/>`),
+  radar: I('M4 5c0 8 6 13 14 13M4 5l14 13M11 11.5 16 6.500M9 21h9M13 17.500V21', `<circle cx="16.5" cy="6" r="1.7" ${F}/><path d="M16.5 2.500a3.5 3.5 0 0 1 3.5 3.5"/>`),
+  shield: I('M3 18h18M5 18v2.500M19 18v2.500M6 15l2.5 3h7', `<path ${F} d="m6 13 9-8 1.8 2-9 8zM9.5 16.500l9-8 1.8 2-7 6.200z"/>`),
+  plus: I('M12 6v12M6 12h12'), lock: I('M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z'),
+  build: I('M5 21V7M19 21V7M5 8h14M5 14h14M5 14l14-6M5 21l14-7'),
+  ruin: I('M3 20h18M5 20l2-6 3 2 2-7 3 5 2-2 2 8', '<path d="M10 5c-1-1 0-2 1-2.500M15 6c1-1 .5-2 0-3"/>'),
+  free: I('M3 7h11v10H3zM14 11l6-3v8l-6-3'), home: I('M12 4 2.5 19h19zM12 4v0M9.5 19l2.5-5 2.5 5'),
+  target: I('M12 2v5M12 17v5M2 12h5M17 12h5', '<circle cx="12" cy="12" r="6.5"/>'),
+  map: I('m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14'), cine: I('M3 9h18v11H3zM3 9l1-4.5 17 0L21 9M8 4.5 7 9M13.5 4.500l-1 4.500M19 4.5 18 9'),
+};
+
 export const SIDES = ['player', 'enemy'];
 
 export const TYPES = {
@@ -9,10 +25,10 @@ export const TYPES = {
 };
 
 export const TYPE_INFO = {
-  MISSILE_LAUNCHER: { name: 'منصة صواريخ', short: 'صواريخ', icon: '🚀', bounty: 30, morale: 5 },
-  DRONE_PAD: { name: 'منصة مسيّرات', short: 'مسيّرات', icon: '✈', bounty: 20, morale: 3 },
-  RADAR: { name: 'رادار', short: 'رادار', icon: '📡', bounty: 25, morale: 4 },
-  AIR_DEFENSE: { name: 'بطارية دفاع جوي', short: 'دفاع جوي', icon: '🛡', bounty: 30, morale: 5 },
+  MISSILE_LAUNCHER: { name: 'منصة صواريخ', short: 'صواريخ', icon: ICONS.missile, bounty: 30, morale: 5 },
+  DRONE_PAD: { name: 'منصة مسيّرات', short: 'مسيّرات', icon: ICONS.drone, bounty: 20, morale: 3 },
+  RADAR: { name: 'رادار', short: 'رادار', icon: ICONS.radar, bounty: 25, morale: 4 },
+  AIR_DEFENSE: { name: 'بطارية دفاع جوي', short: 'دفاع جوي', icon: ICONS.shield, bounty: 30, morale: 5 },
 };
 
 export const GAME_RULES = {
@@ -62,8 +78,8 @@ export const GAME_RULES = {
   BUILD_SECONDS: 20,
 
   WEAPONS: {
-    MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 62, damage: 2, interceptChance: 0.65, highAltitude: true },
-    DRONE: { flight: 14.0, cooldown: 6.0, restock: 8, altitude: 5, damage: 1, interceptChance: 0.85, highAltitude: false },
+    MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 62, damage: 2, interceptChance: 0.55, highAltitude: true },
+    DRONE: { flight: 14.0, cooldown: 6.0, restock: 8, altitude: 5, damage: 1, interceptChance: 0.75, highAltitude: false },
   },
   LAUNCH_SPEED_FACTOR: 0.75,    // تطوير منصة الإطلاق يقلل الوقت بين الإطلاقات
 
@@ -75,7 +91,7 @@ export const GAME_RULES = {
 
   BATTERY: {
     CAPACITY: [6, 8],
-    RELOAD: [3.5, 2.5],         // ثانية لكل صاروخ اعتراض
+    RELOAD: [4.5, 3.2],         // ثانية لكل صاروخ اعتراض
     INTERCEPTOR_FLIGHT: 1.3,
     DOUBLE_TAP_MIN: 3,          // الآلي يطلق صاروخين على البالستي إذا عنده 3 جاهزة أو أكثر
     MISS_OFFSET: [8, 12],
