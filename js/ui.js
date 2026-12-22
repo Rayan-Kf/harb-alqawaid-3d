@@ -12,13 +12,43 @@ export const store = {
 };
 // الجوال يبدأ بجودة منخفضة عشان ما يثقل ولا يسخن
 export const defaultQuality = () => (window.matchMedia('(pointer: coarse)').matches ? 'low' : 'high');
+// شاشة كاملة: مباشرة إذا المتصفح يسمح، وإلا نشرح طريقة الآيفون
+export const fullscreen = {
+  on() { return document.fullscreenElement || document.webkitFullscreenElement; },
+  async toggle() {
+    const d = document, el = d.documentElement;
+    try {
+      if (this.on()) { await (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!fn) throw new Error('unsupported');
+      await fn.call(el);
+      if (window.matchMedia('(pointer: coarse)').matches) screen.orientation?.lock?.('landscape').catch(() => {});
+    } catch { $('fs-info').classList.remove('hidden'); }
+  },
+  init() {
+    if (navigator.standalone) for (const b of document.querySelectorAll('.fs-btn:not(.msg-btn)')) b.classList.add('hidden');
+    for (const b of document.querySelectorAll('.fs-btn:not(.msg-btn)')) b.onclick = () => this.toggle();
+    $('hud').classList.toggle('no-feed', store.get('7rb.feed') === 'off');
+    $('btn-feed').onclick = () => store.set('7rb.feed', $('hud').classList.toggle('no-feed') ? 'off' : 'on');
+    $('fs-close').onclick = () => $('fs-info').classList.add('hidden');
+    // أيقونة الشاشة الرئيسية للآيفون لازم تكون PNG، فنرسمها من نفس الشعار
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 180; c.getContext('2d').drawImage(img, 0, 0, 180, 180); const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = c.toDataURL('image/png'); document.head.appendChild(l); };
+    img.src = 'icon.svg';
+  },
+};
+// المساحة الآمنة بعيد عن النوتش وحواف الجوال
+function area() {
+  const c = getComputedStyle($('safe')), n = (k) => parseFloat(c[k]) || 0;
+  return { w: window.innerWidth - n('paddingLeft') - n('paddingRight'), h: window.innerHeight - n('paddingTop') - n('paddingBottom') };
+}
 // حجم القوائم: تبدأ بالمقاس المناسب للشاشة، وما تكبر لين تتراكب
 export const uiScale = {
   want: Number(store.get('7rb.ui')) || 0, value: 1,
   port() { return window.innerWidth < 700 && window.innerHeight > window.innerWidth; },
-  fit() { return this.port() ? Math.min(1, window.innerWidth / 380) : Math.min(1, window.innerWidth / 1100, window.innerHeight / 620); },
+  fit() { const a = area(); return this.port() ? Math.min(1, a.w / 380) : Math.min(1, a.w / 1100, a.h / 620); },
   min() { return this.port() ? 0.7 : Math.max(0.35, Math.min(0.6, this.fit() - 0.15)); },
-  max() { return this.port() ? 1.2 : Math.min(1.5, Math.max(this.fit(), Math.floor(window.innerWidth / 100) / 10)); },
+  max() { return this.port() ? 1.2 : Math.min(1.5, Math.max(this.fit(), Math.floor(area().w / 100) / 10)); },
   apply() {
     this.value = Math.min(this.max(), Math.max(this.min(), this.want || this.fit()));
     document.documentElement.style.setProperty('--ui', this.value);
@@ -31,6 +61,7 @@ export const uiScale = {
   },
   step(d) { this.want = Math.round((this.value + d * 0.1) * 10) / 10; this.apply(); this.want = this.value; store.set('7rb.ui', this.value); },
   init() {
+    fullscreen.init();
     for (const e of document.querySelectorAll('.ui-minus')) e.onclick = () => this.step(-1);
     for (const e of document.querySelectorAll('.ui-plus')) e.onclick = () => this.step(1);
     // تبويبات الجوال: الضغط على المفتوح يسكّره عشان تشوف الساحة
@@ -125,7 +156,7 @@ export class HUD {
     const feed = $('feed');
     const m = h('div', `msg ${tone}`, text);
     feed.prepend(m);
-    while (feed.children.length > 5) feed.lastChild.remove();
+    while (feed.children.length > ($('hud').classList.contains('port') ? 2 : 3)) feed.lastChild.remove();
     setTimeout(() => m.classList.add('fade'), 4200);
     setTimeout(() => m.remove(), 4800);
   }
@@ -392,9 +423,9 @@ export class HUD {
     this.popNote = h('p', 'note');
     pop.appendChild(this.popNote);
     pop.classList.remove('hidden');
-    const r = anchor.getBoundingClientRect(), z = uiScale.value;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth / z - 230, (r.left + r.width / 2) / z - 110))}px`;
-    pop.style.top = `${r.top / z - 10}px`;
+    const r = anchor.getBoundingClientRect(), o = $('hud').getBoundingClientRect(), z = uiScale.value;
+    pop.style.left = `${Math.max(8, Math.min(o.width / z - 230, (r.left - o.left + r.width / 2) / z - 110))}px`;
+    pop.style.top = `${(r.top - o.top) / z - 10}px`;
     pop.style.transform = 'translateY(-100%)';
     this.renderPopover(i);
   }
