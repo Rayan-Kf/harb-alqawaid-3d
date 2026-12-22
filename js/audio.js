@@ -43,6 +43,8 @@ export class TacticalAudio {
     if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : this.vol.master, this.ctx.currentTime, 0.02);
   }
 
+  setPaused(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
+
   now() { return this.ctx ? this.ctx.currentTime : 0; }
 
   noiseBurst({ dur = 1, freq = 800, freqEnd = 200, q = 0.7, gain = 0.6, type = 'lowpass', attack = 0.005, out } = {}) {

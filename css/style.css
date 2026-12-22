@@ -334,3 +334,8 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #hud.short .weapon { padding: 6px 8px; margin-bottom: 5px; } #hud.short .weapon .ammo { margin: 4px 0; } #hud.short .weapon .w-meta { margin-bottom: 4px; }
 #hud.short #threat-list { margin: 3px 0; }
 #hud.port .ui-val { display: none; }
+/* زر الإيقاف جنب المؤقت بدون ما يحركه من مكانه */
+.time-row { position: relative; width: fit-content; margin: 0 auto; }
+#btn-pause { position: absolute; left: calc(100% + 10px); top: 50%; translate: 0 -50%; }
+#paused { z-index: 80; }
+@media (pointer: coarse) { #btn-pause, #hud.port #btn-pause { height: 32px; top: 42%; } }
