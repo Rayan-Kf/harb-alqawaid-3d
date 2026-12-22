@@ -68,7 +68,7 @@ class Game {
       autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
     });
     this.setupScreen.show(R.SETUP_SECONDS);
-    uiScale.init();
+    uiScale.init(); this.resize();
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
     this.renderer.setAnimationLoop(() => this.frame());
@@ -536,6 +536,7 @@ class Game {
 
   resize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.fov = this.camera.aspect < 1 ? 74 : 50;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
