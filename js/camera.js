@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BASE_Z } from './layout.js';
+import { ICONS } from './rules.js';
 
 export const CAMERA_MODES = [
-  { id: 1, key: 'free', name: 'حرة', icon: '🎥' },
-  { id: 2, key: 'mybase', name: 'قاعدتي', icon: '🏠' },
-  { id: 3, key: 'enemy', name: 'قاعدة العدو', icon: '🎯' },
-  { id: 4, key: 'field', name: 'ساحة المعركة', icon: '🗺' },
-  { id: 5, key: 'follow', name: 'تتبّع سلاحي', icon: '🚀' },
-  { id: 6, key: 'cine', name: 'سينمائي', icon: '🎬' },
+  { id: 1, key: 'free', name: 'حرة', icon: ICONS.free },
+  { id: 2, key: 'mybase', name: 'قاعدتي', icon: ICONS.home },
+  { id: 3, key: 'enemy', name: 'قاعدة العدو', icon: ICONS.target },
+  { id: 4, key: 'field', name: 'ساحة المعركة', icon: ICONS.map },
+  { id: 5, key: 'follow', name: 'تتبّع سلاحي', icon: ICONS.missile },
+  { id: 6, key: 'cine', name: 'سينمائي', icon: ICONS.cine },
 ];
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

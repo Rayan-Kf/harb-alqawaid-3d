@@ -1,9 +1,9 @@
-// أصوات مولّدة بالكود (مؤقتة لين نضيف ملفات الصوت في المرحلة الثانية).
+// أصوات مولّدة بالكود: صدى وادي، وتأخير حسب المسافة، واتجاه يمين ويسار.
 export class TacticalAudio {
   constructor() {
     this.ctx = null;
     this.vol = { master: 0.8, sfx: 0.9, music: 0.35 };
-    this.lastSiren = -99; this.lastPing = -99;
+    this.lastSiren = -99; this.lastPing = -99; this.pan = 0;
   }
 
   unlock() {
@@ -18,6 +18,11 @@ export class TacticalAudio {
     this.master.connect(this.comp); this.comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
     this.musicBus = c.createGain(); this.musicBus.gain.value = this.vol.music; this.musicBus.connect(this.master);
+    // صدى الجبال
+    const len = Math.floor(c.sampleRate * 3.2), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += ((Math.random() * 2 - 1) - lp) * (0.35 - t * 0.28); d[i] = lp * Math.pow(1 - t, 2.6) * (1 + (i > len * 0.13 && i < len * 0.17 ? 1.3 : 0)); } }
+    this.rev = c.createConvolver(); this.rev.buffer = ir;
+    const rg = c.createGain(); rg.gain.value = 0.5; this.rev.connect(rg); rg.connect(this.sfx);
     // نبضة صوت صامتة تفتح الصوت في سفاري
     const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
@@ -56,38 +61,96 @@ export class TacticalAudio {
     o.start(t); o.stop(t + dur + 0.05);
   }
 
-  // dist: 0 قريب جداً، 1 بعيد
+  // مخرج لصوت في مكان بعيد: يوصل متأخر، ومكتوم أكثر، وصداه أعلى
+  place(dist, wet = 0.4) {
+    if (!this.ctx) return null;
+    const c = this.ctx, d = Math.min(1, dist);
+    const inp = c.createDelay(2); inp.delayTime.value = d * 0.9;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 15000 * Math.pow(1 - d * 0.93, 2) + 260;
+    const g = c.createGain(); g.gain.value = Math.pow(1 - d * 0.8, 1.5);
+    const w = c.createGain(); w.gain.value = wet * (0.4 + d);
+    inp.connect(f); f.connect(g);
+    let last = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = this.pan || 0; g.connect(p); last = p; }
+    last.connect(this.sfx); last.connect(w); w.connect(this.rev);
+    setTimeout(() => { last.disconnect(); w.disconnect(); }, 9000);
+    return inp;
+  }
   explosion(dist = 0.3, big = 1) {
-    const v = Math.max(0.12, 1 - dist) * big;
-    this.noiseBurst({ dur: 1.6 * big, freq: 1400, freqEnd: 60, gain: 0.9 * v, attack: 0.004 });
-    this.tone({ freq: 90, freqEnd: 28, dur: 1.1 * big, type: 'sine', gain: 0.9 * v });
-    this.noiseBurst({ dur: 0.25, freq: 5000, freqEnd: 900, type: 'bandpass', q: 0.6, gain: 0.35 * v });
+    const out = this.place(dist, 0.75); if (!out) return;
+    this.noiseBurst({ dur: 0.09, freq: 9000, freqEnd: 2500, type: 'highpass', gain: 0.8 * big, attack: 0.001, out });
+    this.noiseBurst({ dur: 0.55 * big, freq: 2600, freqEnd: 120, gain: 1.1 * big, attack: 0.002, out });
+    this.tone({ freq: 105, freqEnd: 24, dur: 1.3 * big, gain: 1.2 * big, attack: 0.003, out });
+    this.tone({ freq: 52, freqEnd: 18, dur: 2.2 * big, gain: 0.7 * big, attack: 0.03, out });
+    this.noiseBurst({ dur: 3.2 * big, freq: 420, freqEnd: 45, gain: 0.55 * big, attack: 0.06, out });
+    // حصى وشظايا تطيح
+    for (let i = 0; i < 9 * big; i++) setTimeout(() => this.noiseBurst({ dur: 0.04 + Math.random() * 0.05, freq: 1400 + Math.random() * 3500, freqEnd: 700, type: 'bandpass', q: 3, gain: 0.1, out }), 450 + Math.random() * 1500);
   }
   airBurst(dist = 0.5) {
-    const v = Math.max(0.15, 1 - dist);
-    this.noiseBurst({ dur: 0.7, freq: 2400, freqEnd: 120, gain: 0.5 * v });
-    this.tone({ freq: 140, freqEnd: 50, dur: 0.5, gain: 0.4 * v });
+    const out = this.place(dist, 0.9); if (!out) return;
+    this.noiseBurst({ dur: 0.05, freq: 7000, freqEnd: 3000, type: 'highpass', gain: 0.6, attack: 0.001, out });
+    this.noiseBurst({ dur: 0.45, freq: 1900, freqEnd: 110, gain: 0.8, attack: 0.002, out });
+    this.tone({ freq: 130, freqEnd: 38, dur: 0.7, gain: 0.7, out });
+  }
+  // هدير محرك صاروخي مع فرقعة
+  roar(out, dur, gain, freq) {
+    const c = this.ctx, t = c.currentTime;
+    this.noiseBurst({ dur, freq, freqEnd: freq * 0.35, gain, attack: 0.05, out });
+    this.noiseBurst({ dur: dur * 0.8, freq: freq * 3.5, freqEnd: freq, type: 'bandpass', q: 0.5, gain: gain * 0.5, attack: 0.02, out });
+    const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true; src.playbackRate.value = 0.12;
+    const sh = c.createWaveShaper(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = (i - 128) / 128; cv[i] = Math.abs(x) > 0.72 ? x : x * 0.05; } sh.curve = cv;
+    const g = c.createGain(); g.gain.setValueAtTime(gain * 0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9);
+    src.connect(sh); sh.connect(g); g.connect(out); src.start(t, Math.random()); src.stop(t + dur);
   }
   launchMissile(dist = 0.2) {
-    const v = Math.max(0.2, 1 - dist);
-    this.noiseBurst({ dur: 2.6, freq: 300, freqEnd: 2500, type: 'bandpass', q: 0.5, gain: 0.55 * v, attack: 0.08 });
-    this.tone({ freq: 60, freqEnd: 40, dur: 1.8, type: 'sawtooth', gain: 0.18 * v, attack: 0.05 });
+    const out = this.place(dist, 0.7); if (!out) return;
+    this.noiseBurst({ dur: 0.35, freq: 3000, freqEnd: 200, gain: 0.9, attack: 0.002, out });
+    this.tone({ freq: 70, freqEnd: 30, dur: 2.8, gain: 0.8, attack: 0.03, out });
+    this.roar(out, 4.6, 0.95, 950);
   }
   launchDrone(dist = 0.2) {
-    const v = Math.max(0.2, 1 - dist);
-    this.noiseBurst({ dur: 0.8, freq: 900, freqEnd: 400, type: 'bandpass', q: 1.2, gain: 0.35 * v });
-    this.tone({ freq: 180, freqEnd: 240, dur: 1.4, type: 'sawtooth', gain: 0.1 * v, attack: 0.1 });
+    const out = this.place(dist, 0.35); if (!out) return;
+    this.roar(out, 0.9, 0.5, 1500);
+    this.tone({ freq: 62, freqEnd: 118, dur: 1.8, type: 'sawtooth', gain: 0.16, attack: 0.15, out });
   }
   launchInterceptor(dist = 0.3) {
-    const v = Math.max(0.2, 1 - dist);
-    this.noiseBurst({ dur: 1.0, freq: 600, freqEnd: 4000, type: 'bandpass', q: 0.8, gain: 0.45 * v, attack: 0.01 });
+    const out = this.place(dist, 0.8); if (!out) return;
+    this.noiseBurst({ dur: 0.14, freq: 6000, freqEnd: 500, gain: 1, attack: 0.001, out });
+    this.tone({ freq: 120, freqEnd: 40, dur: 0.5, gain: 0.6, out });
+    this.roar(out, 1.9, 0.75, 2600);
+  }
+  // طنين محرك المسيّرة وهي تطير، يعلى كل ما قربت من الكاميرا
+  setDrones(level) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.dr) {
+      if (level <= 0.02) return;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 1.2;
+      const g = c.createGain(); g.gain.value = 0;
+      for (const [fr, v] of [[92, 0.5], [93.4, 0.4], [184.6, 0.25], [46, 0.35]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const a = c.createGain(); a.gain.value = v; o.connect(a); a.connect(f); o.start(); }
+      const chop = c.createGain(); chop.gain.value = 0.7; const l = c.createOscillator(); l.type = 'square'; l.frequency.value = 23; const lg = c.createGain(); lg.gain.value = 0.3; l.connect(lg); lg.connect(chop.gain); l.start();
+      f.connect(chop); chop.connect(g); g.connect(this.sfx); this.dr = { g, f };
+    }
+    this.dr.g.gain.setTargetAtTime(Math.max(0, level) ** 2 * 0.2, c.currentTime, 0.2);
+    this.dr.f.frequency.setTargetAtTime(350 + Math.max(0, level) * 1500, c.currentTime, 0.2);
+  }
+  // هواء الصحراء
+  startWind() {
+    if (!this.ctx || this.wind) return;
+    const c = this.ctx, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.8;
+    const g = c.createGain(); g.gain.value = 0.05;
+    const l = c.createOscillator(); l.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = 0.028; l.connect(lg); lg.connect(g.gain); l.start();
+    const l2 = c.createOscillator(); l2.frequency.value = 0.13; const l2g = c.createGain(); l2g.gain.value = 150; l2.connect(l2g); l2g.connect(f.frequency); l2.start();
+    s.connect(f); f.connect(g); g.connect(this.sfx); s.start(); this.wind = true;
   }
   siren() {
     if (!this.ctx || this.now() - this.lastSiren < 6) return;
     this.lastSiren = this.now();
-    for (let i = 0; i < 3; i++) {
-      this.tone({ freq: 620, freqEnd: 930, dur: 0.55, type: 'square', gain: 0.09, delay: i * 0.6, attack: 0.02 });
-    }
+    // صفارة غارات تلف ببطء
+    const c = this.ctx, t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 1); g.gain.setValueAtTime(0.075, t + 3.6); g.gain.linearRampToValueAtTime(0.0001, t + 5.4);
+    for (const m of [1, 1.335]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(180 * m, t); o.frequency.exponentialRampToValueAtTime(450 * m, t + 1.7); o.frequency.setValueAtTime(450 * m, t + 3.2); o.frequency.exponentialRampToValueAtTime(190 * m, t + 5.4); o.connect(f); o.start(t); o.stop(t + 5.5); }
+    f.connect(g); g.connect(this.sfx); g.connect(this.rev);
   }
   radarPing() {
     if (!this.ctx || this.now() - this.lastPing < 0.4) return;
@@ -106,6 +169,7 @@ export class TacticalAudio {
 
   // موسيقى خلفية بسيطة فيها توتر (مؤقتة)
   startMusic() {
+    this.startWind();
     if (!this.ctx || this.music) return;
     const c = this.ctx;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 3;
