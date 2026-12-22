@@ -28,8 +28,12 @@ export const fullscreen = {
   init() {
     if (navigator.standalone) for (const b of document.querySelectorAll('.fs-btn:not(.msg-btn)')) b.classList.add('hidden');
     for (const b of document.querySelectorAll('.fs-btn:not(.msg-btn)')) b.onclick = () => this.toggle();
-    $('hud').classList.toggle('no-feed', store.get('7rb.feed') === 'off');
-    $('btn-feed').onclick = () => store.set('7rb.feed', $('hud').classList.toggle('no-feed') ? 'off' : 'on');
+    const setFeed = (off) => {
+      $('hud').classList.toggle('no-feed', off); $('btn-feed').classList.toggle('muted', off); store.set('7rb.feed', off ? 'off' : 'on');
+      $('btn-feed').querySelector('span').textContent = off ? 'إظهار الرسائل' : 'إخفاء الرسائل';
+    };
+    $('btn-feed').onclick = () => setFeed(!$('hud').classList.contains('no-feed'));
+    setFeed(store.get('7rb.feed') === 'off');
     $('fs-close').onclick = () => $('fs-info').classList.add('hidden');
     // أيقونة الشاشة الرئيسية للآيفون لازم تكون PNG، فنرسمها من نفس الشعار
     const img = new Image();
@@ -122,8 +126,8 @@ export class HUD {
     // أوضاع الكاميرا
     const setMute = (on) => {
       this.g.audio.setMuted(on); store.set('7rb.mute', on ? 'on' : 'off');
-      const b = $('btn-mute'), t = on ? 'تشغيل الصوت' : 'كتم الصوت';
-      b.classList.toggle('muted', on); b.title = t; b.setAttribute('aria-label', t);
+      const b = $('btn-mute');
+      b.classList.toggle('muted', on); b.querySelector('span').textContent = on ? 'تشغيل الصوت' : 'كتم الصوت';
     };
     this.setMute = setMute;
     $('btn-mute').onclick = () => setMute(!this.g.audio.muted);
@@ -180,17 +184,16 @@ export class HUD {
     // الشريط العلوي
     $('money').textContent = Math.floor(me.money);
     const rate = S.incomeRate();
-    $('income').textContent = `+${rate}/ث`;
-    document.querySelector('.money').classList.toggle('double', rate > R.ECONOMY.INCOME);
+    $('income').textContent = `دخلك ${rate} كل ثانية`;
     const left = S.phase === 'battle' ? S.timeLeft() : R.MATCH_SECONDS;
     const tEl = $('timer');
     tEl.textContent = fmtTime(left);
     tEl.classList.toggle('warn', left <= 180 && left > 30);
     tEl.classList.toggle('crit', left <= 30 && S.phase === 'battle');
-    $('phase-label').textContent = S.time >= R.DOUBLE_INCOME_AT ? '⚡ الدخل مضاعف ×2' : `الدخل يتضاعف بعد ${fmtTime(Math.max(0, R.DOUBLE_INCOME_AT - S.time))}`;
+    $('phase-label').textContent = S.time >= R.DOUBLE_INCOME_AT ? 'الدخل مضاعف' : `يتضاعف بعد ${fmtTime(Math.max(0, R.DOUBLE_INCOME_AT - S.time))}`;
     const mo = Math.round(me.morale), mt = Math.round(foe.morale);
-    $('morale-ours').style.width = mo + '%'; $('morale-ours-v').textContent = mo + '%';
-    $('morale-theirs').style.width = mt + '%'; $('morale-theirs-v').textContent = mt + '%';
+    $('morale-ours-v').textContent = mo + '%';
+    $('morale-theirs-v').textContent = mt + '%';
 
     this.updateWeapons();
     this.updateDefense();
