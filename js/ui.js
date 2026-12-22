@@ -53,6 +53,7 @@ export const uiScale = {
     this.value = Math.min(this.max(), Math.max(this.min(), this.want || this.fit()));
     document.documentElement.style.setProperty('--ui', this.value);
     $('hud').classList.toggle('port', this.port());
+    $('hud').classList.toggle('short', !this.port() && area().h / this.value < 560);
     $('hud').classList.toggle('compact', !this.port() && window.innerWidth / this.value < 1200);
     $('popover').classList.add('hidden');
     for (const e of document.querySelectorAll('.ui-val')) e.textContent = `${Math.round(this.value * 100)}%`;
@@ -331,6 +332,19 @@ export class HUD {
       }
     }
     this.renderUpgrades('defense-upgrades', ['RADAR', 'BATTERY_CAPACITY', 'BATTERY_RELOAD']);
+    this.fitRadar(bats.length);
+  }
+
+  // الرادار ياخذ المساحة الباقية في اللوحة عشان ما تحتاج تمرير. ما يتغير حجمه مع التهديدات عشان ما يتحرك تحت يدك
+  fitRadar(batteries) {
+    const key = `${$('hud').className}|${$('hud').offsetWidth}|${$('hud').offsetHeight}|${batteries}`;
+    if (key === this.radarKey || uiScale.port()) return;
+    this.radarKey = key;
+    const panel = $('defense-panel'), end = $('defense-upgrades'), css = getComputedStyle(panel);
+    const pad = parseFloat(css.paddingBottom) + 2, room = $('hud').offsetHeight - 168;
+    const rest = end.offsetTop + end.offsetHeight + pad - $('radar').offsetHeight - $('threat-list').offsetHeight + 30;
+    const inner = panel.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    panel.style.setProperty('--radar', `${Math.floor(Math.max(110, Math.min(230, inner, room - rest)))}px`);
   }
 
   updateBase() {
