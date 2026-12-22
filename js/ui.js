@@ -10,17 +10,21 @@ export const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* تجاهل */ } },
 };
-// حجم القوائم: من 60% إلى 150%، وما نخليها تكبر لين تتراكب على شاشة صغيرة
+// الجوال يبدأ بجودة منخفضة عشان ما يثقل ولا يسخن
+export const defaultQuality = () => (window.matchMedia('(pointer: coarse)').matches ? 'low' : 'high');
+// حجم القوائم: تبدأ بالمقاس المناسب للشاشة، وما تكبر لين تتراكب
 export const uiScale = {
-  want: Number(store.get('7rb.ui')) || 1, value: 1,
-  max() { return Math.min(1.5, Math.max(1, Math.floor(window.innerWidth / 100) / 10)); },
+  want: Number(store.get('7rb.ui')) || 0, value: 1,
+  fit() { return Math.min(1, window.innerWidth / 1100, window.innerHeight / 620); },
+  min() { return Math.max(0.35, Math.min(0.6, this.fit() - 0.15)); },
+  max() { return Math.min(1.5, Math.max(this.fit(), Math.floor(window.innerWidth / 100) / 10)); },
   apply() {
-    this.value = Math.min(this.max(), Math.max(0.6, this.want));
+    this.value = Math.min(this.max(), Math.max(this.min(), this.want || this.fit()));
     document.documentElement.style.setProperty('--ui', this.value);
     $('hud').classList.toggle('compact', window.innerWidth / this.value < 1200);
     $('popover').classList.add('hidden');
     for (const e of document.querySelectorAll('.ui-val')) e.textContent = `${Math.round(this.value * 100)}%`;
-    for (const e of document.querySelectorAll('.ui-minus')) e.disabled = this.value <= 0.6;
+    for (const e of document.querySelectorAll('.ui-minus')) e.disabled = this.value <= this.min() + 0.001;
     for (const e of document.querySelectorAll('.ui-plus')) e.disabled = this.value >= this.max();
   },
   step(d) { this.want = Math.round((this.value + d * 0.1) * 10) / 10; this.apply(); this.want = this.value; store.set('7rb.ui', this.value); },
@@ -497,7 +501,7 @@ export class SetupScreen {
     this.platforms = saved?.platforms || ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
     this.general = saved?.general ?? 2;
     this.difficulty = store.get('7rb.difficulty') || 'field';
-    this.quality = store.get('7rb.quality') || 'high';
+    this.quality = store.get('7rb.quality') || defaultQuality();
     this.mode = 'bot';
     this.room = { state: 'idle' };
     this.waiting = false;

@@ -36,7 +36,7 @@ button { font-family: inherit; }
 .badge.off { background: rgba(255, 181, 71, 0.15); color: var(--amber); }
 
 /* ---------- الشريط العلوي ---------- */
-#hud { position: fixed; top: 0; left: 0; width: calc(100vw / var(--ui)); height: calc(100vh / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0; pointer-events: none; }
+#hud { position: fixed; top: 0; left: 0; width: calc(100vw / var(--ui)); height: calc(100vh / var(--ui)); height: calc(100dvh / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #topbar { position: absolute; top: 0; left: 0; right: 0; height: 58px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 16px;
   background: linear-gradient(rgba(8, 11, 10, 0.92), rgba(8, 11, 10, 0.55)); border-bottom: 1px solid var(--line); }
@@ -282,4 +282,12 @@ button { font-family: inherit; }
 .panel::before, .panel::after { content: ''; position: absolute; width: 12px; height: 12px; border: 2px solid var(--accent); opacity: .6; pointer-events: none; }
 .panel::before { top: -1px; right: -1px; border-left: 0; border-bottom: 0; } .panel::after { bottom: -1px; left: -1px; border-right: 0; border-top: 0; }
 #vignette { background: none; }
-#hud.sat-open #base-panel, #hud.sat-open #feed, #hud.sat-open #cam-modes { visibility: hidden; }
+#hud.sat-open #popover, #hud.sat-open #base-panel, #hud.sat-open #feed, #hud.sat-open #cam-modes { visibility: hidden; }
+
+/* ---------- الجوال ---------- */
+button, .slot, .tent, .mk { touch-action: manipulation; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; background: #0a0d0c; color: var(--accent); text-align: center; }
+#rotate h3 { margin: 16px 0 4px; font-size: 24px; color: var(--text); } #rotate p { margin: 0; color: var(--muted); }
+@media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
+@media (pointer: coarse) { .ui-size .btn { width: 46px; height: 40px; font-size: 22px; } }
+@media (max-height: 500px) { #sat-view { height: 62vh; } .sat-head, .sat-foot { padding: 4px 10px; font-size: 13px; } .mk { font-size: 8.5px; width: 44px; height: 44px; } .mk span { top: -14px; padding: 0 3px; } .sat-coords { display: none; } }
