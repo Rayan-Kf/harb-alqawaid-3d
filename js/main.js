@@ -242,18 +242,19 @@ class Game {
     this.beginOnline();
   }
 
-  // الإيقاف للعب ضد البوت بس، لأن الأونلاين فيه لاعب ثاني ينتظر
-  setPaused(on) {
-    if (on && (this.mode !== 'bot' || this.state.phase !== 'battle')) return;
-    this.paused = on;
+  // القائمة: ضد البوت توقف اللعبة، وفي الأونلاين تنفتح واللعبة ماشية لأن فيه لاعب ثاني
+  setMenu(on) {
+    if (on && this.state.phase !== 'battle') return;
+    const bot = this.mode === 'bot';
     $('paused').classList.toggle('hidden', !on);
+    $('pause-title').textContent = bot ? 'اللعبة متوقفة' : 'القائمة';
     if (on) { $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
-    this.audio.setPaused(on);
+    if (this.paused || (on && bot)) { this.paused = on; this.audio.setPaused(on); }
   }
 
   beginOnline() {
     const S = this.state;
-    $('btn-pause').classList.add('hidden');
+    $('btn-pause').classList.add('menu'); $('btn-pause').title = 'القائمة'; $('btn-pause').setAttribute('aria-label', 'القائمة');
     this.onlineStarted = true;
     this.setupScreen.hide();
     $('hud').classList.remove('hidden');
@@ -276,7 +277,6 @@ class Game {
     if (!r.ok) { this.hud.report(r.reason, 'bad'); return; }
     this.bot = new StrategicBotAI(S, this.net, { side: 'enemy', difficulty: cfg.difficulty, seed: Math.floor(Math.random() * 1e9) });
     this.bot.setup();
-    $('btn-pause').classList.remove('hidden');
     $('hud').classList.remove('hidden');
     this.director.playIntro(4);
     this.countdown(['3', '2', '1', 'ابدأ!'], () => {
@@ -358,8 +358,8 @@ class Game {
   bindInput() {
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') return;
-      if (!e.repeat && !e.metaKey && !e.ctrlKey && (e.key === 'p' || e.key === 'ح')) { this.setPaused(!this.paused); return; }
-      if (this.paused) { if (e.key === 'Escape') this.setPaused(false); return; }
+      if (!e.repeat && !e.metaKey && !e.ctrlKey && (e.key === 'p' || e.key === 'ح')) { this.setMenu($('paused').classList.contains('hidden')); return; }
+      if (!$('paused').classList.contains('hidden')) { if (e.key !== 'Escape') return; if ($('confirm').classList.contains('hidden')) this.setMenu(false); else $('confirm').classList.add('hidden'); return; }
       if (e.key === 'Escape') { this.closeSatellite(); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); return; }
       if (!e.metaKey && !e.ctrlKey && (e.key === '+' || e.key === '=')) uiScale.step(1);
       if (!e.metaKey && !e.ctrlKey && e.key === '-') uiScale.step(-1);
@@ -376,15 +376,14 @@ class Game {
     });
     $('sat-close').onclick = () => this.closeSatellite();
     $('sat-cancel').onclick = () => this.closeSatellite();
-    $('btn-pause').onclick = () => this.setPaused(true);
-    $('btn-resume').onclick = () => this.setPaused(false);
+    $('btn-pause').onclick = () => this.setMenu(true);
+    $('btn-resume').onclick = () => this.setMenu(false);
     $('btn-surrender').onclick = () => {
       if (this.state.phase !== 'battle') return;
-      this.closeSatellite();
       $('confirm').classList.remove('hidden');
     };
     $('confirm-no').onclick = () => $('confirm').classList.add('hidden');
-    $('confirm-yes').onclick = () => { $('confirm').classList.add('hidden'); this.act({ type: 'SURRENDER' }); };
+    $('confirm-yes').onclick = () => { $('confirm').classList.add('hidden'); this.setMenu(false); this.act({ type: 'SURRENDER' }); };
   }
 
   // ---------- القمر الصناعي ----------
@@ -844,6 +843,7 @@ class Game {
   onGameOver(e) {
     if (this.ended) return;
     this.ended = true;
+    this.setMenu(false); $('confirm').classList.add('hidden');
     this.closeSatellite();
     this.audio.stopMusic();
     const S = this.state;
