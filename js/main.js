@@ -12,7 +12,7 @@ import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDrone
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
-import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, defaultQuality } from './ui.js';
+import { HUD, SetupScreen, showResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality } from './ui.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -350,6 +350,7 @@ class Game {
       if (e.key === 'Escape') { this.closeSatellite(); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); return; }
       if (!e.metaKey && !e.ctrlKey && (e.key === '+' || e.key === '=')) uiScale.step(1);
       if (!e.metaKey && !e.ctrlKey && e.key === '-') uiScale.step(-1);
+      if (!e.metaKey && !e.ctrlKey && (e.key === 'f' || e.key === 'ب')) fullscreen.toggle();
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= 6 && this.state.phase !== 'setup') {
         const keys = ['free', 'mybase', 'enemy', 'field', 'follow', 'cine'];
