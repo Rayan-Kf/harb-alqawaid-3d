@@ -12,6 +12,7 @@ import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInte
 import { platformSite, airfieldSite } from './build.js';
 import { paintCovers } from './cover.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
+import { victory } from './victory.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
@@ -677,7 +678,7 @@ class Game {
 
   // ---------- الإطار ----------
   frame() {
-    const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
+    const raw = this.clock.getDelta(), dt = Math.min(0.05, raw) * (this.slow || 1);
     if (!this.paused) this.t += dt;
     const S = this.state;
     // القوائم تغطي الشاشة كلها، فما نرسم الساحة وراها. أول لقطات ترسمها مرة عشان تكون جاهزة
@@ -1175,12 +1176,10 @@ class Game {
     this.closeSatellite();
     const S = this.state;
     const won = e.winner === 'player', draw = !e.winner, died = !won && e.reason === 'general';
-    if (e.reason === 'general') {
-      const loser = other(e.winner);
-      const tp = tentPos(loser, e.tent);
-      if (won) { this.effects.explosion({ x: tp.x, y: 1, z: tp.z }, 1.6); this.director.playEnding({ x: tp.x, y: 2, z: tp.z }); } else this.dieInTent(tp, e.tent);
-    } else this.director.playEnding({ x: 0, y: 5, z: won ? -130 : 130 });
-    setTimeout(() => { if (won) this.audio.victory(); else this.audio.defeat(); }, died ? 7600 : 900);
+    if (won) { $('hud').classList.add('hidden'); this.lastScene?.(); this.lastScene = victory(this, e.reason === 'general' ? tentPos('enemy', e.tent) : null); }
+    else if (died) this.dieInTent(tentPos('player', e.tent), e.tent);
+    else this.director.playEnding({ x: 0, y: 5, z: 130 });
+    if (!won) setTimeout(() => this.audio.defeat(), died ? 7600 : 900);
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
       ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
@@ -1199,7 +1198,7 @@ class Game {
       this.setupScreen.setRoom({ state: 'idle' });
       this.goHome();
     };
-    setTimeout(() => {
+    const show = () => {
       if (S !== this.state) return;
       $('hud').classList.add('hidden'); this.lastScene?.fade();
       if (this.training) { this.training.end(won); return; }
@@ -1218,7 +1217,8 @@ class Game {
         onLeave: leave,
       });
       gain.then((g) => { if (g && this.ended && showGain(g)) this.audio.victory(); });
-    }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : died ? DEATH_SECONDS * 1000 : 6200);
+    };
+    if (won) this.lastScene.over.then(show); else setTimeout(show, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : died ? DEATH_SECONDS * 1000 : 6200);
   }
 }
 
