@@ -18,7 +18,7 @@ export class Home {
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
-    for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online'], ['play-bot', 'bot']]) $(id).onclick = () => start(mode);
+    for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online'], ['play-bot', 'bot'], ['play-train', 'train']]) $(id).onclick = () => start(mode);
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
