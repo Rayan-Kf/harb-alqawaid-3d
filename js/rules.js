@@ -34,7 +34,6 @@ export const TYPE_INFO = {
 export const GAME_RULES = {
   MATCH_SECONDS: 480,           // 8 دقايق
   DOUBLE_INCOME_AT: 300,        // آخر 3 دقايق الدخل مضاعف
-  SETUP_SECONDS: 60,            // مؤقت شاشة التجهيز
   BATTLEFIELD_KM: 260,
 
   SLOTS: 6,                     // خانات القاعدة

@@ -592,9 +592,6 @@ export class SetupScreen {
         if (this.mode === k || this.waiting) return;
         if (this.mode === 'online') this.online.leave();
         this.mode = k; this.room = { state: 'idle' };
-        clearInterval(this.iv);
-        $('setup-countdown').textContent = k === 'bot' ? R.SETUP_SECONDS : '—';
-        if (k === 'bot') this.show(R.SETUP_SECONDS);
         this.render();
       };
       modeSeg.appendChild(b);
@@ -671,7 +668,6 @@ export class SetupScreen {
   setRoom(room) {
     this.room = { ...this.room, ...room };
     if (room.state === 'error' || room.state === 'idle') { this.waiting = false; this.room = { state: room.state, text: room.text }; }
-    if (room.state !== 'connected') { clearInterval(this.iv); $('setup-countdown').textContent = '—'; }
     this.render();
   }
   setAutoLocked(v) { $('setup-auto').checked = v; }
@@ -683,32 +679,17 @@ export class SetupScreen {
     return null;
   }
 
-  show(seconds) {
+  show() {
     this.waiting = false;
     $('setup').classList.remove('hidden');
-    clearInterval(this.iv);
-    if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-countdown').textContent = '—'; this.render(); return; }
-    this.startTimer(seconds);
     this.render();
   }
 
-  startTimer(seconds = R.SETUP_SECONDS) {
-    this.left = seconds;
-    $('setup-countdown').textContent = seconds;
-    clearInterval(this.iv);
-    this.iv = setInterval(() => {
-      this.left--;
-      $('setup-countdown').textContent = Math.max(0, this.left);
-      if (this.left <= 0) { clearInterval(this.iv); if (!this.waiting) this.ready(true); }
-    }, 1000);
-  }
+  hide() { this.waiting = false; $('setup').classList.add('hidden'); }
 
-  hide() { clearInterval(this.iv); this.waiting = false; $('setup').classList.add('hidden'); }
-
-  ready(auto = false) {
+  ready() {
     if (this.waiting) return;
-    let err = this.validate();
-    if (err && auto) { this.platforms = ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE']; err = null; }
+    const err = this.validate();
     if (err) { $('setup-error').textContent = err; this.audio.deny(); return; }
     if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-error').textContent = 'لازم صديقك يدخل الغرفة أول'; this.audio.deny(); return; }
     this.audio.unlock();
@@ -719,7 +700,7 @@ export class SetupScreen {
     if ($('setup-save').checked) store.set('7rb.formation', JSON.stringify({ platforms: this.platforms, general: this.general }));
     const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, quality: this.quality });
     if (startsNow) this.hide();
-    else { this.waiting = true; clearInterval(this.iv); this.render(); }
+    else { this.waiting = true; this.render(); }
   }
 }
 
