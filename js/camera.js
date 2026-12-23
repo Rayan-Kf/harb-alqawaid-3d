@@ -14,6 +14,9 @@ export const CAMERA_MODES = [
 ];
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
+// القوة بالدرجات والمدة بالثواني
+const SHOCKS = { launch: [0.14, 0.35], DRONE: [0.3, 0.4], MISSILE: [0.85, 0.75], BOMB: [1.35, 1.1] };
 const PRESETS = {
   free: { pos: V(70, 70, 230), target: V(0, 0, 95) },
   mybase: { pos: V(0, 62, 205), target: V(0, 0, 128) },
@@ -41,13 +44,12 @@ export class CameraDirector {
     this.followList = [];
     this.followIndex = 0;
     this.script = null;          // لقطة تلقائية (بداية أو نهاية أو سينمائي)
-    this.shakeAmp = 0;
+    this.shock = null; this.shakeOn = true;
     this.cineQueue = [];
-    this.shakeEnabled = true;
     this.cinematicEnabled = true;
     this.onModeChange = null;
     this._look = new THREE.Vector3();
-    this._shakeOff = new THREE.Vector3();
+    this._shakeOff = new THREE.Quaternion(); this._tilt = new THREE.Euler();
   }
 
   transitionTo(pos, target, dur = 1) {
@@ -85,7 +87,12 @@ export class CameraDirector {
     return this.setMode('follow', { keep: this.mode === 'follow' });
   }
 
-  shake(amount) { if (this.shakeEnabled) this.shakeAmp = Math.min(3, this.shakeAmp + amount); }
+  // ضربتين ورا بعض ما تتراكم: الأقوى تكمل، والخفيفة ما تقطع هزة أقوى منها
+  shake(kind) {
+    if (!this.shakeOn) return;
+    const [deg, dur] = SHOCKS[kind] || SHOCKS.DRONE, s = this.shock, now = s ? s.deg * (1 - s.t / s.dur) ** 2 : 0;
+    if (deg > now) this.shock = { deg, dur, t: 0, seed: Math.random() * 6 };
+  }
 
   // لقطة البداية: تطير من قاعدتك فوق الساحة لقاعدة العدو وترجع
   playIntro(dur = 4) {
@@ -110,8 +117,8 @@ export class CameraDirector {
 
   update(dt) {
     const cam = this.camera;
-    cam.position.sub(this._shakeOff);
-    this._shakeOff.set(0, 0, 0);
+    cam.quaternion.multiply(this._shakeOff.invert());
+    this._shakeOff.identity();
     if (this.script) {
       const s = this.script;
       s.t += dt;
@@ -177,13 +184,16 @@ export class CameraDirector {
     this.applyShake(dt);
   }
 
+  // ميلان بسيط ناعم للكاميرا، يبدأ بقوته ويهدى لين يختفي. الأزرار ما تتحرك لأنها فوق المشهد
   applyShake(dt) {
-    if (this.shakeAmp > 0.01) {
-      const a = this.shakeAmp;
-      this._shakeOff.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 0.6, (Math.random() - 0.5) * a * 0.4);
-      this.camera.position.add(this._shakeOff);
-      this.shakeAmp *= Math.exp(-dt * 5);
-    }
+    const s = this.shock;
+    if (!s) return;
+    s.t += dt;
+    if (s.t >= s.dur) { this.shock = null; return; }
+    const left = 1 - s.t / s.dur, a = s.deg * left * left * Math.PI / 180 * (CALM.matches ? 0.3 : 1), t = s.t * Math.PI * 2;
+    this._tilt.set(a * (Math.cos(t * 8) * 0.8 + Math.sin(t * 13 + s.seed) * 0.35), a * (Math.sin(t * 7 + s.seed) * 0.6 + Math.sin(t * 12) * 0.25), a * Math.sin(t * 6 + s.seed * 2) * 0.5);
+    this._shakeOff.setFromEuler(this._tilt);
+    this.camera.quaternion.multiply(this._shakeOff);
   }
 }
 
