@@ -17,6 +17,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PRESETS = {
   free: { pos: V(70, 70, 230), target: V(0, 0, 95) },
   mybase: { pos: V(0, 62, 205), target: V(0, 0, 128) },
+  // بعد بناء المطار تبعد اللقطة شوي عشان يبان
+  mybaseAir: { pos: V(0, 96, 258), target: V(0, 0, 148) },
   enemy: { pos: V(30, 70, -40), target: V(0, 0, -128) },
   field: { pos: V(300, 210, 40), target: V(0, 0, 0) },
 };
@@ -61,8 +63,9 @@ export class CameraDirector {
     this.mode = key;
     this.script = null;
     if (PRESETS[key]) {
+      const v = PRESETS[key === 'mybase' && this.airfield ? 'mybaseAir' : key];
       this.controls.enabled = true;
-      this.transitionTo(PRESETS[key].pos, PRESETS[key].target, 1);
+      this.transitionTo(v.pos, v.target, 1);
     } else if (key === 'cine') {
       this.controls.enabled = false;
       this.cineIdle = 0;
