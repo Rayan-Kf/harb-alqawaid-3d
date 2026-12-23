@@ -151,12 +151,13 @@ export class HUD {
       v = Math.max(0, Math.min(100, v));
       this.g.audio.setVolume(v / 100); store.set('7rb.vol', v);
       for (const e of document.querySelectorAll('.vol-val')) e.textContent = `${v}%`;
-      for (const e of document.querySelectorAll('.vol-minus')) e.disabled = v <= 0;
-      for (const e of document.querySelectorAll('.vol-plus')) e.disabled = v >= 100;
+      for (const e of document.querySelectorAll('.vol-range')) { e.value = v; e.style.setProperty('--v', `${v}%`); }
     };
-    const step = (d) => { setVol(Math.round(this.g.audio.volume * 100) + d); if (d > 0 && this.g.audio.muted) setMute(false); if (!this.g.paused) { this.g.audio.unlock(); this.g.audio.lock(); } };
-    for (const e of document.querySelectorAll('.vol-minus')) e.onclick = () => step(-10);
-    for (const e of document.querySelectorAll('.vol-plus')) e.onclick = () => step(10);
+    for (const e of document.querySelectorAll('.vol-range')) {
+      e.oninput = () => { setVol(+e.value); if (+e.value > 0 && this.g.audio.muted) setMute(false); };
+      // نغمة قصيرة إذا ترك الشريط، عشان يسمع المستوى الجديد
+      e.onchange = () => { if (!this.g.paused) { this.g.audio.unlock(); this.g.audio.lock(); } };
+    }
     const saved = store.get('7rb.vol');
     setVol(saved === null || !Number.isFinite(+saved) ? 80 : +saved);
     const nav = $('cam-modes');
