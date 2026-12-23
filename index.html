@@ -12,8 +12,6 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/art-hero.css" />
-  <link rel="stylesheet" href="css/art.css" />
   <link rel="stylesheet" href="css/home.css" />
 </head>
 <body>
@@ -94,7 +92,7 @@
   <!-- الصفحة الرئيسية -->
   <div id="home" data-view="play" data-account="none">
     <header id="home-top">
-      <button id="brand" data-go="play" aria-label="الصفحة الرئيسية"><i class="art-logo"></i><span><b>حرب القواعد</b><small>BASE WAR</small></span></button>
+      <button id="brand" data-go="play" aria-label="الصفحة الرئيسية"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path class="ring" d="M24 3.5 42 11v13c0 11-7.6 17.4-18 20.5C13.6 41.4 6 35 6 24V11Z"/><path class="m1" d="M34.5 11.5c-6 .4-10.6 2.8-14 6.8l-6.6 7.8 6 6 7.8-6.6c4-3.4 6.4-8 6.8-14Z"/><path class="m2" d="m18.2 20.4-6.4.7-3 4.7 5.6.4ZM25.6 27.8l-.7 6.4-4.7 3-.4-5.6Z"/><path class="m3" d="m13.6 29.2 3.2 3.2c-1.7 2.6-4.5 3.8-7.8 4 .2-3.3 2-5.5 4.6-7.2Z"/></svg><span><b>حرب القواعد</b><small>BASE WAR</small></span></button>
       <nav id="home-nav" aria-label="القائمة الرئيسية">
         <button data-view="play">الرئيسية</button>
         <button data-view="modes">اللعب</button>
@@ -125,7 +123,7 @@
         </div>
         <div class="tiles">
           <button class="tile rank-tile" data-go="stats"><span id="tile-badge"></span><span class="tile-text"><small>رتبتك الحالية</small><b id="tile-rank"></b><i class="meter"><u id="tile-bar"></u></i><small id="tile-points"></small></span></button>
-          <button class="tile" data-go="stats"><i class="art-stats"></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
+          <button class="tile" data-go="stats"><i class="art-stats"><svg viewBox="0 0 204 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="g" d="M8 100.5H198M8 75.5H198M8 50.5H198M8 25.5H198"/><g class="b"><rect x="18" y="78" width="19" height="22" rx="2"/><rect x="48" y="66" width="19" height="34" rx="2"/><rect x="78" y="70" width="19" height="30" rx="2"/><rect x="108" y="50" width="19" height="50" rx="2"/><rect x="138" y="38" width="19" height="62" rx="2"/><rect x="168" y="16" width="19" height="84" rx="2"/></g><path class="l" d="m27 66 30-14 30 4 30-20 30-10 30-18"/><g class="d"><circle cx="27" cy="66" r="3.2"/><circle cx="57" cy="52" r="3.2"/><circle cx="87" cy="56" r="3.2"/><circle cx="117" cy="36" r="3.2"/><circle cx="147" cy="26" r="3.2"/><circle cx="177" cy="8" r="4.5"/></g></svg></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
           <button class="tile" data-go="upgrade"><i class="art-plans"></i><span class="tile-text"><b>الترقية</b><small>طوّر قاعدتك وقدراتك</small></span><em class="soon">قريباً</em></button>
           <button class="tile" data-go="store"><i class="art-store"></i><span class="tile-text"><b>المتجر</b><small>مظاهر وتعزيزات والمزيد</small></span><em class="soon">قريباً</em></button>
         </div>
