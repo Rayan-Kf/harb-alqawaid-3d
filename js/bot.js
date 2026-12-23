@@ -89,7 +89,7 @@ export class StrategicBotAI {
     const opening = S.time < 40;
     const order = opening
       ? [() => this.fortify(), () => this.attack(), () => this.restock(), () => this.upgrade()]
-      : [() => this.restock(), () => this.rebuildOrBuild(), () => this.airfield(), () => this.airStrike(), () => this.attack(), () => this.upgrade(), () => this.fortify(), () => this.expand()];
+      : [() => this.restock(), () => this.rebuildOrBuild(), () => this.airfield(), () => this.rush(), () => this.airStrike(), () => this.attack(), () => this.upgrade(), () => this.fortify(), () => this.expand()];
     for (const step of order) {
       if (done >= acts) break;
       if (step()) done++;
@@ -147,6 +147,14 @@ export class StrategicBotAI {
   }
 
   // المطار: يبنيه إذا أساسياته واقفة، ويرجّعه ويشتري طيارة بدال الساقطة
+  // البوت الذكي يسرّع إذا فلوسه زايدة
+  rush() {
+    const S = this.state, me = this.me();
+    if (this.difficulty !== 'elite') return false;
+    for (const what of ['air', ...me.slots.map((s) => s.index)]) { const r = S.rushInfo(this.side, what); if (r && !r.rushed && r.left > 8 && me.money > r.price + 260) return this.act({ type: 'RUSH', what }).ok; }
+    return false;
+  }
+
   airfield() {
     const S = this.state, me = this.me(), a = me.air;
     const from = R.AIR.OPEN_AT + { training: 90, field: 25, elite: 0 }[this.difficulty];

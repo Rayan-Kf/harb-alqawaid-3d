@@ -1,12 +1,14 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
 import { errorText } from './account.js';
 import { store } from './ui.js';
-import { RANKS, insignia, rankIndex, rankName, renderTrack } from './ranks.js';
+import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
+import { celebrate } from './promo.js';
 import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
+const SETTINGS = ['settings', 'account', 'flag', 'graphics', 'sound', 'screen'];
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
 export class Home {
@@ -14,10 +16,12 @@ export class Home {
   constructor(account, act) {
     this.account = account; this.act = act;
     this.view = 'play'; this.found = null; this.busy = new Set();
-    for (const b of document.querySelectorAll('#home-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
-    $('play-bot').onclick = () => act.play('bot');
-    $('play-random').onclick = () => { if (account.state === 'none') { this.wantRandom = true; this.go('account'); } else act.play('random'); };
-    $('play-friend').onclick = () => act.play('online');
+    for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
+    const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
+    for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online'], ['play-bot', 'bot']]) $(id).onclick = () => start(mode);
+    for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
+    $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
+    document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
 
     for (const f of document.querySelectorAll('.join-form')) {
       const input = f.querySelector('input'), err = f.querySelector('.error');
@@ -101,9 +105,18 @@ export class Home {
   }
 
   show() { $('home').classList.remove('hidden'); this.render(); }
+  // ترقيت؟ أول ما ترجع للرئيسية ينفتح لك الصندوق. نحفظ آخر رتبة احتفلنا فيها لكل حساب
+  promote() {
+    const me = this.account.me; if (!me || $('home').classList.contains('hidden')) return;
+    const now = rankIndex(me.points ?? 0); let id, seen;
+    try { const was = localStorage.getItem('7rb.rank') || '', next = `${me.id}:${now}`; if (was === next) return; [id, seen] = was.split(':'); localStorage.setItem('7rb.rank', next); } catch { return; }
+    if (String(me.id) === id && now > Number(seen)) celebrate({ from: Number(seen), to: now, name: me.name, audio: this.act.audio });
+  }
   hide() { $('home').classList.add('hidden'); }
   go(view) {
-    this.view = view; this.codeOpen = false; if (view !== 'account') this.wantRandom = false;
+    // الإعدادات في الشاشة الواسعة تفتح على أول قسم، وفي الجوال تطلع القائمة أول
+    if (view === 'settings' && matchMedia('(min-width: 701px)').matches) view = 'account';
+    this.view = view; this.codeOpen = this.alerts = false; if (view !== 'account') this.wantRandom = false;
     this.render();
     $('home-body').scrollTop = 0;
   }
@@ -139,6 +152,14 @@ export class Home {
     if (status) who.append(el('span', p.status && p.status !== 'offline' ? 'on' : '', status));
     li.append(flag, who, ...buttons);
     return li;
+  }
+
+  // الجرس: طلبات الصداقة، والدعوات تطلع بطاقتها فوق لحالها
+  renderAlerts() {
+    const box = $('alerts'), A = this.account; box.classList.toggle('hidden', !this.alerts); $('bell').setAttribute('aria-expanded', String(!!this.alerts));
+    if (!this.alerts) return;
+    const ul = el('ul', 'people'); ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
+    box.replaceChildren(el('h3', '', 'الإشعارات'), A.requests.length ? ul : el('p', 'note', 'ما عندك إشعارات جديدة'));
   }
 
   relation(p) {
@@ -212,17 +233,24 @@ export class Home {
     const A = this.account, s = A.state;
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
-    for (const b of document.querySelectorAll('#home-nav button')) b.setAttribute('aria-current', b.dataset.view === this.view ? 'page' : 'false');
-    const count = A.requests.length;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'upgrade' : this.view;
+    $('home').classList.toggle('in-settings', inSet);
+    for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
+    const count = A.requests.length + (this.shown ? 1 : 0);
+    this.renderAlerts();
     $('nav-count').textContent = count || ''; $('nav-count').classList.toggle('hidden', !count);
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
     $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
     this.drawMe();
-    if (s === 'ready') $('me-name').append(insignia(A.me.points || 0));
     const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
     $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
       : `رتبتك ${rankName(pts)} ومعك ${pts.toLocaleString('en-US')} نقطة${next ? `، باقي ${(next.at - pts).toLocaleString('en-US')} على ${next.name}` : ''}`;
+    $('me-rank').textContent = s === 'ready' ? rankName(pts) : 'عشان تحفظ رتبتك';
+    $('tile-badge').replaceChildren(epaulette(rankIndex(pts))); $('tile-rank').textContent = rankName(pts);
+    $('tile-bar').style.width = `${rankProgress(pts) * 100}%`; $('tile-points').textContent = next ? `${pts.toLocaleString('en-US')} / ${next.at.toLocaleString('en-US')} نقطة` : `${pts.toLocaleString('en-US')} نقطة`;
+    const w = A.me?.wins || 0, l = A.me?.losses || 0;
+    $('st-points').textContent = pts.toLocaleString('en-US'); $('st-wins').textContent = w; $('st-losses').textContent = l; $('st-rate').textContent = `${w + l ? Math.round((w / (w + l)) * 100) : 0}%`;
     renderTrack($('rank-track'), pts);
     if (this.view === 'flag') this.editor.render();
     for (const e of document.querySelectorAll('.down-note')) e.classList.toggle('hidden', s !== 'down');
@@ -235,5 +263,6 @@ export class Home {
       $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
     } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
     this.renderFriends(); this.renderRoomFriends(); this.renderInvite();
+    this.promote();
   }
 }

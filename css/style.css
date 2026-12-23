@@ -345,8 +345,7 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #setup-flag { display: flex; gap: 6px; }
 .flag { width: 36px; height: 36px; padding: 0; border-radius: 8px; border: 2px solid rgba(255, 255, 255, .22); background: var(--c); cursor: pointer; position: relative; }
 .flag[aria-checked="true"] { outline: 2px solid #fff; outline-offset: 2px; }
-.flag:disabled { cursor: not-allowed; } .flag.taken { opacity: .35; }
-.flag.taken::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; background: #fff; transform: rotate(45deg); }
+.flag:disabled { cursor: not-allowed; }
 @media (max-width: 700px) { #setup-name { flex: 1; min-width: 0; margin: 0; } #flag-label { width: 100%; } }
 /* اللاعبين في الغرفة، يسار الكود */
 .online-panel.in-room { display: grid; grid-template-columns: 1fr minmax(0, 380px); gap: 0 16px; align-items: start; }

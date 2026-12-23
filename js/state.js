@@ -26,7 +26,7 @@ function newSide(name) {
     slots.push({
       index: i, type: null, status: i < R.SLOTS ? 'empty' : 'locked',
       buildLeft: 0, cooldown: 0, ready: 0, reloadT: 0, hp: 0,
-      destroyed: false, rebuilt: false, uid: 0,
+      destroyed: false, rebuilt: false, uid: 0, paid: 0, rushed: false,
     });
   }
   const tents = [];
@@ -34,7 +34,7 @@ function newSide(name) {
   return {
     name, money: R.ECONOMY.START, morale: R.MORALE.START, general: 0, ready: false,
     slots, tents, expanded: false,
-    air: { status: 'none', hp: 0, buildLeft: 0, uid: 0, jet: 'none', left: 0 }, // الطيارة: none, ready, flying, prep, repair, lost, buying
+    air: { status: 'none', hp: 0, buildLeft: 0, uid: 0, jet: 'none', left: 0, paid: 0, rushed: false }, // الطيارة: none, ready, flying, prep, repair, lost, buying
     radarLevel: 0, batteryCap: 0, batteryReload: 0, launchSpeed: 0,
     mags: {
       MISSILE: { level: 0, ammo: R.MAGAZINE.START.MISSILE, restockLeft: 0 },
@@ -243,6 +243,7 @@ export class GameState {
     const price = a.status === 'ruins' ? R.AIR.REBUILD : R.AIR.PRICE;
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     if (a.status === 'none') a.jet = 'ready';
+    a.paid = price; a.rushed = false;
     a.status = 'building'; a.buildLeft = R.AIR.BUILD; a.hp = R.AIR.HP; a.uid = this.nextId++;
     this.emit('air_start', { side });
     return { ok: true };
@@ -253,7 +254,7 @@ export class GameState {
     if (a.status !== 'active') return { ok: false, reason: 'ما عندك مطار شغال' };
     if (a.jet !== 'lost') return { ok: false, reason: 'عندك طيارة' };
     if (!this.spend(side, R.AIR.NEW_JET)) return { ok: false, reason: `تحتاج ${R.AIR.NEW_JET}⚡` };
-    a.jet = 'buying'; a.left = R.AIR.NEW_JET_WAIT;
+    a.jet = 'buying'; a.left = R.AIR.NEW_JET_WAIT; a.rushed = false;
     this.emit('jet_bought', { side });
     return { ok: true };
   }
@@ -290,7 +291,7 @@ export class GameState {
       p.state = 'done';
       if (visualOnly) return;
       const hurt = p.hp < R.AIR.JET_HP;
-      a.jet = hurt ? 'repair' : 'prep'; a.left = hurt ? R.AIR.REPAIR : R.AIR.PREP;
+      a.rushed = false; a.jet = hurt ? 'repair' : 'prep'; a.left = hurt ? R.AIR.REPAIR : R.AIR.PREP;
       this.emit('jet_back', { side: p.owner, hurt });
       return;
     }
@@ -347,8 +348,30 @@ export class GameState {
     const price = this.buildPrice(sl);
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     if (isRebuild) sl.rebuilt = true;
+    sl.paid = price; sl.rushed = false;
     sl.type = type; sl.status = 'building'; sl.buildLeft = R.BUILD_SECONDS; sl.cooldown = 0; sl.uid = this.nextId++; sl.hp = R.PLATFORM_HP;
     this.emit('build_start', { side, slot, ptype: type });
+    return { ok: true };
+  }
+
+  // التسريع. what: رقم خانة، أو 'air' للمطار وطيارته. ترجع null إذا ما فيه شي يتسرّع
+  rushInfo(side, what) {
+    const s = this.sides[side], a = s.air, it = what === 'air' ? a : s.slots[what];
+    if (!it) return null;
+    const info = (name, price, left) => ({ it, name, price, left: left / (it.rushed ? R.RUSH : 1), after: left / R.RUSH, rushed: it.rushed });
+    if (it.status === 'building') return info(what === 'air' ? 'المطار' : TYPE_INFO[it.type].name, it.paid, it.buildLeft);
+    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'repair') return info('تصليح الطيارة', R.AIR.SORTIE, a.left);
+    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'buying') return info('الطيارة الجديدة', R.AIR.NEW_JET, a.left);
+    return null;
+  }
+
+  act_RUSH(side, { what }) {
+    const r = this.rushInfo(side, what);
+    if (!r) return { ok: false, reason: 'ما فيه شي ينبني هنا' };
+    if (r.rushed) return { ok: false, reason: 'سرّعته من قبل، والتسريع مرة وحدة' };
+    if (!this.spend(side, r.price)) return { ok: false, reason: `تحتاج ${r.price}⚡` };
+    r.it.rushed = true;
+    this.emit('rush', { side, name: r.name });
     return { ok: true };
   }
 
@@ -480,7 +503,7 @@ export class GameState {
     const s = this.sides[side];
     for (const sl of s.slots) {
       if (sl.status === 'building') {
-        sl.buildLeft -= dt;
+        sl.buildLeft -= dt * (sl.rushed ? R.RUSH : 1);
         if (sl.buildLeft <= 0) {
           sl.status = 'active'; sl.buildLeft = 0;
           if (sl.type === TYPES.AIR_DEFENSE) { sl.ready = this.batteryCapacity(side); sl.reloadT = 0; }
@@ -500,10 +523,10 @@ export class GameState {
     }
     const a = s.air;
     if (a.status === 'building') {
-      a.buildLeft -= dt;
+      a.buildLeft -= dt * (a.rushed ? R.RUSH : 1);
       if (a.buildLeft <= 0) { a.buildLeft = 0; a.status = 'active'; this.emit('air_done', { side }); }
     } else if (a.status === 'active' && a.left > 0) {
-      a.left -= dt;
+      a.left -= dt * (a.rushed ? R.RUSH : 1);
       if (a.left <= 0) { a.left = 0; a.jet = 'ready'; this.emit('jet_ready', { side }); }
     }
     for (const kind of ['MISSILE', 'DRONE']) {

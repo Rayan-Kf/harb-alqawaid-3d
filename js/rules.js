@@ -89,6 +89,7 @@ export const GAME_RULES = {
   },
 
   BUILD_SECONDS: 20,
+  RUSH: 3,                      // التسريع: تدفع نفس السعر مرة ثانية ويصير البناء أو التصليح أسرع 3 مرات، ومرة وحدة لكل عملية
 
   WEAPONS: {
     MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 62, damage: 2, interceptChance: 0.55, highAltitude: true },
