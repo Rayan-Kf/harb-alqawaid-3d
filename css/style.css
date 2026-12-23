@@ -400,3 +400,4 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .coach-spot { font-size: 0; } .coach-spot::after { content: ''; position: absolute; top: -13px; right: -13px; width: 22px; height: 22px; border-radius: 50%; background: #f2c14e; color: #1b1405; font: 700 14px/22px var(--font); text-align: center; } .coach-spot:not(.ring)::after { content: '2'; } .coach-spot.ring::after { content: '1'; }
 #coach .c-hint { white-space: pre-line; } @media (prefers-reduced-motion: reduce) { .coach-spot.ring { animation: none; } }
 .coach-scene #hud.port .panel { opacity: .07; }
+#coach.tight p:not(.c-hint) { display: none; }

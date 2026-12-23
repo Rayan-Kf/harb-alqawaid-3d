@@ -90,7 +90,7 @@ function lessons(t) {
     { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD,  glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
       done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
       text: `اضغط خانة فاضية واختر وش تبني. البناء بـ${C.BUILD}⚡ وياخذ ${R.BUILD_SECONDS} ثانية، وأقصى شي ${R.MAX_PER_TYPE} من نفس النوع.` },
-    { part: 'القاعدة', title: 'سرّع البناء', tab: 'base', need: C.BUILD, init: () => { const s = me().slots.find((x) => x.status === 'building' && !x.rushed); if (s) s.buildLeft = R.BUILD_SECONDS; },
+    { part: 'القاعدة', title: 'سرّع البناء', tab: 'base', need: C.BUILD, init: () => t.building(), hint: () => (t.gift ? 'بدينا لك منصة عشان تجرّب عليها' : ''),
       glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'building' && !s.rushed ? q('#slots .slot')[i] : [])) : q('#popover .btn')),
       done: () => me().slots.some((s) => s.status === 'building' && s.rushed) || !me().slots.some((s) => s.status === 'building'),
       text: `مستعجل؟ اضغط المنصة وهي تنبني وادفع سعرها مرة ثانية، وتصير أسرع ${R.RUSH} مرات. مرة وحدة لكل بناء.` },
@@ -240,8 +240,29 @@ export class Training {
     if (mini) return;
     const w = port ? F.r - F.l : Math.min(390, F.r - F.l), h = card.offsetHeight; card.style.width = `${Math.round(w)}px`;
     let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const e of this.lit) { const k = e.getBoundingClientRect(); if (k.width) { l = Math.min(l, k.left); r = Math.max(r, k.right); t = Math.min(t, k.top); b = Math.max(b, k.bottom); } }
+    const pop = $('popover').getBoundingClientRect(); if (!pop.width) card.classList.remove('tight');
+    if (pop.width) { const at = this.avoid(pop, w, h, F); if (at.hit) card.classList.add('tight'); card.style.left = `${Math.round(at.l)}px`; card.style.top = `${Math.round(at.t)}px`; return; }
     const aim = r > l ? [(l + r) / 2, (t + b) / 2] : this.aim || [(F.l + F.r) / 2, F.t]; this.aim = aim;
     card.style.left = `${Math.round(clamp(aim[0] - w / 2, F.l, Math.max(F.l, F.r - w)))}px`; card.style.top = `${Math.round(clamp(aim[1] - h / 2, F.t, Math.max(F.t, F.b - h)))}px`;
+  }
+
+  // تخطى البناء؟ نبدأ له منصة عشان يلقى شي يسرّعه
+  building() {
+    const S = this.game.state, me = S.sides.player, on = me.slots.find((x) => x.status === 'building' && !x.rushed); this.gift = false;
+    if (on) { on.buildLeft = R.BUILD_SECONDS; return; }
+    const slot = me.slots.findIndex((x) => x.status === 'empty'), type = Object.keys(TYPE_INFO).find((k) => S.countType('player', k) < R.MAX_PER_TYPE); if (slot < 0 || !type || me.slots.some((x) => x.status === 'building')) return;
+    me.money = Math.max(me.money, C.BUILD); this.gift = this.game.net.dispatch('player', { type: 'BUILD', slot, platform: type }).ok;
+  }
+  // قائمة مفتوحة (بناء أو تسريع)؟ البطاقة تبعد عنها لأقرب جهة فاضية، ولو ضاق المكان نخفي الشرح ونخلي العنوان
+  avoid(o, w, h, F) {
+    const W = innerWidth, H = innerHeight, g = 14, cx = (o.left + o.right) / 2 - w / 2, cy = (o.top + o.bottom) / 2 - h / 2; let best = null;
+    for (const [x, y] of [[o.right + g, cy], [o.left - g - w, cy], [cx, o.top - g - h], [cx, o.bottom + g]]) {
+      const l = clamp(x, 8, Math.max(8, W - w - 8)), t = clamp(y, 8, Math.max(8, H - h - 8));
+      const hit = Math.max(0, Math.min(l + w, o.right + 6) - Math.max(l, o.left - 6)) * Math.max(0, Math.min(t + h, o.bottom + 6) - Math.max(t, o.top - 6));
+      const out = Math.max(0, F.l - l) + Math.max(0, l + w - F.r) + Math.max(0, F.t - t) + Math.max(0, t + h - F.b), cost = hit * 100 + out;
+      if (!best || cost < best.cost) best = { l, t, hit, cost };
+    }
+    return best;
   }
 
   // لو تخطى خطوة المطار أو رجع بعد الطلعة، تكون الطيارة جاهزة
