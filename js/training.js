@@ -4,6 +4,7 @@ import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { store } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const q = (s) => [...document.querySelectorAll(s)];
 const W = R.WEAPONS, C = R.COSTS, M = R.MAGAZINE;
@@ -20,10 +21,13 @@ function lessons(t) {
   const level = (what) => S().upgradeInfo('player', what);
   const upgraded = (what, from) => () => level(what)?.price !== from;
   const markers = (ok) => (g.sat ? g.sat.markers.filter((m) => ok(m.target)).map((m) => m.el) : []);
-  const slotOf = (type) => foe().slots.findIndex((s) => s.type === type && s.status !== 'ruins');
+  // الهدف المقصود، ولو تدمّر من قبل (رجع لخطوة سابقة) نعطيه منصة ثانية، ثم خيمة
+  const live = (s) => s.status === 'active' || s.status === 'building';
+  const aim = (type) => (x) => { const L = foe().slots, i = L.findIndex((s) => s.type === type && live(s)), k = i >= 0 ? i : L.findIndex(live); return k >= 0 ? x.kind === 'slot' && x.index === k : x.kind === 'tent' && !foe().tents[x.index].destroyed; };
+  const loaded = (kind, type) => () => { const m = me().mags[kind]; m.restockLeft = 0; m.ammo = Math.max(1, m.ammo); for (const s of S().activeOf('player', type)) s.cooldown = 0; };
   // نفتح الخريطة ثم نختار الهدف، والاثنين في خطوة وحدة عشان لو سكّرها يرجع ينوّر الزر
   const fire = (kind, open, target) => ({
-    tab: 'attack', glow: () => (g.sat ? markers(target) : open()),
+    tab: 'attack', init: kind === 'JET' ? () => t.jetReady() : loaded(kind, kind === 'MISSILE' ? TYPES.MISSILE_LAUNCHER : TYPES.DRONE_PAD), glow: () => (g.sat ? markers(target) : open()),
     hint: () => (g.sat ? (g.sat.selected ? 'الحين اضغط عليه مرة ثانية' : 'اضغط على الهدف اللي ينوّر') : ''),
     done: () => t.saw((e) => e.type === 'launch' && e.proj.owner === 'player' && e.proj.kind === kind),
   });
@@ -34,22 +38,22 @@ function lessons(t) {
       text: 'هدفك تدمّر خيمة قائد العدو قبل ما يدمّر خيمتك. نعلمك كل شي وأنت تلعب، وما فيه خسارة ولا نقاط هنا.' },
     { part: 'البداية', title: 'شوف قاعدة العدو', glow: cam('قاعدة العدو'), done: () => g.director.mode === 'enemy',
       text: 'اضغط زر «قاعدة العدو» اللي ينوّر. وفي الكمبيوتر تقدر تضغط الأرقام من 1 إلى 6.' },
-    { part: 'البداية', title: 'زوايا الكاميرا', glow: () => q('#cam-modes button'), next: true,
+    { part: 'البداية', title: 'زوايا الكاميرا', scene: true, glow: () => q('#cam-modes button'), next: true,
       text: '«حرة» تلفّ فيها بنفسك: اسحب الشاشة، وقرّب بعجلة الماوس أو بإصبعين. و«قاعدتي» و«ساحة المعركة» للمتابعة، و«سينمائي» يصوّر لك الضربات لحاله. جرّبها.' },
     { part: 'البداية', title: 'فلوسك ⚡', glow: () => q('.money'), next: true,
       text: `تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وفي آخر الجولة تصير ${R.ECONOMY.INCOME_DOUBLE}. وتكسب زيادة إذا دمّرت منصات العدو أو صديت أسلحته. تصرفها على التعبئة والبناء والترقيات.` },
 
-    { part: 'الهجوم', title: 'أطلق صاروخ', ...fire('MISSILE', weapon('MISSILE', '.w-fire'), (x) => x.kind === 'slot' && x.index === slotOf(TYPES.RADAR)),
+    { part: 'الهجوم', title: 'أطلق صاروخ', ...fire('MISSILE', weapon('MISSILE', '.w-fire'), aim(TYPES.RADAR)),
       text: 'اضغط «إطلاق» وتطلع لك صورة القمر الصناعي. اضغط على رادار العدو مرة تحدده، ومرة ثانية تطلق.' },
-    { part: 'الهجوم', title: 'تتبّع سلاحك', glow: cam('تتبّع سلاحي'), next: true, init: () => { t.count = 0; }, tick: () => t.again(), done: () => g.director.mode === 'follow',
+    { part: 'الهجوم', title: 'تتبّع سلاحك', hold: 3500, glow: cam('تتبّع سلاحي'), next: true, init: () => { t.count = 0; }, tick: () => t.again(), done: () => g.director.mode === 'follow',
       text: `اضغط «تتبّع سلاحي» وشف صاروخك وهو طاير. يوصل بعد ${W.MISSILE.flight} ثانية، وضربة وحدة منه تدمّر أي منصة.` },
     { part: 'الهجوم', title: 'الوقت بين الصواريخ', tab: 'attack', glow: weapon('MISSILE', '.w-meta'), next: true, hint: () => wait(TYPES.MISSILE_LAUNCHER),
       text: `بعد كل صاروخ تحتاج المنصة ${W.MISSILE.cooldown} ثواني عشان تطلق الثاني، والعداد مكتوب لك فوق الزر. إذا عندك منصتين تطلق صاروخين ورا بعض.` },
-    { part: 'الهجوم', title: 'أطلق مسيّرة', ...fire('DRONE', weapon('DRONE', '.w-fire'), (x) => x.kind === 'slot' && x.index === slotOf(TYPES.DRONE_PAD)),
+    { part: 'الهجوم', title: 'أطلق مسيّرة', ...fire('DRONE', weapon('DRONE', '.w-fire'), aim(TYPES.DRONE_PAD)),
       text: `المسيّرة أرخص وتجهز كل ${W.DRONE.cooldown} ثواني، ورادار العدو يكشفها متأخر. بس أبطأ، وتحتاج ضربتين عشان تدمّر منصة.` },
-    { part: 'الهجوم', title: 'عبّ الصواريخ', tab: 'attack', need: M.MISSILE.refill[0], glow: weapon('MISSILE', '.w-restock'), init: () => { if (!me().mags.MISSILE.restockLeft) me().mags.MISSILE.ammo = 0; },
+    { part: 'الهجوم', title: 'عبّ الصواريخ', tab: 'attack', need: () => S().refillPrice('player', 'MISSILE'), glow: weapon('MISSILE', '.w-restock'), init: () => { if (!me().mags.MISSILE.restockLeft) me().mags.MISSILE.ammo = 0; },
       done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك. اضغط «تعبئة»، بـ${M.MISSILE.refill[0]}⚡ وتاخذ ${W.MISSILE.restock} ثواني، وما تقدر تطلق صواريخ لين تخلص.` },
-    { part: 'الهجوم', title: 'عبّ المسيّرات', tab: 'attack', need: M.DRONE.refill[0], glow: weapon('DRONE', '.w-restock'), init: () => { if (!me().mags.DRONE.restockLeft) me().mags.DRONE.ammo = 1; },
+    { part: 'الهجوم', title: 'عبّ المسيّرات', tab: 'attack', need: () => S().refillPrice('player', 'DRONE'), glow: weapon('DRONE', '.w-restock'), init: () => { if (!me().mags.DRONE.restockLeft) me().mags.DRONE.ammo = 1; },
       done: () => me().mags.DRONE.restockLeft > 0, text: `نفس الشي للمسيّرات: ${M.DRONE.refill[0]}⚡ و${W.DRONE.restock} ثواني. نصيحة: عبّ قبل ما تخلص كلها، لأن السعر واحد والوقت أهم.` },
     { part: 'الهجوم', title: 'كبّر المخزن', tab: 'attack', need: C.MAGAZINE[1], glow: upgrade('attack-upgrades', 1), done: upgraded('MAG_MISSILE', C.MAGAZINE[1]),
       text: `اضغط ترقية «مخزن الصواريخ»: من ${M.MISSILE.capacity[0]} صواريخ إلى ${M.MISSILE.capacity[1]}. وتقدر توصل ${M.MISSILE.capacity[2]}، ومخزن المسيّرات له ترقية بعد.` },
@@ -70,9 +74,8 @@ function lessons(t) {
     { part: 'الدفاع', title: 'الدفاع الآلي', tab: 'defense', glow: () => q('#auto-badge'), next: true, init: () => { S().autoDefense = true; t.raid(); },
       text: 'شغّلناه لك: يصد لحاله وأنت تركّز على الهجوم، وتقدر تصد معه. تختار تشغيله أو لا قبل الجولة، ويكون نفس الشي للطرفين.' },
 
-    { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD, init: () => { t.count = me().slots.filter((s) => s.status === 'building').length; },
-      glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
-      done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player'),
+    { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD,  glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
+      done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
       text: `اضغط خانة فاضية واختر وش تبني. البناء بـ${C.BUILD}⚡ وياخذ ${R.BUILD_SECONDS} ثانية، وأقصى شي ${R.MAX_PER_TYPE} من نفس النوع.` },
     { part: 'القاعدة', title: 'سرّع البناء', tab: 'base', need: C.BUILD, init: () => { const s = me().slots.find((x) => x.status === 'building' && !x.rushed); if (s) s.buildLeft = R.BUILD_SECONDS; },
       glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'building' && !s.rushed ? q('#slots .slot')[i] : [])) : q('#popover .btn')),
@@ -88,7 +91,7 @@ function lessons(t) {
     { part: 'الطيران', title: 'ابنِ المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
       done: () => me().air.status !== 'none', text: `المطار بـ${R.AIR.PRICE}⚡، وما ينفتح في الجولة إلا بعد أول دقيقة. ينبني ورا قاعدتك في ${R.AIR.BUILD} ثانية ومعه طيارة.` },
     { part: 'الطيران', title: 'المطار ينبني', tab: 'attack', need: R.AIR.PRICE, glow: () => ($('popover').classList.contains('hidden') ? (me().air.rushed ? [] : q('.weapon.jet .btn')) : q('#popover .btn')),
-      hint: () => (me().air.status === 'building' ? `باقي ${Math.ceil(S().rushInfo('player', 'air')?.left ?? 0)} ث` : ''), done: () => S().canLaunch('player', 'JET').ok || me().air.jet === 'flying',
+      hint: () => (me().air.status === 'building' ? `باقي ${Math.ceil(S().rushInfo('player', 'air')?.left ?? 0)} ث` : ''), done: () => me().air.status === 'active',
       text: 'تقدر تسرّعه مثل المنصات: اضغط «سرّع». أو انتظر العمال يخلصون.' },
     { part: 'الطيران', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed),
       text: `الطلعة بـ${R.AIR.SORTIE}⚡. قنبلتها أقوى شي في اللعبة وتهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو.` },
@@ -98,7 +101,7 @@ function lessons(t) {
     { part: 'الفوز', title: 'المعنويات', glow: () => q('.morale .ours, .morale .theirs'), next: true,
       text: 'تنزل إذا تدمّرت لك منصة أو خيمة، وترتفع إذا صديت صاروخ. إذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى. ولو تساوت تماماً يصير تعادل.' },
     { part: 'الفوز', title: 'دوّر على القائد!', tab: 'attack', glow: () => (g.sat ? markers((x) => x.kind === 'tent' && !foe().tents[x.index].destroyed) : [...weapon('MISSILE', '.w-fire:not(:disabled)')(), ...weapon('DRONE', '.w-fire:not(:disabled)')()]),
-      init: () => t.finale(), tick: () => t.supply(), done: () => false,
+      init: () => t.finale(), end: () => { foe().general = -1; }, dim: () => !!g.sat, tick: () => t.supply(), done: () => false,
       text: 'آخر خطوة: قائد العدو في وحدة من خيامه وما تدري أي وحدة. اضربها لين تلقاه وتفوز!' },
   ];
 }
@@ -108,10 +111,10 @@ export class Training {
     this.game = game; this.after = after || null; this.i = -1; this.events = []; this.count = 0; this.lit = new Set();
     const card = this.card = el('section'); card.id = 'coach'; card.setAttribute('aria-live', 'polite');
     this.part = el('span', 'c-part'); this.title = el('h3'); this.text = el('p'); this.hint = el('p', 'c-hint'); this.bar = el('i', 'c-bar'); this.bar.append(el('u'));
-    this.go = el('button', 'btn primary', 'التالي'); this.pass = el('button', 'link', 'عدّ الخطوة'); this.quitBtn = el('button', 'btn small', 'تخطَّ التدريب');
-    this.go.onclick = () => this.next(); this.pass.onclick = () => this.next(); this.quitBtn.onclick = () => this.quit();
-    const head = el('div', 'c-head'), foot = el('div', 'c-foot'); head.append(this.part, this.quitBtn); foot.append(this.go, this.pass);
-    card.append(head, this.bar, this.title, this.text, this.hint, foot); document.body.append(card); document.body.classList.add('training');
+    this.go = el('button', 'btn', 'التالي'); this.back = el('button', 'btn', 'السابق'); this.dim = document.createElementNS(NS, 'svg'); this.dim.id = 'coach-dim'; this.hole = document.createElementNS(NS, 'path'); this.dim.append(this.hole); this.quitBtn = el('button', 'btn small', 'تخطَّ التدريب');
+    this.go.onclick = () => this.move(1); this.back.onclick = () => this.move(-1); this.quitBtn.onclick = () => this.quit();
+    const head = el('div', 'c-head'), foot = el('div', 'c-foot'); head.append(this.part, this.quitBtn); foot.append(this.back, this.go);
+    card.append(head, this.bar, this.title, this.text, this.hint, foot); document.body.append(this.dim, card); document.body.classList.add('training');
   }
 
   // العدو بدون دفاع ولا بوت، وخيمة قائده ما تتحدد إلا في الآخر عشان ما يخلص الدرس بدري
@@ -121,23 +124,22 @@ export class Training {
     g.net.dispatch('player', { type: 'SETUP', platforms: ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'], general: 1 });
     g.net.dispatch('enemy', { type: 'SETUP', platforms: ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'DRONE_PAD'], general: 0 });
     S.sides.enemy.general = -1; S.startBattle();
-    this.steps = lessons(this); this.next();
+    this.steps = lessons(this); this.move(1);
   }
 
   get step() { return this.steps?.[this.i]; }
   saw(test) { return this.events.some(test); }
   threat() { return this.game.state.threatsFor('player').find((p) => !p.engaged); }
 
-  next() {
-    if (this.over) return;
-    this.step?.end?.(); this.i++; this.events = []; this.okAt = 0; this.missed = false;
-    const s = this.step; if (!s) return;
-    s.init?.();
+  move(d) {
+    if (this.over || !this.steps[this.i + d]) return;
+    this.step?.end?.(); this.i += d; this.events = []; this.okAt = 0; this.missed = false;
+    const s = this.step; s.init?.();
     this.part.textContent = `${s.part} · ${this.i + 1} من ${this.steps.length}`; this.bar.firstChild.style.width = `${((this.i + 1) / this.steps.length) * 100}%`;
     this.title.textContent = s.title; this.text.textContent = s.text;
     // سواها من قبل لحاله؟ يقرأ الشرح ويضغط التالي
     const ready = !!s.done && s.done(); this.manual = !!s.next || ready;
-    this.go.textContent = typeof s.next === 'string' ? s.next : 'التالي'; this.go.classList.toggle('hidden', !this.manual); this.pass.classList.toggle('hidden', this.manual || this.i === this.steps.length - 1);
+    this.go.textContent = typeof s.next === 'string' ? s.next : 'التالي'; this.go.classList.toggle('primary', this.manual); this.go.classList.toggle('hidden', this.i === this.steps.length - 1); this.back.disabled = this.i === 0;
     this.card.classList.remove('ok', 'in'); void this.card.offsetWidth; this.card.classList.add('in');
     this.scrolled = false; this.game.closeSatellite(); this.game.hud.closePopover();
   }
@@ -150,14 +152,14 @@ export class Training {
   update() {
     const s = this.step, g = this.game, S = g.state; if (!s || this.over) return;
     const me = S.sides.player;
-    if (s.need && me.money < s.need) me.money = s.need;
+    const need = typeof s.need === 'function' ? s.need() : s.need; if (need && me.money < need) me.money = need;
     s.tick?.();
     if (!this.manual || s.done) {
       if (!this.okAt && s.done?.() && !(this.manual && !s.next)) { this.okAt = performance.now(); this.card.classList.add('ok'); g.audio.buildDone(); }
-      if (this.okAt && performance.now() - this.okAt > 900) { this.next(); return; }
+      if (this.okAt && performance.now() - this.okAt > (this.step.hold || 900)) { this.move(1); return; }
     }
     const hint = this.okAt ? 'ممتاز!' : s.hint?.() || ''; if (this.hint.textContent !== hint) this.hint.textContent = hint;
-    this.light(this.okAt ? [] : this.target(s)); this.place();
+    this.light(this.okAt ? [] : this.target(s)); this.place(); this.focus(s);
   }
 
   // في الجوال اللوحات بتبويبات: إذا الزر في تبويب ثاني ننوّر التبويب أول
@@ -172,11 +174,23 @@ export class Training {
     for (const e of now) if (!e.classList.contains('coach-glow')) { e.classList.add('coach-glow'); if (!this.scrolled && e.closest('.panel')) { e.scrollIntoView({ block: 'nearest' }); this.scrolled = true; } }
     this.lit = now;
   }
+  // نعتّم الشاشة كلها ونترك فتحة على الشي المقصود بس. الضغط يعدّي من التعتيم عادي
+  focus(s) {
+    const W = innerWidth, H = innerHeight, holes = new Set([...this.lit].map((e) => e.closest('#popover, .upg, .tent') || e)), on = holes.size > 0 && s.dim?.() !== false;
+    document.body.classList.toggle('coach-scene', !!s.scene || !!(s.hold && this.okAt)); // خطوات الكاميرا: المشهد واضح واللوحات هي اللي تخفت
+    this.dim.classList.toggle('on', on && !s.scene); if (!on || s.scene) return;
+    let d = `M0 0H${W}V${H}H0Z`;
+    for (const e of holes) { const r = e.getBoundingClientRect(); if (!r.width) continue; const p = 7, x = r.left - p, y = r.top - p, w = r.width + p * 2, h = r.height + p * 2, c = e.id === 'radar' ? h / 2 : 11; d += `M${x + c} ${y}h${w - 2 * c}a${c} ${c} 0 0 1 ${c} ${c}v${h - 2 * c}a${c} ${c} 0 0 1 ${-c} ${c}h${2 * c - w}a${c} ${c} 0 0 1 ${-c} ${-c}v${2 * c - h}a${c} ${c} 0 0 1 ${c} ${-c}Z`; }
+    if (d !== this.cut) { this.cut = d; this.hole.setAttribute('d', d); }
+  }
   // البطاقة بين اللوحتين، وتنزل تحت إذا انفتحت الخريطة
   place() {
     const port = $('hud').classList.contains('port'), sat = !!this.game.sat; this.card.classList.toggle('port', port); this.card.classList.toggle('sat', sat);
     if (!port) { const r = $('attack-panel').getBoundingClientRect(), l = $('defense-panel').getBoundingClientRect(); this.card.style.setProperty('--right', `${Math.round(innerWidth - r.left + 10)}px`); this.card.style.setProperty('--room', `${Math.round(r.left - l.right - 20)}px`); this.card.style.setProperty('--top', `${Math.round(r.top)}px`); }
   }
+
+  // لو تخطى خطوة المطار أو رجع بعد الطلعة، تكون الطيارة جاهزة
+  jetReady() { const a = this.game.state.sides.player.air; if (a.jet === 'flying' && a.status === 'active') return; Object.assign(a, { status: 'active', hp: R.AIR.HP, buildLeft: 0, jet: 'ready', left: 0, rushed: false }); }
 
   // ---------- عدو الدرس ----------
   raid() {
@@ -219,5 +233,5 @@ export class Training {
     play.focus();
   }
   quit() { this.stop(); this.game.endTraining(this.after); }
-  stop() { if (this.over) return; this.over = true; this.light([]); this.card.remove(); document.body.classList.remove('training'); this.game.speed = 1; store.set('7rb.trained', 'on'); }
+  stop() { if (this.over) return; this.over = true; this.light([]); this.card.remove(); this.dim.remove(); document.body.classList.remove('training', 'coach-scene'); this.game.speed = 1; store.set('7rb.trained', 'on'); }
 }
