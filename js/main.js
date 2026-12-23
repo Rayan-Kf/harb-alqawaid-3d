@@ -4,11 +4,11 @@ import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { StrategicBotAI, STYLE_NAMES } from './bot.js';
-import { slotPos, tentPos, targetPos, other, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
+import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
 import { setTextureQuality } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
-import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, MATERIALS } from './models.js';
+import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
@@ -93,6 +93,10 @@ class Game {
     if (this.projVis) for (const v of this.projVis.values()) this.scene.remove(v.mesh);
     if (this.itcVis) for (const v of this.itcVis.values()) this.scene.remove(v.mesh);
     if (this.warnVis) for (const v of this.warnVis.values()) this.scene.remove(v);
+    if (this.airVis) for (const side of ['player', 'enemy']) this.scene.remove(this.airVis[side].root);
+    this.airVis = {};
+    for (const side of ['player', 'enemy']) { const root = new THREE.Group(), p = airPos(side); root.position.set(p.x, 0, p.z); this.scene.add(root); this.airVis[side] = { root, key: '', model: null, was: '', turn: 1 }; }
+    this.director.airfield = false;
     this.effects.reset();
     this.projVis = new Map(); this.itcVis = new Map(); this.warnVis = new Map();
     this.slotVis = {}; this.tentVis = {};
@@ -387,6 +391,7 @@ class Game {
       if (this.state.phase === 'battle' && !this.sat) {
         if (e.key === 'q' || e.key === 'ض') this.openSatellite('MISSILE');
         if (e.key === 'e' || e.key === 'ث') this.openSatellite('DRONE');
+        if (e.key === 'r' || e.key === 'ق') this.openSatellite('JET');
       }
     });
     $('sat-close').onclick = () => this.closeSatellite();
@@ -404,15 +409,16 @@ class Game {
   // ---------- القمر الصناعي ----------
   openSatellite(kind) {
     const c = this.state.canLaunch('player', kind);
-    if (!c.ok) { this.hud.report(c.reason + (c.wait ? ` (${c.wait.toFixed(1)}ث)` : ''), 'warn'); this.audio.deny(); return; }
+    if (!c.ok) { this.hud.report(c.reason + (c.wait ? ` (${Math.ceil(c.wait)}ث)` : ''), 'warn'); this.audio.deny(); return; }
     this.audio.click();
     this.sat = { kind, selected: null, markers: [] };
     $('satellite').classList.remove('hidden'); $('hud').classList.add('sat-open');
-    $('sat-target').innerHTML = `اضغط على هدف لل${kind === 'MISSILE' ? 'صاروخ' : 'مسيّرة'} مرة عشان تحدده، ومرة ثانية عشان تطلق`;
+    $('sat-target').innerHTML = `اضغط على هدف لل${KIND_SHORT[kind]} مرة عشان تحدده، ومرة ثانية عشان تطلق`;
     const box = $('sat-markers');
     box.innerHTML = '';
     for (let i = 0; i < SLOT_LOCAL.length; i++) this.sat.markers.push(this.makeMarker(box, { kind: 'slot', index: i }));
     for (let i = 0; i < TENT_LOCAL.length; i++) this.sat.markers.push(this.makeMarker(box, { kind: 'tent', index: i }));
+    this.sat.markers.push(this.makeMarker(box, { kind: 'air', index: 0 }));
   }
 
   makeMarker(box, target) {
@@ -444,6 +450,7 @@ class Game {
   }
 
   targetName(side, target) {
+    if (target.kind === 'air') return 'المطار';
     if (target.kind === 'tent') return TENT_NAMES[target.index];
     const s = this.state.sides[side].slots[target.index];
     return `${s.type ? TYPE_INFO[s.type].name : 'خانة'} (خانة ${target.index + 1})`;
@@ -460,8 +467,12 @@ class Game {
     if (!sat) return;
     const rect = $('sat-view').getBoundingClientRect();
     const aspect = rect.width / rect.height;
-    const halfW = 64, halfH = halfW / aspect;
-    const c = this.satCam;
+    // إذا العدو بنى مطار، الصورة توسع عشان يبان خلف قاعدته
+    const wide = this.state.sides.enemy.air.status !== 'none';
+    const halfW = wide ? Math.max(66, 56 * aspect) : 64, halfH = halfW / aspect;
+    $('sat-markers').classList.toggle('wide', wide);
+    const c = this.satCam, cz = wide ? -150 : -136;
+    if (c.position.z !== cz) { c.position.z = cz; c.updateMatrixWorld(); }
     c.left = -halfW; c.right = halfW; c.top = halfH; c.bottom = -halfH; c.updateProjectionMatrix();
     const S = this.state, foe = S.sides.enemy, known = S.sides.player.knowledge.tents;
     const v = new THREE.Vector3();
@@ -476,6 +487,10 @@ class Game {
         if (s.status === 'empty' || s.status === 'locked') show = false;
         else if (s.status === 'ruins') { dead = true; label = `${m.target.index + 1} · ركام`; }
         else label = `${m.target.index + 1} · ${TYPE_INFO[s.type].short}${s.status === 'building' ? ' (تنبني)' : ''}`;
+      } else if (m.target.kind === 'air') {
+        const a = foe.air;
+        show = a.status !== 'none'; dead = a.status === 'ruins';
+        label = `المطار${dead ? ' · مدمّر' : a.status === 'building' ? ' (ينبني)' : ''}`;
       } else {
         const t = foe.tents[m.target.index];
         dead = t.destroyed;
@@ -518,7 +533,7 @@ class Game {
     this.effects.update(dt);
     this.world.update(dt, this.t);
     for (const g of this.grounds) g.update(this.t);
-    this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
+    this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
     this.director.update(dt);
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
     this.updateSatellite();
@@ -589,6 +604,7 @@ class Game {
       const sd = S.sides[side];
       sd.slots.forEach((s, i) => this.syncSlot(side, i, s, dt));
       sd.tents.forEach((t, i) => this.syncTent(side, i, t));
+      this.syncAir(side, sd.air, dt);
     }
     // الأسلحة بالجو
     const alive = new Set();
@@ -609,7 +625,8 @@ class Game {
       } else {
         m.lookAt(m.position.x - v.dir.x, m.position.y - v.dir.y, m.position.z - v.dir.z);
         if (p.kind === 'MISSILE') { this.effects.trail('MISSILE', p.pos, p.prev); if (m.userData.glow) m.userData.glow.scale.z = 0.8 + Math.random() * 0.5; }
-        else { this.effects.trail('DRONE', p.pos, p.prev); if (m.userData.prop) m.userData.prop.rotation.z += dt * 50; m.rotateZ(Math.sin(this.t * 3 + p.id) * 0.15); }
+        else if (p.kind === 'JET') this.syncJet(m, v, p, dt);
+        else if (p.kind === 'DRONE') { this.effects.trail('DRONE', p.pos, p.prev); if (m.userData.prop) m.userData.prop.rotation.z += dt * 50; m.rotateZ(Math.sin(this.t * 3 + p.id) * 0.15); }
       }
     }
     for (const [id, v] of this.projVis) if (!alive.has(id)) { this.scene.remove(v.mesh); this.projVis.delete(id); }
@@ -642,7 +659,7 @@ class Game {
   }
 
   addProjectile(p) {
-    const mesh = p.kind === 'MISSILE' ? makeMissile(TEAM[p.owner]) : makeDroneMesh(TEAM[p.owner], 1.4);
+    const mesh = p.kind === 'MISSILE' ? makeMissile(TEAM[p.owner]) : p.kind === 'JET' ? makeJet(TEAM[p.owner]) : p.kind === 'BOMB' ? makeBomb() : makeDroneMesh(TEAM[p.owner], 1.4);
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.scene.add(mesh);
     const v = { mesh, kind: p.kind, owner: p.owner, dir: new THREE.Vector3(0, 0, -1), burning: false };
@@ -654,6 +671,60 @@ class Game {
     v.burning = true;
     v.mesh.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial && o.material !== MATERIALS.charred ) o.material = MATERIALS.charred; });
     if (v.mesh.userData.glow) v.mesh.userData.glow.visible = false;
+  }
+
+  // الطيارة بالجو: تميل مع اللفة، والعجلات تنزل عند الإقلاع والهبوط بس
+  syncJet(m, v, p, dt) {
+    const s = p.t * p.dur, u = m.userData, low = p.pos.y < 9;
+    const yaw = Math.atan2(v.dir.x, v.dir.z);
+    let turn = v.yaw === undefined || dt <= 0 ? 0 : Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)) / dt;
+    v.yaw = yaw;
+    if (Math.abs(turn) > 4) turn = 0;
+    v.bank = (v.bank || 0) + (Math.max(-1.15, Math.min(1.15, turn * 0.9)) - (v.bank || 0)) * Math.min(1, dt * 4);
+    m.rotateZ(p.pos.y > 3 ? v.bank : 0);
+    m.position.y += low && p.pos.y < 2 ? 0.32 : 0;
+    u.gear.visible = low; u.bomb.visible = !p.struck;
+    const back = s > p.dur - 5;
+    u.glow.visible = !back; u.glow.scale.z = (s < 4 ? 1.25 : 0.6) + Math.random() * 0.3;
+    if (p.pos.y > 4) this.effects.trail(p.hp < R.AIR.JET_HP ? 'BURNING' : 'JET', p.pos, p.prev);
+  }
+
+  syncAir(side, a, dt) {
+    const vis = this.airVis[side], ekey = `${side}-air`, pos = airPos(side);
+    const key = `${a.status}:${a.uid}`;
+    if (vis.key !== key) {
+      vis.key = key;
+      vis.root.clear(); vis.model = null;
+      this.effects.setEmitter(ekey, null); this.effects.setEmitter(ekey + '2', null);
+      if (a.status !== 'none') { vis.model = makeAirfield(TEAM[side]); vis.root.add(vis.model.group); }
+      if (a.status === 'ruins') {
+        burnAirfield(vis.model);
+        this.effects.setEmitter(ekey, { x: -48, y: 2, z: pos.z + Math.sign(pos.z) * 13 }, 1);
+        this.effects.setEmitter(ekey + '2', { x: -14, y: 2, z: pos.z + Math.sign(pos.z) * 12 }, 0.6);
+        if (a.jet === 'lost' && vis.parked) charJet(vis.model.parts.jet); else vis.model.parts.jet.visible = false;
+      }
+      if (side === 'player') this.director.airfield = a.status !== 'none';
+    }
+    if (!vis.model || a.status === 'ruins') return;
+    const m = vis.model.parts;
+    if (a.status === 'building') {
+      const k = Math.max(0.04, 1 - a.buildLeft / R.AIR.BUILD);
+      m.hangar.scale.y = k; m.tower.scale.y = k; m.jet.visible = false; vis.parked = false;
+      m.lamp.visible = Math.floor(this.t * 3) % 2 === 0;
+      return;
+    }
+    m.hangar.scale.y = m.tower.scale.y = 1;
+    if (a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4);
+    m.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
+    vis.parked = a.jet === 'ready' || a.jet === 'prep' || a.jet === 'repair';
+    m.jet.visible = vis.parked;
+    // ترجع ومقدمتها لبرا، فيلفونها للإقلاع الجاي
+    if (vis.was === 'flying' && vis.parked) vis.turn = 0;
+    vis.was = a.jet;
+    vis.turn = Math.min(1, vis.turn + dt / 5);
+    const e = vis.turn * vis.turn * (3 - 2 * vis.turn);
+    m.jet.rotation.y = Math.PI / 2 - Math.PI * e;
+    m.jet.userData.bomb.visible = a.jet === 'ready';
   }
 
   syncSlot(side, i, s, dt) {
@@ -750,15 +821,42 @@ class Game {
         const p = e.proj;
         const dir = { x: p.to.x - p.from.x, z: p.to.z - p.from.z };
         const l = Math.hypot(dir.x, dir.z) || 1;
-        this.effects.launchBurst(p.from, { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
+        this.effects.launchBurst(p.from, p.kind === 'JET' ? { x: 1, z: 0 } : { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
         if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake(0.7);
         const d = this.audioDist(p.from);
-        if (p.kind === 'MISSILE') this.audio.launchMissile(d); else this.audio.launchDrone(d);
+        if (p.kind === 'MISSILE') this.audio.launchMissile(d); else if (p.kind === 'JET') this.audio.launchJet(d); else this.audio.launchDrone(d);
         if (p.owner === 'player') {
+          if (p.kind === 'JET') H.report(`✈ الطيارة أقلعت باتجاه ${this.targetName('enemy', p.target)}`, 'info');
           this.director.cineEvent('launch', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
         }
         break;
       }
+      case 'bomb':
+        this.audio.jetPass(this.audioDist(e.proj.from));
+        break;
+      case 'jet_hurt': {
+        const p = e.proj;
+        this.effects.airBurst(p.pos, 0.9); this.audio.airBurst(this.audioDist(p.pos));
+        if (p.owner === 'player') H.report(p.struck ? '🔥 انعطبت طيارتنا وهي راجعة' : '🔥 انعطبت طيارتنا ورجعت بدون ما ترمي', 'warn');
+        else H.report(`✅ أصبت طيارة العدو${p.struck ? '' : ' ورجعت بدون ما ترمي'} (+${R.BOUNTY.DAMAGE_JET}⚡)`, 'good');
+        break;
+      }
+      case 'jet_back':
+        if (e.side === 'player') H.report(e.hurt ? `🔧 رجعت الطيارة معطوبة، تتصلح ${R.AIR.REPAIR}ث` : '✈ رجعت الطيارة سليمة', e.hurt ? 'warn' : 'good');
+        break;
+      case 'jet_ready':
+        if (e.side === 'player') { this.audio.buildDone(); H.report('✈ الطيارة جاهزة للطلعة', 'good'); }
+        break;
+      case 'jet_bought':
+        if (e.side === 'player') { this.audio.cash(); H.report(`✈ الطيارة الجديدة توصل بعد ${R.AIR.NEW_JET_WAIT}ث`, 'info'); }
+        break;
+      case 'air_start':
+        if (e.side === 'player') H.report('🏗 بدأ بناء المطار خلف القاعدة', 'info');
+        else H.report('⚠ العدو يبني مطار خلف قاعدته', 'warn');
+        break;
+      case 'air_done':
+        if (e.side === 'player') { this.audio.buildDone(); H.report('✅ المطار جاهز', 'good'); }
+        break;
       case 'detected':
         if (e.side === 'player') {
           this.audio.radarPing();
@@ -775,11 +873,12 @@ class Game {
         const p = e.proj;
         this.effects.airBurst(p.pos, 0.9);
         this.audio.airBurst(this.audioDist(p.pos));
-        const bounty = p.kind === 'MISSILE' ? R.BOUNTY.INTERCEPT_MISSILE : R.BOUNTY.INTERCEPT_DRONE;
+        const bounty = p.kind === 'JET' ? R.BOUNTY.SHOOT_JET : p.kind === 'MISSILE' ? R.BOUNTY.INTERCEPT_MISSILE : R.BOUNTY.INTERCEPT_DRONE;
         if (e.itc.owner === 'player') {
-          H.report(`✅ تم اعتراض ${KIND_NAME[p.kind]} (+${bounty}⚡)${p.kind === 'MISSILE' ? ' · المعنويات +1%' : ''}`, 'good');
+          H.report(p.kind === 'JET' ? `✅ أسقطت طيارة العدو! (+${bounty}⚡)` : `✅ تم اعتراض ${KIND_NAME[p.kind]} (+${bounty}⚡)${p.kind === 'MISSILE' ? ' · المعنويات +1%' : ''}`, 'good');
           this.director.cineEvent('intercept', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
-        } else if (!this.rateLimited('eic', 2)) H.report(`دفاع العدو أسقط ${KIND_SHORT[p.kind]} حقنا`, 'warn');
+        } else if (p.kind === 'JET') H.report('☠ العدو أسقط طيارتنا، تقدر تشتري بدالها', 'bad');
+        else if (!this.rateLimited('eic', 2)) H.report(`دفاع العدو أسقط ${KIND_SHORT[p.kind]} حقنا`, 'warn');
         break;
       }
       case 'intercept_miss':
@@ -787,7 +886,7 @@ class Game {
         if (e.itc && e.itc.owner === 'player' && e.proj && e.proj.state === 'flying' && !this.rateLimited('miss', 3)) H.report('❌ صاروخ الاعتراض أخطأ، التهديد مكمّل', 'warn');
         break;
       case 'crash_ground':
-        this.effects.explosion(e.proj.pos, 0.55);
+        this.effects.explosion(e.proj.pos, e.proj.kind === 'JET' ? 1.2 : 0.55);
         this.audio.explosion(this.audioDist(e.proj.pos), 0.6);
         break;
       case 'impact': this.onImpact(e); break;
@@ -823,13 +922,13 @@ class Game {
   onImpact(e) {
     const p = e.proj, H = this.hud;
     const pos = p.to;
-    const big = p.kind === 'MISSILE' ? 1.25 : 0.7;
+    const big = p.kind === 'BOMB' ? 1.6 : p.kind === 'MISSILE' ? 1.25 : 0.7;
     this.effects.explosion({ x: pos.x, y: 1, z: pos.z }, big);
     const d = this.audioDist(pos);
     this.audio.explosion(d, big);
-    if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind === 'MISSILE' ? 2.2 : 1.2);
+    if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind === 'BOMB' ? 2.8 : p.kind === 'MISSILE' ? 2.2 : 1.2);
     if (this.post && d < 0.5) this.post.hit = Math.min(1.5, (0.5 - d) * 3 * big);
-    if (e.result === 'platform' || e.result === 'general') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
+    if (e.result === 'platform' || e.result === 'general' || e.result === 'air') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
     if (e.result === 'late') return;
     const mine = p.owner === 'player';
     const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';
@@ -839,6 +938,8 @@ class Game {
       switch (e.result) {
         case 'platform': H.report(`💥 إصابة مباشرة! دمّرت ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); this.audio.cash(); break;
         case 'platform_damaged': H.report(`🔥 أصبت ${pn} للعدو وتضررت`, 'good'); break;
+        case 'air': H.report(`💥 دمّرت مطار العدو${e.jetLost ? ' والطيارة اللي فيه' : ''} (+${R.AIR.BOUNTY}⚡)`, 'good'); this.audio.cash(); break;
+        case 'air_damaged': H.report('🔥 أصبت مطار العدو وتضرر', 'good'); break;
         case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
         case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
         case 'general': H.report('🎯 أصبت القائد!', 'good'); break;
@@ -848,6 +949,8 @@ class Game {
       switch (e.result) {
         case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
         case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+        case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
+        case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
         case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله القائد مو فيها`, 'bad'); break;
         case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
         case 'general': H.report('☠ انضرب القائد!', 'bad'); break;

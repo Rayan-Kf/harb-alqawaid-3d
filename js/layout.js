@@ -11,6 +11,9 @@ export const TENT_LOCAL = [
   { x: -32, f: -21 }, { x: -16, f: -23 }, { x: 0, f: -21 }, { x: 16, f: -23 }, { x: 32, f: -21 },
 ];
 
+// المطار خلف القاعدة: المدرج على محور x، والطيارة توقف عند الطرف اليسار
+export const AIR_F = -52;
+export const JET_PARK_X = -48;
 export const other = (side) => (side === 'player' ? 'enemy' : 'player');
 
 export function toWorld(side, local, y = 0) {
@@ -18,9 +21,12 @@ export function toWorld(side, local, y = 0) {
 }
 export const slotPos = (side, i) => toWorld(side, SLOT_LOCAL[i]);
 export const tentPos = (side, i) => toWorld(side, TENT_LOCAL[i]);
+export const airPos = (side) => toWorld(side, { x: 0, f: AIR_F });
+export const airTarget = (side) => toWorld(side, { x: -34, f: AIR_F });
 export const baseCenter = (side) => ({ x: 0, y: 0, z: BASE_Z[side] });
 
 export function targetPos(side, target) {
+  if (target.kind === 'air') return airTarget(side);
   return target.kind === 'tent' ? tentPos(side, target.index) : slotPos(side, target.index);
 }
 

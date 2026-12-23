@@ -228,6 +228,8 @@ export class Effects {
       if (kind === 'MISSILE') {
         this.fire.emit({ x, y, z, vx: -ux * 8, vy: -uy * 8, vz: -uz * 8, life: 0.14, size: 2.6, sizeEnd: 0.8, color: [5, 3, 1.4], colorEnd: [2, 0.5, 0.1] });
         if (Math.random() < 0.8 * this.q) this.smoke.emit({ x: x + rnd(0.2), y, z: z + rnd(0.2), vx: rnd(0.7) + 0.7, vy: rnd(0.4), vz: rnd(0.7), life: 4.5 + Math.random() * 3.5, size: 2, sizeEnd: 7, color: SMOKE_WHITE, colorEnd: [0.74, 0.69, 0.64], alpha: 0.62 * intensity, drag: 0.4 });
+      } else if (kind === 'JET') {
+        if (Math.random() < 0.5 * this.q) this.smoke.emit({ x: x - ux * 5, y, z: z - uz * 5, vx: 0.4, vy: 0.1, vz: 0, life: 1.6, size: 0.6, sizeEnd: 2.6, color: [0.5, 0.48, 0.46], colorEnd: SMOKE_GREY, alpha: 0.2, drag: 0.6 });
       } else if (kind === 'DRONE') {
         if (Math.random() < 0.3 * this.q) this.smoke.emit({ x, y, z, vx: 0.4, vy: 0.2, vz: 0, life: 1.1, size: 0.4, sizeEnd: 1.8, color: [0.3, 0.29, 0.28], colorEnd: SMOKE_GREY, alpha: 0.22, drag: 0.8 });
       } else if (kind === 'ITC') {

@@ -115,6 +115,20 @@ export class TacticalAudio {
     this.tone({ freq: 70, freqEnd: 30, dur: 2.8, gain: 0.8, attack: 0.03, out });
     this.roar(out, 4.6, 0.95, 950);
   }
+  // إقلاع الطيارة: محرك نفاث يعلى ثم يبعد
+  launchJet(dist = 0.2) {
+    const out = this.place(dist, 0.6); if (!out) return;
+    this.tone({ freq: 380, freqEnd: 1500, dur: 2.4, type: 'sawtooth', gain: 0.045, attack: 0.8, out });
+    this.noiseBurst({ dur: 4.6, freq: 700, freqEnd: 2400, type: 'bandpass', q: 0.6, gain: 0.6, attack: 1.4, out });
+    this.tone({ freq: 48, freqEnd: 82, dur: 4.2, gain: 0.6, attack: 1.2, out });
+  }
+  // مرور منخفض فوق الهدف
+  jetPass(dist = 0.3) {
+    const out = this.place(dist, 0.8); if (!out) return;
+    this.noiseBurst({ dur: 2.2, freq: 3600, freqEnd: 320, type: 'bandpass', q: 0.5, gain: 1, attack: 0.35, out });
+    this.tone({ freq: 1250, freqEnd: 420, dur: 1.7, type: 'sawtooth', gain: 0.05, attack: 0.3, out });
+    this.tone({ freq: 95, freqEnd: 40, dur: 2.4, gain: 0.7, attack: 0.3, out });
+  }
   launchDrone(dist = 0.2) {
     const out = this.place(dist, 0.35); if (!out) return;
     this.roar(out, 0.9, 0.5, 1500);

@@ -67,11 +67,12 @@ export class StrategicBotAI {
       }
       if (p.engaged > 0 || S.time < m.decideAt) continue;
       let engage;
-      if (p.kind === 'MISSILE') engage = true;
+      if (p.kind === 'JET' && p.leaveAt) engage = this.difficulty === 'elite' && ready >= 4; // يصيدها وهي هاربة إذا عنده فايض
+      else if (p.kind !== 'DRONE') engage = true;
       else engage = m.fooled || ready - missilesIncoming >= 2;
       if (engage) {
         this.act({ type: 'INTERCEPT', targetId: p.id });
-        if (p.kind === 'MISSILE' && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN) this.act({ type: 'INTERCEPT', targetId: p.id });
+        if (p.kind !== 'DRONE' && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN) this.act({ type: 'INTERCEPT', targetId: p.id });
       }
       // لو أخطأ أو ما قرر، يرجع يفكر بعد شوي
       m.decideAt = S.time + this.rand(...this.p.reaction) * 0.8 + 0.4;
@@ -88,7 +89,7 @@ export class StrategicBotAI {
     const opening = S.time < 40;
     const order = opening
       ? [() => this.fortify(), () => this.attack(), () => this.restock(), () => this.upgrade()]
-      : [() => this.restock(), () => this.rebuildOrBuild(), () => this.attack(), () => this.upgrade(), () => this.fortify(), () => this.expand()];
+      : [() => this.restock(), () => this.rebuildOrBuild(), () => this.airfield(), () => this.airStrike(), () => this.attack(), () => this.upgrade(), () => this.fortify(), () => this.expand()];
     for (const step of order) {
       if (done >= acts) break;
       if (step()) done++;
@@ -146,6 +147,37 @@ export class StrategicBotAI {
     return false;
   }
 
+  // المطار: يبنيه إذا أساسياته واقفة، ويرجّعه ويشتري طيارة بدال الساقطة
+  airfield() {
+    const S = this.state, me = this.me(), a = me.air;
+    const from = R.AIR.OPEN_AT + { training: 90, field: 25, elite: 0 }[this.difficulty];
+    if (S.time < from || S.timeLeft() < 60) return false;
+    if (S.countType(this.side, AD) === 0 || S.countType(this.side, ML) === 0) return false;
+    const spare = this.reserve() * 0.5;
+    if (a.status === 'none' && me.money >= R.AIR.PRICE + spare) return this.act({ type: 'AIRFIELD' }).ok;
+    if (a.status === 'ruins' && me.money >= R.AIR.REBUILD + spare) return this.act({ type: 'AIRFIELD' }).ok;
+    if (a.status === 'active' && a.jet === 'lost' && me.money >= R.AIR.NEW_JET + spare) return this.act({ type: 'BUY_JET' }).ok;
+    return false;
+  }
+
+  // الغارة: قنبلتها تهد الخيمة المحصّنة، فيبدأ باللي صمدت. والذكي يشغل الدفاع بمسيّرات قبلها
+  airStrike() {
+    const S = this.state, me = this.me(), foe = this.foe();
+    if (!S.canLaunch(this.side, 'JET').ok || me.money < R.AIR.SORTIE + 40) return false;
+    const known = me.knowledge.tents;
+    const held = foe.tents.filter((t) => !t.destroyed && known[t.index] === 'survived');
+    const target = held.length && this.rng() < 0.85 ? { kind: 'tent', index: held[0].index } : this.chooseTarget();
+    if (!target) return false;
+    const mD = me.mags.DRONE;
+    if (this.scheduled.length === 0 && this.rng() < this.p.salvo && mD.ammo >= 2 && S.canLaunch(this.side, 'DRONE').ok) {
+      const n = Math.min(mD.ammo, 3), gap = S.launchCooldown(this.side, 'DRONE') * 0.55;
+      for (let i = 0; i < n; i++) this.scheduled.push({ at: S.time + i * gap, kind: 'DRONE', target, until: S.time + 20 });
+      this.scheduled.push({ at: S.time + 2 + gap, kind: 'JET', target, until: S.time + 12 });
+      return true;
+    }
+    return this.act({ type: 'LAUNCH', kind: 'JET', target }).ok;
+  }
+
   expand() {
     const S = this.state, me = this.me();
     if (me.expanded || S.time < 150 || me.money < R.COSTS.EXPAND + 150) return false;
@@ -199,6 +231,7 @@ export class StrategicBotAI {
       const pick = (ad.length && this.rng() < 0.7 ? ad : defenses);
       return { kind: 'slot', index: pick[Math.floor(this.rng() * pick.length)].index };
     }
+    if (foe.air.status === 'active' && this.rng() < (this.difficulty === 'training' ? 0.08 : 0.2)) return { kind: 'air', index: 0 };
     const alive = foe.tents.filter((t) => !t.destroyed);
     if (alive.length === 0) return null;
     const known = me.knowledge.tents;
