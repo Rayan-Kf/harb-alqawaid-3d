@@ -618,7 +618,7 @@ export class SetupScreen {
     const nameEl = $('setup-name');
     nameEl.value = this.name;
     nameEl.oninput = () => {
-      this.name = cleanName(nameEl.value); store.set('7rb.name', this.name);
+      this.name = cleanName(nameEl.value); store.set('7rb.name', this.name); this.renderPlayers();
       clearTimeout(this.nameTimer); this.nameTimer = setTimeout(() => this.online.meChanged(), 300);
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
@@ -755,12 +755,40 @@ export class SetupScreen {
       case 'connecting': html = 'نجهّز الغرفة…'; break;
       case 'waiting': html = `كود الغرفة: <b class="code">${r.code}</b><br>أرسله لصديقك، وبانتظاره يدخل…${local}`; break;
       case 'joining': html = `ندوّر على الغرفة ${r.code}…`; break;
-      case 'connected': html = `✅ ${r.role === 'host' ? `${esc(this.peerName())} دخل الغرفة` : this.peer?.name ? `دخلت غرفة ${esc(this.peer.name)}` : 'دخلت الغرفة'} <b class="code">${r.code}</b>${r.friendReady ? `<br>${esc(this.peerName())} جاهز` : this.waiting ? `<br>بانتظار ${esc(this.peerName())} يضغط جاهز…` : ''}${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
+      case 'connected': html = `✅ ${r.role === 'host' ? `${esc(this.peerName())} دخل الغرفة` : this.peer?.name ? `دخلت غرفة ${esc(this.peer.name)}` : 'دخلت الغرفة'} <b class="code">${r.code}</b>${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
       case 'error': html = `⚠ ${r.text}`; cls += ' err'; break;
     }
     if (r.text && r.state !== 'error') html += `<br><small>${r.text}</small>`;
     st.className = cls;
     st.innerHTML = html;
+    this.renderPlayers();
+  }
+
+  // اللاعبين في الغرفة: صاحبها أول، ويقدر يطلّع الثاني
+  renderPlayers() {
+    const box = $('room-players'), r = this.room, on = r.state === 'waiting' || r.state === 'connected';
+    box.classList.toggle('hidden', !on);
+    $('online-panel').classList.toggle('in-room', on);
+    box.innerHTML = '';
+    if (!on) return;
+    const list = [{ name: this.name || 'أنت', me: true, color: this.color, ready: this.waiting, host: r.role === 'host' }];
+    if (r.state === 'connected') list.push({ name: this.peerName(), color: this.peer?.color, ready: r.friendReady, host: r.role !== 'host' });
+    list.sort((a, b) => b.host - a.host);
+    for (const p of list) {
+      const li = h('li'), flag = h('i'), name = h('b'), tag = h('span', p.ready ? 'ok' : '');
+      if (p.color) flag.style.background = `#${this.colorHex(p.color).toString(16).padStart(6, '0')}`;
+      name.textContent = p.name;
+      tag.textContent = p.ready ? 'جاهز' : [p.me && p.name !== 'أنت' ? 'أنت' : '', p.host ? 'صاحب الغرفة' : ''].filter(Boolean).join('، ');
+      li.append(flag, name, tag);
+      if (!p.me && r.role === 'host') {
+        const b = h('button', 'btn small', 'إخراج');
+        b.setAttribute('aria-label', `إخراج ${p.name} من الغرفة`);
+        b.onclick = () => this.online.kick();
+        li.append(b);
+      }
+      box.append(li);
+    }
+    if (r.state === 'waiting') box.append(h('li', 'empty', 'بانتظار لاعب ثاني'));
   }
 
   setRoom(room) {
