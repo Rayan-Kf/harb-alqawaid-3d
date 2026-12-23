@@ -11,7 +11,7 @@ import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
 import { paintCovers, snapBase } from './cover.js';
-import { BaseLook, cleanLook, seen, isLive, setLive } from './base.js';
+import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
 import { starHeight } from './tents.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { victory } from './victory.js';
@@ -97,7 +97,7 @@ class Game {
       qualityChanged: (q) => this.applyQuality(q),
       roomRendered: () => this.home?.renderRoomFriends(),
     });
-    this.applyColors();
+    unlock(() => !!this.lab || (mode.live && this.mode === 'bot')); this.applyColors();
     this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => { setLive(this.account?.switches); const b = isLive('walls') + JSON.stringify([seen(this.myLook()), isLive('tents')]); if (b !== this.baseNow) { this.baseNow = b; this.applyColors(); } this.home?.render(); } });
     this.home = new Home(this.account, {
       play: (mode) => (mode === 'train' ? this.train() : isNew() ? this.train(mode) : this.openSetup(mode)),

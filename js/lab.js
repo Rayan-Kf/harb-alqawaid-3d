@@ -31,7 +31,7 @@ export class Lab {
     $('btn-lab').hidden = false; panel(full); this.render();
   }
 
-  stop() { this.star?.removeFromParent(); $('btn-lab').hidden = true; panel(false); $('result-revive').hidden = true; this.game.speed = 1; this.game.lab = null; if (this.look || this.foeLook) this.game.applyColors(); }
+  stop() { this.star?.removeFromParent(); $('btn-lab').hidden = true; panel(false); $('result-revive').hidden = true; this.game.speed = 1; this.game.lab = null; this.game.applyColors(); }
   say(text, tone = 'info') { this.game.hud.report(text, tone); }
 
   // قبل كل خطوة من الجولة
