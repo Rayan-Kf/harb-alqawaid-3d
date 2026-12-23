@@ -56,7 +56,7 @@
 
 #home-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 34px 26px; overflow-y: auto; position: relative; }
 .view { display: none; min-height: 0; position: relative; }
-#home[data-view="play"] [data-is="play"], #home[data-view="modes"] [data-is="modes"], #home[data-view="stats"] [data-is="stats"], #home[data-view="board"] [data-is="board"], #home[data-view="upgrade"] [data-is="upgrade"], #home[data-view="store"] [data-is="store"], #home[data-view="base"] [data-is="base"], #home[data-view="account"] [data-is="account"], #home[data-view="flag"] [data-is="flag"], #home[data-view="graphics"] [data-is="graphics"], #home[data-view="sound"] [data-is="sound"], #home[data-view="screen"] [data-is="screen"], #home[data-view="friends"] [data-is="friends"] { display: block; }
+#home[data-view="play"] [data-is="play"], #home[data-view="admin"] [data-is="admin"], #home[data-view="modes"] [data-is="modes"], #home[data-view="stats"] [data-is="stats"], #home[data-view="board"] [data-is="board"], #home[data-view="upgrade"] [data-is="upgrade"], #home[data-view="store"] [data-is="store"], #home[data-view="base"] [data-is="base"], #home[data-view="account"] [data-is="account"], #home[data-view="flag"] [data-is="flag"], #home[data-view="graphics"] [data-is="graphics"], #home[data-view="sound"] [data-is="sound"], #home[data-view="screen"] [data-is="screen"], #home[data-view="friends"] [data-is="friends"] { display: block; }
 #home[data-view="play"] [data-is="play"] { display: flex; flex-direction: column; gap: 22px; flex: 1; min-height: 690px; }
 
 #home[data-view="play"] { background: linear-gradient(#0d120e, #10160f 70%, #0c100d); }
@@ -265,6 +265,7 @@ label.setup-misc { justify-content: flex-start; }
   .purse { order: 1; min-height: 34px; padding: 0 9px; gap: 6px; font-size: 14px; } .purse span { display: none; } .coin { width: 20px; height: 20px; } .round { width: 40px; height: 44px; }
   #alerts { top: calc(66px + env(safe-area-inset-top)); left: 12px; z-index: 5; }
   #home-nav { order: 3; display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; background: #0e130f; border-top: 1px solid rgba(255, 255, 255, .1); }
+  #home-nav:has(.admin-only:not([hidden])) { grid-template-columns: repeat(6, 1fr); }
   #home-nav button { min-height: 58px; padding: 0 2px; font-size: 15px; border-bottom: 0; border-top: 3px solid transparent; }
   #home-body { order: 2; padding: 0 14px 20px; }
   #home[data-view="play"] [data-is="play"] { gap: 12px; flex: none; min-height: 0; }
@@ -322,3 +323,8 @@ label.setup-misc { justify-content: flex-start; }
 .missions li { position: relative; overflow: hidden; } .missions li > i { position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; background: var(--accent); } .missions li.done { background: rgba(143, 209, 106, .14); } .missions li.done small { color: var(--accent); }
 #result-coins { display: grid; gap: 6px; margin: 0 0 14px; } #result-coins.hidden { display: none; } #result-coins p { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 8px 14px; border-radius: 9px; background: rgba(242, 193, 78, .1); font-size: 15px; } #result-coins .task { background: rgba(143, 209, 106, .16); } #result-coins b { display: flex; align-items: center; gap: 7px; color: #f2c96b; font-size: 17px; direction: ltr; } #result-coins .coin { width: 20px; height: 20px; }
 @media (max-width: 700px) { #shop-view { height: 250px; } .shop-bar { padding: 40px 12px 12px; } .shop-bar b { font-size: 21px; } #shop-go { min-height: 46px; padding-inline: 14px; font-size: 16px; } #shop-tabs { overflow-x: auto; scrollbar-width: none; } #shop-tabs button { flex: 1 0 auto; } #shop-list { grid-template-columns: 1fr 1fr; gap: 9px; } }
+
+.admin-only[hidden], #shop-tabs button[hidden] { display: none; }
+.admin-row { padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, .1); } .admin-row .toggle { min-height: 44px; } .admin-row .note { margin: 6px 0 0; }
+.admin-state { margin-inline-start: auto; color: #e8a08f; } .admin-state.on { color: #a9d98a; }
+.admin-end[hidden] { display: none; } .admin-end .line { display: flex; gap: 8px; } .admin-end .btn { flex: 1; }
