@@ -18,7 +18,7 @@ export class Home {
   constructor(account, act) {
     this.account = account; this.act = act;
     this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
-    this.admin = new Admin(account, act.audio, act.testEnd);
+    this.admin = new Admin(account, act.audio, act.testEnd, act.lab);
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
