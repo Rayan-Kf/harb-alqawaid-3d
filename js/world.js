@@ -4,6 +4,8 @@ import { BASE_Z } from './layout.js';
 import { materials, groundTextures, shrubTex, slotPadTex } from './textures.js';
 import { Builder } from './models.js';
 import { buildCity, cityHeight, CITY_GROUND, NIGHT_SKY, NIGHT } from './city.js';
+import { buildSnow, snowHeight, SNOW_GROUND, SNOW_SKY, WINTER } from './snow.js';
+import { buildIsland, islandHeight, ISLAND_GROUND, SEA, SEA_SKY, TROPIC } from './island.js';
 
 const DAY = { sun: new THREE.Vector3(-0.62, 0.5, 0.42).normalize(), color: 0xffc48c, power: 4.4, exposure: 0.98, sat: 0.98, fog: 0xc7a684, near: 160, far: 1500, smoke: { amb: [0.34, 0.36, 0.42], lit: [1.35, 1.02, 0.72] }, dust: [[0.62, 0.47, 0.32], [0.70, 0.56, 0.41]] };
 export const SUN_DIR = DAY.sun.clone(); // يتغيّر مع الخريطة
@@ -75,10 +77,10 @@ const DAY_SKY = `
     c=mix(c,vec3(.36,.25,.16),smoothstep(0.,-.09,d.y));
     return c; }`;
 
-function skyMaterial(disc, fn = DAY_SKY) {
+function skyMaterial(disc, fn = DAY_SKY, sun = DAY.sun) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: DAY.sun.clone() }, uTime: { value: 0 }, uDisc: { value: disc } },
+    uniforms: { sunDir: { value: sun.clone() }, uTime: { value: 0 }, uDisc: { value: disc } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `varying vec3 vDir; ${SKY_TOOLS}${fn} void main(){ gl_FragColor = vec4(sky(normalize(vDir)),1.0);
       #include <tonemapping_fragment>
@@ -132,6 +134,7 @@ ${paint}
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(-vViewPosition,normal,gH);');
   };
+  mat.customProgramCacheKey = () => paint; // كل خريطة لها لون أرضها، وبدون هذا المحرك يستعمل أول وحدة للكل
   return mat;
 }
 
@@ -144,7 +147,7 @@ export function buildWorld(scene, quality, renderer) {
   scene.add(sky);
   scene.fog = new THREE.Fog(DAY.fog, DAY.near, DAY.far);
   // السماء نفسها تضيء المعادن والظلال
-  const envOf = (fn) => { const envScene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMaterial(0, fn))); const t = pm.fromScene(envScene, 0.02).texture; pm.dispose(); return t; };
+  const envOf = (fn, dir) => { const envScene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMaterial(0, fn, dir))); const t = pm.fromScene(envScene, 0.02).texture; pm.dispose(); return t; };
   scene.environment = envOf(DAY_SKY);
 
   const sun = new THREE.DirectionalLight(DAY.color, DAY.power);
@@ -159,7 +162,7 @@ export function buildWorld(scene, quality, renderer) {
   // ----- الأرض: مربعات أصغر في النص وأكبر عند الأطراف -----
   const nx = low ? 150 : 270, nz = low ? 170 : 310;
   const geo = new THREE.PlaneGeometry(2, 2, nx, nz); geo.rotateX(-Math.PI / 2);
-  const cityGeo = geo.clone(), pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+  const blank = geo.clone(), pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
   const warp = (t, half) => Math.sign(t) * half * (0.42 * Math.abs(t) + 0.58 * Math.abs(t) ** 2.4);
   for (let i = 0; i < pos.count; i++) {
     const x = warp(pos.getX(i), 600), z = warp(pos.getZ(i), 620), v = 0.86 + fbm(x * 0.05, z * 0.05) * 0.28;
@@ -191,7 +194,7 @@ export function buildWorld(scene, quality, renderer) {
     }
     im.count = k; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); desert.add(im); return im;
   };
-  let rockGeo;
+  const rocks = [];
   for (let v = 0; v < 3; v++) {
     const rg = new THREE.IcosahedronGeometry(1, low ? 2 : 4), rp = rg.attributes.position;
     for (let i = 0; i < rp.count; i++) {
@@ -201,7 +204,7 @@ export function buildWorld(scene, quality, renderer) {
       for (let f = 0; f < 5; f++) { const a = hash(f, v + 40) * 6.28, e = hash(f, v + 50) * 1.6 - 0.5, nxv = Math.cos(a) * Math.cos(e), nyv = Math.sin(e), nzv = Math.sin(a) * Math.cos(e), dt = (x * nxv + y * nyv + z * nzv); if (dt * d > 0.62) d = 0.62 / dt; }
       rp.setXYZ(i, x * d, y * d, z * d);
     }
-    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rp.count * 3).fill(1), 3)); rg.computeVertexNormals(); rockGeo ||= rg;
+    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rp.count * 3).fill(1), 3)); rg.computeVertexNormals(); rocks.push(rg);
     scatter(rg, gMat, low ? 50 : 130, 10 + v * 10, (h) => 0.35 + h ** 5 * 6.5, 330, 0.22);
   }
   // ----- شجيرات جافة -----
@@ -225,12 +228,22 @@ export function buildWorld(scene, quality, renderer) {
     }
     a.needsUpdate = true;
   } } };
-  const make = { city() {
-    const height = cityHeight(fbm), gp = cityGeo.attributes.position, small = new THREE.IcosahedronGeometry(1, 1); { const a = small.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), d = 0.75 + hash(Math.round(x * 9), Math.round(y * 9 + z * 31)) * 0.45; a.setXYZ(i, x * d, y * d, z * d); } small.computeVertexNormals(); }
-    for (let i = 0; i < gp.count; i++) { const x = warp(gp.getX(i), 600), z = warp(gp.getZ(i), 620); gp.setXYZ(i, x, height(x, z), z); }
-    cityGeo.setAttribute('color', geo.attributes.color); cityGeo.computeVertexNormals();
-    const kit = buildCity({ quality, height, rubble: small }), g = new THREE.Mesh(cityGeo, groundMaterial(gTex, CITY_GROUND)); g.receiveShadow = true; kit.root.add(g);
-    const base = new THREE.Mesh(far.geometry, new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1 })); base.position.y = -2.5; kit.root.add(base);
+  // أرض خريطة جديدة بنفس تقسيم المربعات
+  const land = (height, mat, shadow) => {
+    const g = blank.clone(), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = warp(a.getX(i), 600), z = warp(a.getZ(i), 620); a.setXYZ(i, x, height(x, z), z); }
+    g.setAttribute('color', geo.attributes.color); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = shadow && !low; return m;
+  };
+  const under = (color, y = -2.5) => { const m = new THREE.Mesh(far.geometry, new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.position.y = y; return m; };
+  const T = { fbm, ridge, smooth, noise };
+  const make = { snow() {
+    const height = snowHeight(T), mat = groundMaterial(gTex, SNOW_GROUND), kit = buildSnow({ quality, height, rocks, ground: mat });
+    kit.root.add(land(height, mat, true), under(0xc3ced9)); scene.add(kit.root); return { ...kit, mood: WINTER, height, sky: skyMaterial(1, SNOW_SKY, WINTER.sun), env: envOf(SNOW_SKY, WINTER.sun) };
+  }, island() {
+    const height = islandHeight(T), mat = groundMaterial(gTex, ISLAND_GROUND), kit = buildIsland({ quality, height, noise, rocks, ground: mat, tools: SKY_TOOLS });
+    kit.root.add(land(height, mat, true), under(0x0d3a48, -16)); scene.add(kit.root); return { ...kit, mood: TROPIC, height: (x, z) => Math.max(SEA, height(x, z)), sky: skyMaterial(1, SEA_SKY, TROPIC.sun), env: envOf(SEA_SKY, TROPIC.sun) };
+  }, city() {
+    const height = cityHeight(fbm), small = new THREE.IcosahedronGeometry(1, 1); { const a = small.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), d = 0.75 + hash(Math.round(x * 9), Math.round(y * 9 + z * 31)) * 0.45; a.setXYZ(i, x * d, y * d, z * d); } small.computeVertexNormals(); }
+    const kit = buildCity({ quality, height, rubble: small }), g = land(height, groundMaterial(gTex, CITY_GROUND)); kit.root.add(g, under(0x15130f));
     // كشافات القواعد
     const flood = []; for (const z of [130, -130]) for (const s of [-1, 1]) { const l = new THREE.SpotLight(0xffdcae, 175, 190, 0.98, 0.85, 1); l.position.set(s * 47, 21, z + Math.sign(z) * -12); l.target.position.set(s * -4, 0, z); kit.root.add(l, l.target); flood.push(l); }
     kit.flood = flood; kit.aim = (p) => { for (const [i, l] of flood.slice(2).entries()) { if (p) l.target.position.set(p.x, p.y, p.z); else l.target.position.set(i ? -4 : 4, 0, -130); } };
