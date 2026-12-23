@@ -327,6 +327,7 @@ class Game {
     if (!U) return;
     const look = U.color + JSON.stringify([U.flag, this.myLook()]); if (look !== this.coverLook) { this.coverLook = look; this.coverOld = true; }
     loadFonts(U.flag, U.foe()?.flag)?.then(() => { this.applyColors(); U.renderPlayers(); this.home?.drawMe(); });
+    this.hud?.setSides({ flag: U.flag, color: U.color, name: 'نحن' }, { flag: U.foe()?.flag, color: U.foeColor(), name: U.foe()?.name || 'العدو' });
     ['player', 'enemy'].forEach((side, i) => {
       const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
       this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.foe()?.flag, color));
@@ -1191,7 +1192,7 @@ class Game {
       $('result-revive').hidden = !this.lab; showResult({
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
-        reason: `${reason}.${vs}`,
+        reason: `${reason}.${vs}`, vs: foeCard ? [{ name: this.setupScreen.name || 'أنت', flag: this.setupScreen.flag, color: this.setupScreen.color }, { name: this.setupScreen.peerName(), flag: foeCard.flag, color: foeCard.color }] : null,
         words: !won && !draw && e.reason !== 'disconnect' && foeCard?.win ? { text: foeCard.win, name: this.setupScreen.peerName(), flag: foeCard.flag, color: foeCard.color } : null,
         stats: [
           ['ضرباتك اللي وصلت', me.stats.hits], ['اعتراضاتك', me.stats.intercepts], ['أطلقت', me.stats.launched],
