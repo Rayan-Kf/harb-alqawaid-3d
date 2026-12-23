@@ -411,7 +411,7 @@ export class HUD {
       if (s.status === 'locked') { icon = ICONS.lock; name = 'مقفلة'; status = `توسيع ${R.COSTS.EXPAND}⚡`; }
       else if (s.status === 'active') { icon = info.icon; name = info.short; status = 'شغالة'; }
       else if (s.status === 'building') { icon = ICONS.build; name = info.short; status = `تنبني ${Math.ceil(s.buildLeft)}ث`; }
-      else if (s.status === 'ruins') { icon = ICONS.ruin; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.BUILD}⚡`; }
+      else if (s.status === 'ruins') { icon = ICONS.ruin; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.REBUILD}⚡`; }
       const cls = `slot ${s.status}`;
       if (v.el.className !== cls) v.el.className = cls;
       if (v.iconKey !== icon) { v.iconKey = icon; v.icon.innerHTML = icon; }
@@ -470,7 +470,7 @@ export class HUD {
     this.popSlot = i;
     const pop = $('popover');
     pop.innerHTML = '';
-    pop.appendChild(h('h5', '', `${s.status === 'ruins' ? 'إعادة بناء' : 'بناء'} في الخانة ${i + 1} · ${R.COSTS.BUILD}⚡`));
+    pop.appendChild(h('h5', '', `${s.status === 'ruins' ? 'إعادة بناء' : 'بناء'} في الخانة ${i + 1} · ${S.buildPrice(s)}⚡`));
     this.popBtns = Object.keys(TYPE_INFO).map((t) => {
       const b = h('button', 'btn opt');
       const label = h('span', '', `${TYPE_INFO[t].icon} ${TYPE_INFO[t].name}`), count = h('span');
@@ -497,7 +497,7 @@ export class HUD {
   renderPopover(i) {
     const S = this.S, me = S.sides.player, s = me.slots[i];
     if (!(s.status === 'empty' || (s.status === 'ruins' && !s.rebuilt))) { this.closePopover(); return; }
-    const poor = me.money < R.COSTS.BUILD;
+    const price = S.buildPrice(s), poor = me.money < price;
     for (const pb of this.popBtns) {
       const n = S.countType('player', pb.t);
       const c = `${n}/${R.MAX_PER_TYPE}`;
@@ -505,7 +505,7 @@ export class HUD {
       pb.b.disabled = n >= R.MAX_PER_TYPE || poor || S.phase !== 'battle';
     }
     const note = poor
-      ? `فلوسك ${Math.floor(me.money)}⚡، تحتاج ${R.COSTS.BUILD}⚡ عشان تبني`
+      ? `فلوسك ${Math.floor(me.money)}⚡، تحتاج ${price}⚡ عشان تبني`
       : `البناء ياخذ ${R.BUILD_SECONDS} ثانية، والمنصة ما تشتغل لين يخلص.${s.status === 'ruins' ? ' وهذي آخر مرة تنبني فيها هالخانة.' : ''}`;
     if (this.popNote.textContent !== note) this.popNote.textContent = note;
   }
