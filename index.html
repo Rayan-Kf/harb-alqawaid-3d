@@ -94,13 +94,14 @@
       </div>
       <div id="setup-mode" class="seg mode-seg"></div>
       <div id="online-panel" class="online-panel hidden">
-        <div class="room-actions">
+        <div id="room-actions" class="room-actions">
           <button id="room-host" class="btn primary">افتح غرفة</button>
           <span class="or">أو</span>
           <input id="room-code" inputmode="numeric" maxlength="5" placeholder="كود الغرفة" autocomplete="off" />
           <button id="room-join" class="btn">ادخل</button>
         </div>
         <div id="room-status" class="room-status"></div>
+        <button id="room-leave" class="btn hidden">خروج من الغرفة</button>
       </div>
       <div class="setup-grid">
         <div class="setup-col">
@@ -173,7 +174,8 @@
       <h1 id="result-title"></h1>
       <p id="result-reason"></p>
       <div id="result-stats"></div>
-      <button id="result-again" class="btn primary big">جولة جديدة</button>
+      <p id="result-note" class="hidden">صديقك طلع من الغرفة</p>
+      <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big hidden">خروج من الغرفة</button></div>
     </div>
   </div>
 

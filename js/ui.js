@@ -580,6 +580,7 @@ export class SetupScreen {
       this.audio.unlock();
       this.online.join(code);
     };
+    $('room-leave').onclick = () => { this.online.leave(); this.setRoom({ state: 'idle' }); };
     this.render();
   }
 
@@ -649,7 +650,9 @@ export class SetupScreen {
     const st = $('room-status');
     const guestLocked = this.mode === 'online' && r.role === 'guest' && r.state === 'connected';
     $('setup-auto').disabled = guestLocked || this.waiting;
-    $('room-host').disabled = $('room-join').disabled = $('room-code').disabled = ['connecting', 'waiting', 'connected', 'joining'].includes(r.state);
+    const inRoom = ['connecting', 'waiting', 'connected', 'joining'].includes(r.state);
+    $('room-actions').classList.toggle('hidden', inRoom);
+    $('room-leave').classList.toggle('hidden', !inRoom);
     const local = r.kind === 'local' ? '<br><small>⚠ السيرفر لسه ما انربط: الغرفة تشتغل بين تبويبين في نفس المتصفح بس</small>' : '';
     let html = '', cls = 'room-status';
     switch (r.state) {
@@ -704,13 +707,23 @@ export class SetupScreen {
   }
 }
 
-export function showResult({ title, cls, reason, stats, onAgain }) {
+// أونلاين: onLeave يطلعك من الغرفة، وonAgain يرجعك لها مع صديقك إذا لسه موجود
+export function showResult({ title, cls, reason, stats, onAgain, onLeave, friendHere }) {
   $('result').classList.remove('hidden');
   const t = $('result-title'); t.textContent = title; t.className = cls;
   $('result-reason').textContent = reason;
   const st = $('result-stats'); st.innerHTML = '';
   for (const [label, val] of stats) st.appendChild(h('div', 'stat', `<b>${val}</b><span>${label}</span>`));
-  $('result-again').onclick = () => { $('result').classList.add('hidden'); onAgain(); };
+  const close = (fn) => () => { $('result').classList.add('hidden'); fn(); };
+  $('result-again').textContent = onLeave ? 'خروج من الجيم' : 'جولة جديدة';
+  $('result-again').onclick = close(onAgain);
+  $('result-leave').onclick = close(onLeave || onAgain);
+  $('result-leave').classList.toggle('hidden', !onLeave);
+  $('result-again').classList.remove('hidden'); $('result-note').classList.add('hidden');
+  if (onLeave && !friendHere) friendLeftResult();
 }
+
+// صديقك طلع وأنت في شاشة النتيجة، فما بقى إلا الخروج من الغرفة
+export function friendLeftResult() { $('result-again').classList.add('hidden'); $('result-note').classList.remove('hidden'); }
 
 export { KIND_NAME, KIND_SHORT };
