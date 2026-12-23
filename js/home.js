@@ -1,11 +1,10 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
-import { FLAG_COLORS } from './rules.js';
 import { errorText } from './account.js';
 import { store } from './ui.js';
+import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const hex = (id) => `#${(FLAG_COLORS.find((f) => f.id === id) || FLAG_COLORS[0]).hex.toString(16).padStart(6, '0')}`;
 const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
@@ -23,13 +22,18 @@ export class Home {
       input.value = store.get('7rb.name') || '';
       f.onsubmit = (e) => { e.preventDefault(); this.submit(f, err, async () => {
         const r = await account.register(input.value, store.get('7rb.flag') || 'blue');
-        if (!r.error) act.chime();
+        if (!r.error) { act.chime(); this.lookChanged(); }
         return r;
       }); };
     }
     $('login-form').onsubmit = (e) => { e.preventDefault(); this.submit($('login-form'), $('login-error'), async () => {
       const r = await account.login($('login-code').value);
-      if (!r.error) { $('login-code').value = ''; act.color(r.me.color); }
+      if (!r.error) {
+        $('login-code').value = '';
+        const k = await account.look();
+        if (k.flag || k.win) { let flag = null; try { flag = JSON.parse(k.flag); } catch { /* بدون علم */ } act.look().setLook({ flag, win: k.win }); $('win-text').value = act.look().win; }
+        act.color(r.me.color);
+      }
       return r;
     }); };
 
@@ -50,10 +54,26 @@ export class Home {
 
     $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
     $('search-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(this.searchTimer); this.search(); };
+    this.editor = new FlagEditor($('flag-page'), { get: () => ({ flag: act.look().flag, color: act.look().savedColor() }), change: () => this.lookChanged() });
+    $('win-text').value = act.look().win;
+    $('win-text').oninput = () => { act.look().win = cleanLine($('win-text').value, MAX_WIN); this.lookChanged(); };
+    document.fonts?.load("700 40px Changa", 'علم A').then(() => { this.render(); act.look().online.colorsChanged(); }).catch(() => {});
     $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
     $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
     this.render();
   }
+
+  // ينحفظ لحاله: في الجهاز على طول، وفي الحساب بعد ما توقف
+  lookChanged() {
+    clearTimeout(this.lookTimer); $('look-saved').textContent = '';
+    this.lookTimer = setTimeout(async () => {
+      const L = this.act.look(); L.saveLook(); this.drawMe();
+      const r = this.account.key ? await this.account.saveLook(L.flag, L.win) : {};
+      $('look-saved').textContent = r.error ? 'انحفظ في جهازك. السيرفر ما رد' : 'انحفظ';
+    }, 700);
+  }
+
+  drawMe() { const L = this.act.look(); drawFlag($('me-flag'), L.flag, L.savedColor()); }
 
   async submit(form, err, run) {
     const btn = form.querySelector('button');
@@ -192,7 +212,8 @@ export class Home {
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
     $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
-    $('me-flag').style.background = hex(store.get('7rb.flag'));
+    this.drawMe();
+    if (this.view === 'flag') this.editor.render();
     for (const e of document.querySelectorAll('.down-note')) e.classList.toggle('hidden', s !== 'down');
     if (s === 'ready') {
       if (this.loadedFor !== A.me.id) { this.loadedFor = A.me.id; $('rename-input').value = A.me.name; this.act.name(A.me.name); }

@@ -1,4 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { cleanFlag, cleanLine, flagPicture, MAX_WIN } from './flag.js';
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
@@ -82,6 +83,7 @@ export const uiScale = {
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 // الاسم يكتبه لاعب ثاني، فما ينعرض إلا كنص
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
@@ -93,7 +95,7 @@ const UPG = {
   MAG_MISSILE: { name: 'مخزن الصواريخ' },
   MAG_DRONE: { name: 'مخزن المسيّرات' },
 };
-export const TENT_NAMES = ['خيمة 1', 'خيمة 2', 'خيمة 3', 'خيمة 4', 'خيمة 5'];
+export const TENT_NAMES = ['خيمة 1', 'خيمة 2', 'خيمة 3'];
 
 export class HUD {
   constructor(game) {
@@ -469,7 +471,7 @@ export class HUD {
       if (canFort) {
         const price = R.COSTS.FORTIFY[t.level];
         const blocked = t.level === 0 && S.fortifiedCount('player') >= R.MAX_FORTIFIED_TENTS;
-        const text = blocked ? 'وصلت 3 خيام' : `تحصين ${price}⚡`;
+        const text = blocked ? 'وصلت خيمتين' : `تحصين ${price}⚡`;
         if (v.btn.textContent !== text) v.btn.textContent = text;
         v.btn.disabled = blocked || me.money < price || S.phase !== 'battle';
       }
@@ -621,7 +623,7 @@ export class SetupScreen {
     this.online = online; // { host(), join(code), leave(), back(), roomChanged(), ... }
     const saved = JSON.parse(store.get('7rb.formation') || 'null');
     this.platforms = saved?.platforms || ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
-    this.general = saved?.general ?? 2;
+    this.general = saved?.general < R.TENTS ? saved.general : 1;
     this.difficulty = store.get('7rb.difficulty') || 'field';
     this.quality = store.get('7rb.quality') || defaultQuality();
     this.mode = 'bot';
@@ -630,7 +632,8 @@ export class SetupScreen {
     this.name = cleanName(store.get('7rb.name'));
     $('setup-back').onclick = () => this.online.back();
     this.color = this.savedColor();
-    this.peer = null; // الخصم في الغرفة: { name, color }
+    this.peer = null; // الخصم في الغرفة: { name, color, flag, win }
+    this.setLook({ flag: parse(store.get('7rb.flagart')), win: store.get('7rb.win') });
     const nameEl = $('setup-name');
     nameEl.value = this.name;
     nameEl.oninput = () => {
@@ -657,6 +660,14 @@ export class SetupScreen {
     this.render();
   }
 
+  // العلم المرسوم ورسالة الفوز
+  setLook({ flag, win }) { this.flag = { ...cleanFlag(flag), bg: this.savedColor() }; this.win = cleanLine(win, MAX_WIN); }
+  saveLook() {
+    this.flag.bg = this.savedColor();
+    store.set('7rb.flagart', JSON.stringify(this.flag)); store.set('7rb.win', this.win);
+    this.online.meChanged(); this.online.colorsChanged(); this.renderPlayers();
+  }
+
   savedColor() { const c = store.get('7rb.flag'); return FLAG_COLORS.some((f) => f.id === c) ? c : 'blue'; }
   peerName() { return this.peer?.name || 'صديقك'; }
   // لون الخصم: صديقك واللي اختاره، أو البوت بلون غير لونك
@@ -665,7 +676,7 @@ export class SetupScreen {
 
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
-    this.peer = { name: cleanName(m.name), color: m.color };
+    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN) };
     // لو طلعتوا بنفس اللون، صاحب الغرفة يحتفظ بلونه والثاني ياخذ أول لون فاضي
     if (this.color === m.color && this.room.role === 'guest') {
       this.color = FLAG_COLORS.find((f) => f.id !== m.color).id;
@@ -679,7 +690,7 @@ export class SetupScreen {
 
   pickColor(id) {
     this.color = id; store.set('7rb.flag', id);
-    this.online.meChanged(); this.online.colorsChanged(); this.online.colorPicked(id); this.render();
+    this.saveLook(); this.online.colorPicked(id); this.render();
   }
 
   // اسم الحساب. بدون حساب يكتبه بيده
@@ -795,15 +806,14 @@ export class SetupScreen {
     $('online-panel').classList.toggle('in-room', on);
     box.innerHTML = '';
     if (!on) return;
-    const list = [{ name: this.name || 'أنت', me: true, color: this.color, ready: this.waiting, host: r.role === 'host' }];
-    if (r.state === 'connected') list.push({ name: this.peerName(), color: this.peer?.color, ready: r.friendReady, host: r.role !== 'host' });
+    const list = [{ name: this.name || 'أنت', me: true, color: this.color, flag: this.flag, ready: this.waiting, host: r.role === 'host' }];
+    if (r.state === 'connected') list.push({ name: this.peerName(), color: this.peer?.color, flag: this.peer?.flag, ready: r.friendReady, host: r.role !== 'host' });
     list.sort((a, b) => b.host - a.host);
     for (const p of list) {
-      const li = h('li'), flag = h('i'), name = h('b'), tag = h('span', p.ready ? 'ok' : '');
-      if (p.color) flag.style.background = `#${this.colorHex(p.color).toString(16).padStart(6, '0')}`;
+      const li = h('li'), name = h('b'), tag = h('span', p.ready ? 'ok' : '');
       name.textContent = p.name;
       tag.textContent = p.ready ? 'جاهز' : [p.me && p.name !== 'أنت' ? 'أنت' : '', p.host ? 'صاحب الغرفة' : ''].filter(Boolean).join('، ');
-      li.append(flag, name, tag);
+      li.append(flagPicture(p.flag, p.color || 'white'), name, tag);
       if (!p.me && r.role === 'host') {
         const b = h('button', 'btn small', 'إخراج');
         b.setAttribute('aria-label', `إخراج ${p.name} من الغرفة`);
@@ -866,10 +876,13 @@ export class SetupScreen {
 }
 
 // أونلاين: onLeave يطلعك من الغرفة، وonAgain يرجعك لها مع صديقك إذا لسه موجود
-export function showResult({ title, cls, reason, stats, onAgain, onLeave, online, friendHere, friend }) {
+export function showResult({ title, cls, reason, words, stats, onAgain, onLeave, online, friendHere, friend }) {
   $('result').classList.remove('hidden');
   const t = $('result-title'); t.textContent = title; t.className = cls;
   $('result-reason').textContent = reason;
+  // رسالة اللي فاز عليك وتحتها اسمه
+  const box = $('result-words'); box.classList.toggle('hidden', !words);
+  if (words) { box.querySelector('blockquote').textContent = words.text; box.querySelector('figcaption').replaceChildren(flagPicture(words.flag, words.color), h('b')); box.querySelector('b').textContent = words.name; }
   const st = $('result-stats'); st.innerHTML = '';
   for (const [label, val] of stats) st.appendChild(h('div', 'stat', `<b>${val}</b><span>${label}</span>`));
   const close = (fn) => () => { $('result').classList.add('hidden'); fn(); };
