@@ -332,3 +332,13 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #result-note { color: var(--amber); margin: 0 0 14px; }
 #room-leave { margin-top: 10px; }
+/* الطيارة: سطر واحد في لوحة الهجوم */
+.weapon.jet { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.j-info { display: grid; gap: 2px; font-size: 14px; } .j-name { font-weight: 600; white-space: nowrap; } .j-state { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.weapon.jet .btn { font-size: 13px; padding: 7px 8px; }
+#hud.short .weapon.jet { padding: 3px 8px; } #hud.short .weapon.jet .btn { padding-block: 4px; }
+#hud.port .weapon.jet { grid-column: 1 / -1; } #hud.port .weapon.jet .btn { padding: 11px 10px; }
+.wide .mk { width: 40px; height: 40px; } .wide .mk.tentmk { width: 32px; height: 32px; }
+.wide .mk:not(.tentmk):nth-child(even) span { top: auto; bottom: -18px; }
+#hud.compact .j-info { font-size: 13px; } #hud.compact .weapon.jet { gap: 4px; } #hud.compact .weapon.jet .btn { padding-inline: 6px; font-size: 12px; }
+#hud.short .weapon .ammo i { height: 12px; }
