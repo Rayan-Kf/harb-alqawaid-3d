@@ -10,6 +10,7 @@ import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
+import { paintCovers } from './cover.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
@@ -298,6 +299,7 @@ class Game {
   applyColors() {
     const U = this.setupScreen;
     if (!U) return;
+    const look = U.color + JSON.stringify(U.flag); if (look !== this.coverLook) { this.coverLook = look; this.coverOld = true; }
     loadFonts(U.flag, U.foe()?.flag)?.then(() => { this.applyColors(); U.renderPlayers(); this.home?.drawMe(); });
     ['player', 'enemy'].forEach((side, i) => {
       const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
@@ -676,6 +678,7 @@ class Game {
     // نجهّز شكل البناء ورا القوائم، عشان أول بناء في الجولة ما يعلّق
     if (this.warm === 1 && menu) { this.sample = [platformSite('AIR_DEFENSE', makePlatform('AIR_DEFENSE', TEAM.player)), airfieldSite(makeAirfield(TEAM.player), 'player', 1)]; for (const x of this.sample) { x.group.traverse((o) => { o.frustumCulled = false; }); this.scene.add(x.group); } }
     if (this.warm === 4) for (const x of this.sample || []) this.scene.remove(x.group);
+    if (menu && this.warm > 5 && this.coverOld && !this.painting) this.paintCovers();
     if (menu && this.warm > 3) { this.logicStep(dt); return; }
     this.adaptRatio(raw);
     if (this.paused) { this.camera.updateMatrixWorld(); if (this.post) this.post.render(0, this.t); else this.renderer.render(this.scene, this.camera); this.renderSatellite(); return; }
@@ -692,6 +695,14 @@ class Game {
     this.camera.updateMatrixWorld(); this.effects.setCamera(this.camera);
     if (this.post) this.post.render(dt, this.t); else this.renderer.render(this.scene, this.camera);
     this.renderSatellite();
+  }
+
+  // صور القوائم تنرسم أول ما تفتح، والخلفية تنرسم من جديد إذا تغيّر علمك
+  async paintCovers() {
+    if ($('home').classList.contains('hidden') || this.home.view !== 'play' || this.state.phase !== 'setup') return;
+    this.painting = true; const first = !this.covers; this.coverOld = false;
+    try { if (await paintCovers(this, !first)) this.covers = true; else this.coverOld = true; } catch (e) { console.warn(e); }
+    this.painting = false;
   }
 
   // منطق اللعبة لوحده (بدون رسم)، عشان يقدر يشتغل حتى لو التبويب مخفي
