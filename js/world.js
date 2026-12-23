@@ -41,7 +41,8 @@ export function terrainHeight(x, z) {
   const farRidge = smooth(200, 300, Math.abs(z)) * (8 + ridge(x * 0.012, z * 0.012 + 40) * 55) * (1 - smooth(60, 130, ax)) * 0.7;
   let flat = 1;
   for (const bz of [BASE_Z.player, BASE_Z.enemy]) flat = Math.min(flat, smooth(0.85, 1.25, Math.max(ax / 60, Math.abs(z - bz) / 40)));
-  const edge = (1 - smooth(400, 560, ax)) * (1 - smooth(400, 560, Math.abs(z)));
+  const air = smooth(1, 1.35, Math.max(ax / 70, Math.abs(Math.abs(z) - 190) / 27)); // أرض المطار خلف القاعدة
+  const edge = air * (1 - smooth(400, 560, ax)) * (1 - smooth(400, 560, Math.abs(z)));
   return (dunes * flat + mountain + farRidge) * edge;
 }
 
@@ -165,7 +166,7 @@ export function buildWorld(scene, quality, renderer) {
   far.position.y = -2.5; scene.add(far);
 
   // ----- صخور بأشكال مختلفة -----
-  const free = (x, z, m = 0) => !(Math.abs(x) < 72 + m && (Math.abs(z - 130) < 48 || Math.abs(z + 130) < 48)) && !(Math.abs(x) < 7 && Math.abs(z) < 125);
+  const free = (x, z, m = 0) => !(Math.abs(x) < 72 + m && (Math.abs(z - 130) < 48 || Math.abs(z + 130) < 48)) && !(Math.abs(x) < 72 + m && Math.abs(Math.abs(z) - 190) < 30) && !(Math.abs(x) < 7 && Math.abs(z) < 125);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   const scatter = (geoS, matS, count, seed, size, spread, sink, up) => {
     const im = new THREE.InstancedMesh(geoS, matS, count); let k = 0, g = 0;

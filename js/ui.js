@@ -79,8 +79,8 @@ export const uiScale = {
   },
 };
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
-const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة' };
-const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة' };
+const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
+const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const UPG = {
   RADAR: { name: 'الرادار' },
   BATTERY_CAPACITY: { name: 'صواريخ اعتراض أكثر' },
@@ -123,6 +123,17 @@ export class HUD {
       wrap.appendChild(el);
       this.wEls[kind] = el;
     }
+    // الطيارة: سطر واحد يتغير زره حسب حالة المطار
+    const jet = h('div', 'weapon jet');
+    jet.innerHTML = `<div class="j-info"><span class="j-name">${ICONS.jet} طيارة حربية</span><span class="j-state"></span></div><button class="btn"></button>`;
+    jet.querySelector('button').onclick = () => {
+      const a = this.S.sides.player.air;
+      if (a.status === 'none' || a.status === 'ruins') this.g.act({ type: 'AIRFIELD' });
+      else if (a.jet === 'lost') this.g.act({ type: 'BUY_JET' });
+      else this.g.openSatellite('JET');
+    };
+    wrap.appendChild(jet);
+    this.jetEl = { state: jet.querySelector('.j-state'), btn: jet.querySelector('button') };
     // أوضاع الكاميرا
     const setMute = (on) => {
       this.g.audio.setMuted(on); store.set('7rb.mute', on ? 'on' : 'off');
@@ -229,7 +240,33 @@ export class HUD {
       rs.textContent = m.restockLeft > 0 ? 'يتعبّى…' : `تعبئة ${price}⚡`;
       rs.disabled = S.phase !== 'battle' || m.restockLeft > 0 || m.ammo >= cap || me.money < price;
     }
+    this.updateJet();
     this.renderUpgrades('attack-upgrades', ['MAG_MISSILE', 'MAG_DRONE', 'LAUNCH_SPEED']);
+  }
+
+  updateJet() {
+    const S = this.S, me = S.sides.player, a = me.air, A = R.AIR;
+    let state, label, price = 0, on = S.phase === 'battle', fire = false;
+    if (a.status === 'none' || a.status === 'ruins') {
+      const wait = A.OPEN_AT - S.time;
+      price = a.status === 'ruins' ? A.REBUILD : A.PRICE;
+      state = a.status === 'ruins' ? 'المطار مدمّر' : wait > 0 ? `المطار بعد ${fmtTime(wait)}` : 'تحتاج مطار';
+      label = `${a.status === 'ruins' ? 'أعد بناءه' : 'ابنِه'} ${price}⚡`;
+      if (wait > 0) on = false;
+    } else if (a.status === 'building') { state = `المطار ينبني ${Math.ceil(a.buildLeft)}ث`; label = 'إطلاق'; on = false; }
+    else if (a.jet === 'lost') { price = A.NEW_JET; state = 'الطيارة سقطت'; label = `اشترِ بدالها ${price}⚡`; }
+    else {
+      price = A.SORTIE; label = `إطلاق ${price}⚡`; fire = true;
+      const left = Math.ceil(a.left);
+      state = { ready: 'جاهزة', flying: 'بالجو', prep: `تتجهز ${left}ث`, repair: `تتصلح ${left}ث`, buying: `توصل بعد ${left}ث` }[a.jet];
+      if (a.jet !== 'ready') on = false;
+    }
+    const { btn } = this.jetEl;
+    if (this.jetEl.state.textContent !== state) this.jetEl.state.textContent = state;
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.classList.toggle('danger', fire);
+    btn.title = a.status === 'none' || a.status === 'ruins' ? `المطار خلف القاعدة، بناؤه ياخذ ${A.BUILD} ثانية` : fire ? 'القنبلة تهد أقوى خيمة محصّنة من ضربة وحدة' : '';
+    btn.disabled = !on || me.money < price;
   }
 
   renderUpgrades(id, list) {
@@ -305,7 +342,7 @@ export class HUD {
       }
       const d = Math.round(dist2D(p.pos, baseCenter('player')));
       const name = info >= 1 ? KIND_SHORT[p.kind] : 'مجهول ؟';
-      const tgt = info >= 2 ? ` → ${p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
+      const tgt = info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
       const text = `<b>●</b> ${name}${tgt} · ${d} كم`;
       if (row.label.innerHTML !== text) row.label.innerHTML = text;
       row.el.classList.toggle('engaged', p.engaged > 0);
@@ -535,6 +572,9 @@ export class HUD {
       if (info === 0) {
         ctx.fillStyle = `rgba(255,220,80,${pulse})`; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#1a1300'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1);
+      } else if (p.kind === 'JET') {
+        ctx.rotate(Math.atan2(p.pos.z - p.prev.z, p.pos.x - p.prev.x) + Math.PI / 2);
+        ctx.fillStyle = `rgba(255,70,55,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(3, -3); ctx.lineTo(13, 5); ctx.lineTo(3, 4); ctx.lineTo(6, 11); ctx.lineTo(-6, 11); ctx.lineTo(-3, 4); ctx.lineTo(-13, 5); ctx.lineTo(-3, -3); ctx.closePath(); ctx.fill();
       } else if (p.kind === 'MISSILE') {
         ctx.fillStyle = `rgba(255,70,55,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
       } else {
