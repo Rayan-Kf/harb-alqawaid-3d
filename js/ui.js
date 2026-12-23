@@ -133,9 +133,10 @@ export class HUD {
     // الطيارة: سطر واحد يتغير زره حسب حالة المطار
     const jet = h('div', 'weapon jet');
     jet.innerHTML = `<div class="j-info"><span class="j-name">${ICONS.jet} طيارة حربية</span><span class="j-state"></span></div><button class="btn"></button>`;
-    jet.querySelector('button').onclick = () => {
+    jet.querySelector('button').onclick = (e) => {
       const a = this.S.sides.player.air;
-      if (a.status === 'none' || a.status === 'ruins') this.g.act({ type: 'AIRFIELD' });
+      if (this.S.rushInfo('player', 'air')) { e.stopPropagation(); this.openRush('air', e.currentTarget); }
+      else if (a.status === 'none' || a.status === 'ruins') this.g.act({ type: 'AIRFIELD' });
       else if (a.jet === 'lost') this.g.act({ type: 'BUY_JET' });
       else this.g.openSatellite('JET');
     };
@@ -231,6 +232,7 @@ export class HUD {
     this.updateDefense();
     this.updateBase();
     if (!$('popover').classList.contains('hidden') && this.popSlot !== undefined) this.renderPopover(this.popSlot);
+    if (!$('popover').classList.contains('hidden') && this.popRush !== undefined) this.renderRush();
   }
 
   updateWeapons() {
@@ -267,6 +269,7 @@ export class HUD {
 
   updateJet() {
     const S = this.S, me = S.sides.player, a = me.air, A = R.AIR;
+    const rush = S.rushInfo('player', 'air'), doing = a.status === 'building' ? 'المطار ينبني' : a.jet === 'repair' ? 'تتصلح' : 'توصل بعد';
     let state, label, price = 0, on = S.phase === 'battle', fire = false;
     if (a.status === 'none' || a.status === 'ruins') {
       const wait = A.OPEN_AT - S.time;
@@ -274,7 +277,8 @@ export class HUD {
       state = a.status === 'ruins' ? 'المطار مدمّر' : wait > 0 ? `المطار بعد ${fmtTime(wait)}` : 'تحتاج مطار';
       label = `${a.status === 'ruins' ? 'أعد بناءه' : 'ابنِه'} ${price}⚡`;
       if (wait > 0) on = false;
-    } else if (a.status === 'building') { state = `المطار ينبني ${Math.ceil(a.buildLeft)}ث`; label = 'إطلاق'; on = false; }
+    } else if (rush && !rush.rushed) { state = `${doing} ${Math.ceil(rush.left)}ث`; price = rush.price; label = `سرّع ${price}⚡`; }
+    else if (rush) { state = `${doing} ${Math.ceil(rush.left)}ث، مسرّع`; label = 'إطلاق'; on = false; }
     else if (a.jet === 'lost') { price = A.NEW_JET; state = 'الطيارة سقطت'; label = `اشترِ بدالها ${price}⚡`; }
     else {
       price = A.SORTIE; label = `إطلاق ${price}⚡`; fire = true;
@@ -431,7 +435,7 @@ export class HUD {
       let icon = ICONS.plus, name = 'فاضية', status = 'ابنِ هنا';
       if (s.status === 'locked') { icon = ICONS.lock; name = 'مقفلة'; status = `توسيع ${R.COSTS.EXPAND}⚡`; }
       else if (s.status === 'active') { icon = info.icon; name = info.short; status = 'شغالة'; }
-      else if (s.status === 'building') { icon = ICONS.build; name = info.short; status = `تنبني ${Math.ceil(s.buildLeft)}ث`; }
+      else if (s.status === 'building') { icon = ICONS.build; name = info.short; const r = S.rushInfo('player', i); status = r.rushed ? `مسرّع ${Math.ceil(r.left)}ث` : `${Math.ceil(r.left)}ث · سرّع؟`; }
       else if (s.status === 'ruins') { icon = ICONS.ruin; name = info.short; status = s.rebuilt ? 'ركام نهائي' : `إعادة بناء ${R.COSTS.REBUILD}⚡`; }
       const cls = `slot ${s.status}`;
       if (v.el.className !== cls) v.el.className = cls;
@@ -483,12 +487,13 @@ export class HUD {
   openSlot(i, anchor) {
     const S = this.S, s = S.sides.player.slots[i];
     if (s.status === 'locked') { this.g.act({ type: 'EXPAND' }); return; }
-    if (s.status === 'active' || s.status === 'building') {
+    if (s.status === 'building') { this.openRush(i, anchor); return; }
+    if (s.status === 'active') {
       this.report(`${TYPE_INFO[s.type].name} في الخانة ${i + 1}. التطويرات في لوحة الهجوم والدفاع.`, 'info');
       return;
     }
     if (s.status === 'ruins' && s.rebuilt) { this.report('هالخانة انبنت مرة من قبل، وتظل ركام لين آخر الجولة', 'warn'); return; }
-    this.popSlot = i;
+    this.popSlot = i; this.popRush = undefined;
     const pop = $('popover');
     pop.innerHTML = '';
     pop.appendChild(h('h5', '', `${s.status === 'ruins' ? 'إعادة بناء' : 'بناء'} في الخانة ${i + 1} · ${S.buildPrice(s)}⚡`));
@@ -505,15 +510,42 @@ export class HUD {
     });
     this.popNote = h('p', 'note');
     pop.appendChild(this.popNote);
-    pop.classList.remove('hidden');
-    const r = anchor.getBoundingClientRect(), o = $('hud').getBoundingClientRect(), z = uiScale.value;
-    pop.style.left = `${Math.max(8, Math.min(o.width / z - 230, (r.left - o.left + r.width / 2) / z - 110))}px`;
-    pop.style.top = `${(r.top - o.top) / z - 10}px`;
-    pop.style.transform = 'translateY(-100%)';
+    this.placePopover(anchor);
     this.renderPopover(i);
   }
 
-  closePopover() { $('popover').classList.add('hidden'); this.popSlot = undefined; }
+  // تبغى تسرّع؟ تدفع السعر مرة ثانية. what: رقم خانة أو 'air'
+  openRush(what, anchor) {
+    const r = this.S.rushInfo('player', what), pop = $('popover');
+    if (!r) return;
+    if (r.rushed) { this.report(`${r.name}: سرّعته خلاص، والتسريع مرة وحدة لكل عملية`, 'warn'); return; }
+    this.popSlot = undefined; this.popRush = what; pop.innerHTML = '';
+    pop.appendChild(h('h5', '', `تبغى تسرّع ${r.name}؟`));
+    this.rushBtn = h('button', 'btn primary opt', `سرّع بـ ${r.price}⚡`);
+    this.rushBtn.onclick = (e) => { e.stopPropagation(); if (this.g.act({ type: 'RUSH', what }).ok) this.closePopover(); };
+    this.popNote = h('p', 'note'); pop.append(this.rushBtn, this.popNote);
+    this.placePopover(anchor); this.renderRush();
+  }
+
+  renderRush() {
+    const r = this.S.rushInfo('player', this.popRush), money = this.S.sides.player.money;
+    if (!r || r.rushed) { this.closePopover(); return; }
+    const poor = money < r.price, note = poor ? `فلوسك ${Math.floor(money)}⚡، تحتاج ${r.price}⚡` : `يخلص بعد ${Math.ceil(r.after)}ث بدل ${Math.ceil(r.left)}ث. مرة وحدة لكل عملية.`;
+    this.rushBtn.disabled = poor || this.S.phase !== 'battle';
+    if (this.popNote.textContent !== note) this.popNote.textContent = note;
+  }
+
+  placePopover(anchor) {
+    const pop = $('popover');
+    pop.classList.remove('hidden');
+    const r = anchor.getBoundingClientRect(), o = $('hud').getBoundingClientRect(), z = uiScale.value;
+    pop.style.left = `${Math.max(8, Math.min(o.width / z - 230, (r.left - o.left + r.width / 2) / z - 110))}px`;
+    const top = (r.top - o.top) / z, above = top - 14 > pop.offsetHeight;
+    pop.style.top = `${above ? top - 10 : (r.bottom - o.top) / z + 8}px`;
+    pop.style.transform = above ? 'translateY(-100%)' : 'none';
+  }
+
+  closePopover() { $('popover').classList.add('hidden'); this.popSlot = this.popRush = undefined; }
 
   renderPopover(i) {
     const S = this.S, me = S.sides.player, s = me.slots[i];
@@ -679,11 +711,6 @@ export class SetupScreen {
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
     this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points) };
-    // لو طلعتوا بنفس اللون، صاحب الغرفة يحتفظ بلونه والثاني ياخذ أول لون فاضي
-    if (this.color === m.color && this.room.role === 'guest') {
-      this.color = FLAG_COLORS.find((f) => f.id !== m.color).id;
-      this.online.meChanged();
-    }
     this.online.colorsChanged();
     this.render();
   }
@@ -717,11 +744,10 @@ export class SetupScreen {
         box.appendChild(b);
       }
       [...box.children].forEach((b, i) => {
-        const f = FLAG_COLORS[i], taken = !!this.peer && this.peer.color === f.id;
-        b.disabled = taken || this.waiting;
-        b.classList.toggle('taken', taken);
+        const f = FLAG_COLORS[i]; // نفس اللون للاثنين عادي
+        b.disabled = this.waiting;
         b.setAttribute('aria-checked', String(box.id === 'account-flag' ? this.flag.bg === f.id : this.color === f.id));
-        b.title = taken ? `${f.name}: اختاره ${this.peerName()}` : f.name; b.setAttribute('aria-label', b.title);
+        b.title = f.name; b.setAttribute('aria-label', f.name);
       });
     }
     $('setup-name').disabled = this.waiting;
@@ -898,10 +924,10 @@ export function showResult({ title, cls, reason, words, stats, onAgain, onLeave,
   const st = $('result-stats'); st.innerHTML = '';
   for (const [label, val] of stats) st.appendChild(h('div', 'stat', `<b>${val}</b><span>${label}</span>`));
   const close = (fn) => () => { $('result').classList.add('hidden'); fn(); };
-  $('result-again').textContent = random ? 'خصم جديد' : online ? 'خروج من الجيم' : 'جولة جديدة';
+  $('result-again').textContent = random ? 'خصم جديد' : online ? 'العودة إلى الغرفة' : 'جولة جديدة';
   $('result-again').onclick = close(onAgain);
   $('result-leave').onclick = close(onLeave);
-  $('result-leave').textContent = online && !random ? 'خروج من الغرفة' : 'الصفحة الرئيسية';
+  $('result-leave').textContent = 'العودة إلى القائمة الرئيسية';
   $('result-rank').classList.add('hidden');
   $('result-again').classList.remove('hidden'); $('result-note').classList.add('hidden');
   if (online && !random && !friendHere) friendLeftResult(friend);

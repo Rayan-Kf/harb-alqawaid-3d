@@ -76,7 +76,7 @@ export class Matchmaker {
   }
 
   async robot(turn) {
-    const mine = this.game.me(), pool = ROBOTS.filter((r) => r.color !== mine.color && r.name !== this.lastRobot);
+    const pool = ROBOTS.filter((r) => r.name !== this.lastRobot);
     const r = pool[Math.floor(Math.random() * pool.length)];
     this.lastRobot = r.name;
     if (await this.reveal(turn, r)) this.game.startRobot(r, this.cfg);
