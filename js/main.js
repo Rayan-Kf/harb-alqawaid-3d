@@ -96,7 +96,7 @@ class Game {
       room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
-      shake: (on) => { this.director.shakeOn = on; },
+      shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -1063,7 +1063,10 @@ class Game {
         break;
       case 'impact': this.onImpact(e); break;
       case 'build_start':
-        if (e.side === 'player') H.report(`🏗 بدأ بناء ${TYPE_INFO[e.ptype].name} في الخانة ${e.slot + 1}`, 'info');
+        if (e.side === 'player') H.report(`🏗 بدأ بناء ${TYPE_INFO[e.ptype].name} في الخانة ${e.slot + 1}. اضغطها مرة ثانية إذا تبي تسرّع`, 'info');
+        break;
+      case 'rush':
+        if (e.side === 'player') { this.audio.cash(); H.report(`⏩ سرّعت ${e.name}`, 'good'); }
         break;
       case 'build_done':
         if (e.side === 'player') { this.audio.buildDone(); H.report(`✅ ${TYPE_INFO[e.ptype].name} جاهزة في الخانة ${e.slot + 1}`, 'good'); }
