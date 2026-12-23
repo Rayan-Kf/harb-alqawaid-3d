@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
+import { buildHall, hasHall, topple } from './hall.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
 const BOOM = 1.25, CLOSED = 6.0;          // ثواني: متى ينفجر، ومتى تتسكر العيون
@@ -91,11 +92,12 @@ class Cloth {
 }
 
 // scene مشهد اللعبة، pos مكان الخيمة، flag يرسم علم اللاعب. frame تنادى كل لقطة، وdone لما تتسكر العيون
-export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, frame, done }) {
+export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, frame, done }) {
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
   const cloth = own(M.canvas.player.clone()); cloth.side = THREE.DoubleSide; cloth.vertexColors = true; cloth.emissive = new THREE.Color(0x6b5230); cloth.emissiveIntensity = 0.5;
-  const sheets = [new Cloth(-1, cloth), new Cloth(1, cloth)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
+  const home = dress?.now.tent, grand = hasHall(home); if (home === 'tent1') { cloth.map = null; cloth.color.set(0xe9dcc0); }
+  const sheets = grand ? [] : [new Cloth(-1, cloth), new Cloth(1, cloth)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
 
   // الواجهة وفيها الباب، والخلفية. وكل وحدة تطيح من قاعدتها
   const gable = (door) => {
@@ -105,34 +107,36 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * 0.22, uv.getY(n) * 0.22); g.setAttribute('color', new THREE.BufferAttribute(white, 3));
     const m = new THREE.Mesh(g, cloth); m.castShadow = m.receiveShadow = true; root.add(m); return m;
   };
-  const front = gable(true), back = gable(false); front.position.z = FRONT; back.position.z = BACK;
+  const front = grand ? new THREE.Group() : gable(true), back = grand ? new THREE.Group() : gable(false); front.position.z = FRONT; back.position.z = BACK;
   const built = (fn, shadow = true) => { const b = new Builder(); fn(b); const g = b.build(); g.traverse((m) => { if (m.isMesh) { trash.push(m.geometry); m.castShadow = shadow; } }); root.add(g); return g; };
-  built((b) => { b.box(HALF * 2 + 0.6, 0.06, BACK - FRONT + 0.4, M.bag, 0, 0, (BACK + FRONT) / 2, { r: 0 }); b.box(1.9, 0.05, 5, M.paintDark, 0, 0.03, -1.4, { r: 0 }); });
+  if (!grand) built((b) => { b.box(HALF * 2 + 0.6, 0.06, BACK - FRONT + 0.4, M.bag, 0, 0, (BACK + FRONT) / 2, { r: 0 }); b.box(1.9, 0.05, 5, M.paintDark, 0, 0.03, -1.4, { r: 0 }); });
 
+  let hall = null;
   // أغراض الخيمة، وكلها تنقذف: { m, v, w, h } السرعة واللف ونص الارتفاع
-  const bodies = [], body = (m, h, push = 1, wait = 0) => { bodies.push({ m, h, push, wait, v: V(0, 0, 0), w: V(0, 0, 0), live: false }); return m; };
+  const late = [], bodies = [], body = (m, h, push = 1, wait = 0) => { bodies.push({ m, h, push, wait, v: V(0, 0, 0), w: V(0, 0, 0), live: false }); return m; };
   const at = (g, x, y, z, ry = 0) => { g.position.set(x, y, z); g.rotation.y = ry; return g; };
   const std = (o) => own(new THREE.MeshStandardMaterial(o)), plane = (w, h, mat) => { const m = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), mat); m.receiveShadow = true; root.add(m); return m; };
+  if (grand) hall = buildHall(home, dress, { built, body: (g, h, push, wait) => { late.push([g, h, push, wait]); return g; } });
   body(at(built((b) => { b.box(2.5, 0.07, 1.25, M.crate, 0, 0, 0); for (const x of [-1.1, 1.1]) for (const z of [-0.5, 0.5]) b.box(0.07, 0.82, 0.07, M.paintDark, x, -0.44, z, { r: 0 }); }), -0.35, 0.87, -0.7, 0.06), 0.1, 0.55);
   const map = body(plane(1.35, 0.84, std({ map: own(mapTex()), roughness: 0.9, side: THREE.DoubleSide })), 0.03, 1.5); map.rotation.set(-Math.PI / 2, 0, 0.12); map.position.set(-0.6, 0.915, -0.68);
   const laptop = built((b) => { b.box(0.56, 0.035, 0.38, M.dark, 0, 0, 0); b.box(0.56, 0.38, 0.03, M.dark, 0, 0.19, -0.2, { rx: -0.2 }); }); const lcd = plane(0.5, 0.32, std({ color: 0, emissive: 0xffffff, emissiveMap: own(radarTex()), emissiveIntensity: 1.1 })); laptop.add(lcd); lcd.position.set(0, 0.195, -0.178); lcd.rotation.x = -0.2;
   body(at(laptop, 0.52, 0.93, -0.72, -0.2), 0.06, 1.7);
   body(at(built((b) => { b.box(0.5, 0.34, 0.32, M.paint.player, 0, 0, 0); b.cyl(0.05, 0.05, 0.05, M.steel, -0.13, 0.03, 0.17, { axis: 'z' }); b.box(0.2, 0.12, 0.02, M.dark, 0.1, 0.04, 0.165); b.cyl(0.008, 0.012, 1.1, M.dark, 0.2, 0.7, -0.08, { seg: 5 }); }), -1.32, 1.08, -0.85, 0.35), 0.18, 1.4);
   body(at(built((b) => { b.cyl(0.05, 0.045, 0.11, M.steel, 0, 0, 0); }), 0.12, 0.965, -0.35), 0.05, 2);
-  for (const [x, y, z, r] of [[-2.65, 0.42, -2.7, 0.1], [-2.6, 1.13, -2.75, 0.35], [2.6, 0.42, -3.1, -0.2]]) body(at(built((b) => { b.box(1.05, 0.7, 0.75, M.crate, 0, 0, 0); b.box(1.08, 0.06, 0.78, M.paintDark, 0, 0.16, 0); }), x, y, z, r), 0.36, 0.7);
+  for (const [x, y, z, r] of [[-2.65, 0.42, -2.7, 0.1], [-2.6, 1.13, -2.75, 0.35], [2.6, 0.42, -3.1, -0.2]]) body(at(built((b) => { b.box(1.05, 0.7, 0.75, grand ? hall.chest.box : M.crate, 0, 0, 0); b.box(1.08, 0.06, 0.78, grand ? hall.chest.band : M.paintDark, 0, 0.16, 0); }), x, y, z, r), 0.36, 0.7);
   body(at(built((b) => { b.box(0.85, 0.1, 2.1, M.bag, 0, 0, 0); b.box(0.7, 0.13, 0.4, M.white, 0, 0.1, 0.8); for (const z of [-0.9, 0.9]) b.box(0.8, 0.36, 0.05, M.steel, 0, -0.2, z, { r: 0 }); }), 2.7, 0.44, 0.1), 0.1, 0.4);
   // علم اللاعب على سارية جنب الباب
   const pole = built((b) => { b.cyl(0.025, 0.03, 2.7, M.steel, 0, 0, 0, { seg: 8 }); b.cyl(0.22, 0.26, 0.08, M.dark, 0, -1.32, 0); });
   const cv = document.createElement('canvas'); cv.width = 450; cv.height = 267; flag(cv); const ft = own(new THREE.CanvasTexture(cv)); ft.colorSpace = THREE.SRGBColorSpace;
   const banner = plane(1.25, 0.74, std({ map: ft, roughness: 0.9, side: THREE.DoubleSide })); pole.add(banner); banner.position.set(-0.64, 0.92, 0); body(at(pole, -1.45, 1.4, -3.5, 0.15), 0.06, 0.8, 0.15);
   // أعمدة الخيمة
-  for (const [x, z, h, wait] of [[0, -3.9, RIDGE, 0.3], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(0.045, 0.05, h, M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
-  body(at(built((b) => b.cyl(0.05, 0.05, BACK - FRONT, M.steel, 0, 0, 0, { axis: 'z', seg: 8 })), 0, RIDGE - 0.07, (BACK + FRONT) / 2), 0.07, 0.3, 0.12);
+  if (!grand) for (const [x, z, h, wait] of [[0, -3.9, RIDGE, 0.3], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(0.045, 0.05, h, M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
+  if (!grand) body(at(built((b) => b.cyl(0.05, 0.05, BACK - FRONT, M.steel, 0, 0, 0, { axis: 'z', seg: 8 })), 0, RIDGE - 0.07, (BACK + FRONT) / 2), 0.07, 0.3, 0.12);
   const paper = std({ color: 0xe9e2cc, roughness: 0.95, side: THREE.DoubleSide }), sheetsOfPaper = [];
   for (let n = 0; n < 16; n++) { const m = plane(0.21, 0.29, paper); m.position.set(-0.35 + rnd(1.1), 0.915 + n * 0.0015, -0.7 + rnd(0.45)); m.rotation.set(-Math.PI / 2, 0, rnd(1)); sheetsOfPaper.push({ m, v: V(0, 0, 0), s: Math.random() * 9 }); }
   // الفانوس يتأرجح
   const lamp = new THREE.Group(); lamp.position.set(-0.35, RIDGE - 0.12, -0.9); root.add(lamp);
-  const bulb = built((b) => { b.cyl(0.008, 0.008, 0.95, M.dark, 0, -0.47, 0, { seg: 4 }); b.cyl(0.1, 0.12, 0.06, M.dark, 0, -0.96, 0); b.cyl(0.085, 0.085, 0.17, M.lens, 0, -1.08, 0); b.cyl(0.12, 0.1, 0.05, M.dark, 0, -1.19, 0); }, false); lamp.add(bulb);
+  const bulb = built((b) => { if (grand) { hall.lamp(b); return; } b.cyl(0.008, 0.008, 0.95, M.dark, 0, -0.47, 0, { seg: 4 }); b.cyl(0.1, 0.12, 0.06, M.dark, 0, -0.96, 0); b.cyl(0.085, 0.085, 0.17, M.lens, 0, -1.08, 0); b.cyl(0.12, 0.1, 0.05, M.dark, 0, -1.19, 0); }, false); lamp.add(bulb);
   let swing = 0.05, sv = 0; const glow = V(0, 0, 0);
   effects.hold = { pos: glow, power: 0 };
 
@@ -146,7 +150,8 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     const y = (z) => BACK - z, map = splatMap(slope, deep, n ? [[2.6, y(1.7), up, 1.1, 150, 2.6, 1.3], [1.3, y(0.4), 2.6, 1.2, 110, 1.9, 1], [4.6, y(0.6), 0.6, 1.3, 90, 1.5, 1], [1.8, y(3.4), 1.6, 1.4, 70, 1.6, 1]] : [[2.2, y(1.5), up + 0.5, 1.2, 170, 2.8, 1.35], [3.6, y(0.2), 0.4, 1.3, 120, 2, 1.1], [1.1, y(2.7), 2.8, 1.3, 90, 1.7, 1], [4.9, y(2.2), 0.2, 1.3, 80, 1.4, 1]], 110);
     map.repeat.set(1 / (slope * U), 1 / (deep * U)); map.offset.set(0, -FRONT / deep); stain(s.geo, root, map);
   });
-  { const map = splatMap(HALF * 2, RIDGE, [[1.7, 2.3, -0.5, 1, 110, 1.9, 1], [5, 2.2, up, 1.2, 100, 1.8, 1]], 130); map.repeat.set(1 / (HALF * 2 * U), 1 / (RIDGE * U)); map.offset.set(0.5, 0); stain(front.geometry, front, map); }
+  if (grand) { const m = face(root, 7.6, 3.6, [[4.6, 1.6, up, 1.3, 260, 3.4, 1.4], [2.6, 1.2, -0.4, 1.2, 130, 2.2, 1.1]], (x) => { x.rotation.y = Math.PI / 2; x.position.set(-4.36, 1.9, 0.6); }); m.renderOrder = 3; }
+  else { const map = splatMap(HALF * 2, RIDGE, [[1.7, 2.3, -0.5, 1, 110, 1.9, 1], [5, 2.2, up, 1.2, 100, 1.8, 1]], 130); map.repeat.set(1 / (HALF * 2 * U), 1 / (RIDGE * U)); map.offset.set(0.5, 0); stain(front.geometry, front, map); }
   const flat = (x, y, z) => (m) => { m.rotation.x = up; m.position.set(x, y, z); };
   face(root, 6, 7, [[3, 5.4, up, 0.75, 260, 4.4, 1.3], [2, 4.4, up - 0.6, 0.9, 130, 2.4, 1.2], [4.2, 4.2, up + 0.5, 0.9, 130, 2.6, 1.1], [1.6, 5.6, 2.8, 1.2, 80, 1.5, 1.2]], flat(-0.3, 0.075, -0.6));
   const [desk, , , radio, , box1, box2, box3, cot] = bodies.map((b) => b.m);
@@ -157,6 +162,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   for (const b of [box1, box2, box3]) face(b, 1.05, 0.7, [[0.5, 0.3, up, 1.6, 90, 0.8, 0.9]], (m) => { m.position.z = 0.4; });
   face(cot, 0.85, 2.1, [[0.3, 1.2, up, 1.1, 110, 1.3, 1]], flat(0, 0.056, 0));
   const pool = stain(own(new THREE.PlaneGeometry(2.3, 2.3)), root, poolMap(), poolCut, 0.45); flat(-1.25, 0.082, 1.75)(pool);
+  for (const [g, h, push, wait] of late) body(g, h, push, wait);
   const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
   audio.incoming(BOOM);
@@ -171,7 +177,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     for (const s of sheets) s.tear();
     for (const b of bodies) {
       const d = b.m.position.clone().sub(HIT), l = d.length();
-      b.v.copy(d).multiplyScalar((7 * b.push) / (l * l * 0.35 + 1)); b.v.y = Math.abs(b.v.y) * 0.25 + 1.6 * b.push; b.w.set(rnd(3), rnd(2), rnd(3)).multiplyScalar(b.push);
+      b.v.copy(d).multiplyScalar((7 * b.push) / (l * l * 0.35 + 1)); b.v.y = Math.abs(b.v.y) * 0.25 + 1.6 * b.push; b.w.set(rnd(3), rnd(2), rnd(3)).multiplyScalar(b.push); hall?.kick(b);
     }
     drops.burst(V(head.x, head.y - 0.25, head.z - 0.45), V(-0.15, 0.25, -1), 300, 4.2); drops.burst(V(head.x - 0.2, 1.1, head.z - 0.3), V(-0.6, 0.5, -0.5), 120, 2.6);
     for (const p of sheetsOfPaper) p.v.set(rnd(2.6), 1.5 + Math.random() * 3.2, 0.6 + rnd(2.4));
@@ -209,10 +215,11 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
         if (p.m.position.y <= 0.09 && p.v.y < 0) continue;
         p.v.y = Math.max(-0.9, p.v.y - 4 * dt); p.v.x *= 1 - dt * 0.9; p.v.z *= 1 - dt * 0.9; p.m.position.addScaledVector(p.v, dt); p.m.position.x += Math.sin(t * 5 + p.s) * dt * 0.5; p.m.rotation.x += dt * (2 + p.s * 0.3); p.m.rotation.y += dt * 2; p.m.position.y = Math.max(0.08, p.m.position.y);
       }
+      if (hall) for (const f of hall.fallers) topple(f, q);
       const fz = Math.min(1, Math.max(0, q / 1.2)); front.rotation.x = -fz * fz * 1.5; back.rotation.x = -(smooth(0.2, 1.3, q) ** 2) * 1.15;
       sv += (-swing * 11 - sv * 0.5 + (t > 0.4 && !boomed ? rnd(5) : 0)) * dt; swing += sv * dt; lamp.rotation.z = swing; lamp.rotation.x = swing * 0.6;
       if (boomed) { lamp.position.y = Math.max(0.35, lamp.position.y - Math.max(0, q - 0.12) * dt * 7); if (q < dt * 1.5) sv += 6; }
-      if (boomed && Math.random() < 0.5) { const w = world(V(rnd(2.4), 0.3 + Math.random() * 1.6, -1 + rnd(2.6))); effects.smoke.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.25), vy: -0.05 + rnd(0.15), vz: rnd(0.25), life: 1.6 + Math.random() * 1.6, size: 0.5, sizeEnd: 1.7, color: [0.5, 0.42, 0.32], alpha: 0.2 }); }
+      if (boomed && Math.random() < 0.5) { const w = world(V(rnd(2.4), 0.3 + Math.random() * 1.6, -1 + rnd(2.6))); effects.smoke.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.25), vy: -0.05 + rnd(0.15), vz: rnd(0.25), life: 1.6 + Math.random() * 1.6, size: 0.5, sizeEnd: 1.7, color: hall ? hall.dust : [0.5, 0.42, 0.32], alpha: 0.2 }); }
       if (q > 0.3 && Math.random() < 0.55) { const w = world(V(rnd(3), 0.2 + Math.random() * 2, -2 + rnd(2.5))); effects.fire.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.5), vy: 0.5 + Math.random() * 0.8, vz: rnd(0.4), life: 1 + Math.random() * 1.4, size: 0.045, color: [6, 2.4, 0.6], colorEnd: [2, 0.3, 0.05] }); }
     }
     root.updateMatrixWorld(); bulb.children[0].localToWorld(glow.set(0, -1.05, 0)); if (boomed) glow.copy(world(V(1.6, 1.2, -3)));
