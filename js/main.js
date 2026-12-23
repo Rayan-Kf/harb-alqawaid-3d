@@ -10,7 +10,8 @@ import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
-import { paintCovers } from './cover.js';
+import { paintCovers, snapBase } from './cover.js';
+import { BaseLook, cleanLook } from './base.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { victory } from './victory.js';
 import { reportImpact } from './reports.js';
@@ -19,7 +20,7 @@ import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
-import { drawFlag, loadFonts } from './flag.js';
+import { drawFlag, loadFonts, flagHex, flagBg } from './flag.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
@@ -49,6 +50,7 @@ class Game {
     this.world = buildWorld(this.scene, this.quality, this.renderer);
     this.grounds = ['player', 'enemy'].map((side) => buildBaseGround(this.scene, side, TEAM[side],
       SLOT_LOCAL.map((_, i) => slotPos(side, i)), TENT_LOCAL.map((_, i) => tentPos(side, i))));
+    this.looks = this.grounds.map((g, i) => new BaseLook(g, i ? 'enemy' : 'player'));
     this.effects = new Effects(this.scene, this.quality);
     this.effects.setScale(window.innerHeight * this.ratio);
     this.audio = new TacticalAudio();
@@ -92,7 +94,7 @@ class Game {
       roomRendered: () => this.home?.renderRoomFriends(),
     });
     this.applyColors();
-    this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => this.home?.render() });
+    this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => { const b = JSON.stringify(this.myLook()); if (b !== this.baseNow) { this.baseNow = b; this.applyColors(); } this.home?.render(); } });
     this.home = new Home(this.account, {
       play: (mode) => (mode === 'train' ? this.train() : isNew() ? this.train(mode) : this.openSetup(mode)),
       invite: (f) => this.inviteFriend(f),
@@ -102,6 +104,7 @@ class Game {
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
+      shop: { snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -305,18 +308,23 @@ class Game {
   sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.playMinutes(), map: this.setupScreen.map }); }
 
   // اسمي ولون علمي للي معي في الغرفة
-  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points }); } }
+  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points, base: this.myLook() }); } }
+
+  // شكل قاعدتي اللي مركّبه من المتجر
+  myLook() { return cleanLook(this.account?.me?.base); }
+  myHex() { const U = this.setupScreen; return flagHex(flagBg(U.flag, U.color)); }
 
   // العلم وخطوط الأسلحة بلون كل لاعب
   applyColors() {
     const U = this.setupScreen;
     if (!U) return;
-    const look = U.color + JSON.stringify(U.flag); if (look !== this.coverLook) { this.coverLook = look; this.coverOld = true; }
+    const look = U.color + JSON.stringify([U.flag, this.myLook()]); if (look !== this.coverLook) { this.coverLook = look; this.coverOld = true; }
     loadFonts(U.flag, U.foe()?.flag)?.then(() => { this.applyColors(); U.renderPlayers(); this.home?.drawMe(); });
     ['player', 'enemy'].forEach((side, i) => {
       const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
       this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.foe()?.flag, color));
       materials().team[side].color.setHex(hex);
+      this.looks[i].apply(i ? U.foeBase() : this.myLook(), i ? flagHex(flagBg(U.foe()?.flag, color)) : this.myHex());
     });
   }
 
@@ -707,6 +715,7 @@ class Game {
     this.effects.update(dt);
     this.world.update(dt, this.t);
     for (const g of this.grounds) g.update(this.t);
+    for (const l of this.looks) l.update(dt, this.t);
     this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
     this.director.update(dt);
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
@@ -1176,7 +1185,7 @@ class Game {
     const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
     const foeCard = this.setupScreen.foe(), random = this.random;
     if (random === 'robot' && !draw) store.set('7rb.robot', Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5) + (won ? 0.5 : -0.5))));
-    const gain = this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time);
+    const gain = this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
     const leave = () => {
       this.leaveRoom();
       this.mode = 'bot';
