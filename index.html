@@ -98,6 +98,7 @@
         <button data-view="modes">اللعب</button>
         <button data-view="upgrade">الترقية</button>
         <button data-view="stats">الإحصائيات</button>
+        <button data-view="board">الترتيب</button>
         <button data-view="store">المتجر</button>
         <button data-view="settings">الإعدادات</button>
       </nav>
@@ -128,6 +129,7 @@
           <button class="tile" data-go="store"><i class="art-store"></i><span class="tile-text"><b>المتجر</b><small>مظاهر وتعزيزات والمزيد</small></span><em class="soon">قريباً</em></button>
         </div>
         <div class="tiles wide">
+          <button class="tile board-tile" data-go="board"><span class="board-head"><b>ترتيب اللاعبين</b><small>شف الكل</small></span><ol id="board-mini" class="board"></ol></button>
           <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>خل شكل قاعدتك أحلى ووسّع دفاعاتك</small></span><em class="soon">قريباً</em></button>
           <div class="tile missions"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>المهام اليومية <em class="soon">قريباً</em></h2>
             <ul>
@@ -151,6 +153,11 @@
         <h3>مسار الرتب</h3>
         <p id="career-text"></p>
         <ol id="rank-track" tabindex="0" aria-label="مسار الرتب"></ol>
+      </section>
+      <section class="view sheet" data-is="board">
+        <h2>ترتيب اللاعبين <small id="board-total"></small></h2>
+        <p id="board-note" class="note"></p>
+        <ol id="board-list" class="board"></ol>
       </section>
       <section class="view sheet" data-is="upgrade"><div class="later art-plans"></div><h2>الترقية <em class="soon">قريباً</em></h2><p>هنا بتطوّر أسلحتك ودفاعك وتفتح قدرات جديدة تبقى معك بين الجولات. ترقيات الجولة نفسها موجودة الحين داخل اللعب.</p></section>
       <section class="view sheet" data-is="store"><div class="later art-store"></div><h2>المتجر <em class="soon">قريباً</em></h2><p>هنا بتكون المظاهر والتعزيزات، وتشتريها بالعملات اللي تكسبها من اللعب. العملات ما بدأت تنحسب للحين.</p></section>
