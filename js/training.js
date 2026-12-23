@@ -75,11 +75,11 @@ function lessons(t) {
 
     { part: 'الدفاع', title: 'رادارك', tab: 'defense', glow: () => q('#radar'), next: true,
       text: `الدائرة الخضراء هي مدى رادارك، ${R.RADAR.RANGE[0]} كم. أي سلاح يدخلها يطلع لك نقطة. والدائرة المنقطة للمسيّرات، لأنها تنكشف متأخر.` },
-    { part: 'الدفاع', title: 'صدّ بنفسك', tab: 'defense', glow: () => (t.threat() ? q('.threat .btn') : q('#radar')),
+    { part: 'الدفاع', title: 'صدّ بنفسك', tab: 'defense', glow: () => (t.threat() ? [...q('.threat .btn'), ...q('#radar')] : q('#radar')), spots: () => (t.threat() ? t.ways() : []),
       init: () => { S().autoDefense = false; t.raid(); }, tick: () => t.drill(), end: () => { g.speed = 1; },
-      hint: () => (t.threat() ? 'بطّأنا الوقت لك، اضغط «اعتراض»' : t.missed ? 'وصلت! نجرّب مرة ثانية' : 'مسيّرة جاية من العدو، انتظر تدخل المدى'),
+      hint: () => (t.threat() ? 'وقّفنا المسيّرة لك، وعندك طريقتين:\n1. اضغط نقطتها على الرادار\n2. أو اضغط «اعتراض» تحت الرادار' : t.missed ? 'وصلت! نجرّب مرة ثانية' : 'مسيّرة جاية من العدو، انتظر تدخل المدى'),
       done: () => t.saw((e) => e.type === 'intercept_hit' && e.itc.owner === 'player'),
-      text: 'العدو أطلق عليك مسيّرة. أول ما تطلع في القائمة اضغط «اعتراض»، أو اضغط على نقطتها في الرادار.' },
+      text: 'العدو أطلق عليك مسيّرة. أول ما تدخل مدى رادارك نوقّفها لك عشان تصدّها.' },
     { part: 'الدفاع', title: 'طوّر مدى الرادار', tab: 'defense', need: C.RADAR[1], glow: upgrade('defense-upgrades', 1), done: upgraded('RADAR', C.RADAR[1]),
       text: `اضغط ترقية «الرادار»: المدى من ${R.RADAR.RANGE[0]} إلى ${R.RADAR.RANGE[1]} كم، وتعرف نوع السلاح. مستوى 3 يوصل ${R.RADAR.RANGE[2]} كم ويعلمك وين بيضرب.` },
     { part: 'الدفاع', title: 'صواريخ الاعتراض', tab: 'defense', glow: () => [...q('#batteries'), ...upgrade('defense-upgrades', 2)(), ...upgrade('defense-upgrades', 3)()], next: true,
@@ -106,7 +106,7 @@ function lessons(t) {
     { part: 'الطيران', title: 'المطار ينبني', tab: 'attack', need: R.AIR.PRICE, glow: () => ($('popover').classList.contains('hidden') ? (me().air.rushed ? [] : q('.weapon.jet .btn')) : q('#popover .btn')),
       hint: () => (me().air.status === 'building' ? `باقي ${Math.ceil(S().rushInfo('player', 'air')?.left ?? 0)} ث` : ''), done: () => me().air.status === 'active',
       text: 'تقدر تسرّعه مثل المنصات: اضغط «سرّع». أو انتظر العمال يخلصون.' },
-    { part: 'الطيران', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed),
+    { part: 'الطيران', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed), hold: 1500, tick: () => t.ride(), watch: 'شف طيارتك وهي رايحة تقصف',
       text: `الطلعة بـ${R.AIR.SORTIE}⚡. قنبلتها أقوى شي في اللعبة وتهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو.` },
     { part: 'الطيران', title: 'انتبه لطيارتك', tab: 'attack', glow: () => q('.weapon.jet'), next: true,
       text: `بعد كل طلعة تتجهز ${R.AIR.PREP} ثانية. إذا انصابت تتصلح ${R.AIR.REPAIR} ثانية، وإذا سقطت تشتري بدالها بـ${R.AIR.NEW_JET}⚡. رادارك يشوف طيارة العدو من بعيد، بس دفاعك ما يوصلها إلا إذا قربت.` },
@@ -153,7 +153,7 @@ export class Training {
 
   move(d) {
     if (this.over || !this.steps[this.i + d]) return;
-    this.step?.end?.(); this.i += d; this.events = []; this.okAt = 0; this.missed = false;
+    this.step?.end?.(); this.i += d; this.events = []; this.okAt = 0; this.missed = false; this.rode = false;
     const s = this.step; this.stage(!!s.setup); s.init?.();
     this.part.textContent = `${s.part} · ${this.i + 1} من ${this.steps.length}`; this.bar.firstChild.style.width = `${((this.i + 1) / this.steps.length) * 100}%`;
     this.title.textContent = s.title; this.text.textContent = s.text;
@@ -184,7 +184,7 @@ export class Training {
       if (!this.okAt && s.done?.() && !(this.manual && !s.next)) { this.okAt = performance.now(); this.card.classList.add('ok'); g.audio.buildDone(); }
       if (this.okAt && performance.now() - this.okAt > (this.step.hold || 900)) { this.move(1); return; }
     }
-    const hint = this.okAt ? 'ممتاز!' : s.hint?.() || ''; if (this.hint.textContent !== hint) this.hint.textContent = hint;
+    const hint = this.okAt ? s.watch || 'ممتاز!' : s.hint?.() || ''; if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.light(this.okAt ? [] : this.target(s)); this.place(); this.focus(s);
   }
 
@@ -204,23 +204,29 @@ export class Training {
   focus(s) {
     const W = innerWidth, H = innerHeight, holes = new Set([...this.lit].map((e) => e.closest('#popover, .upg, .tent') || e)), on = holes.size > 0 && s.dim?.() !== false;
     document.body.classList.toggle('coach-scene', !!s.scene || !!(s.hold && this.okAt)); // خطوات الكاميرا: المشهد واضح واللوحات هي اللي تخفت
-    this.dim.classList.toggle('on', on && !s.scene); if (!on || s.scene) return;
+    this.dim.classList.toggle('on', on && !s.scene); if (!on || s.scene) { this.mark([]); return; }
     let d = `M0 0H${W}V${H}H0Z`;
     for (const e of holes) { const r = e.getBoundingClientRect(); if (!r.width) continue; const p = this.staged ? 4 : 7, x = r.left - p, y = r.top - p, w = r.width + p * 2, h = r.height + p * 2, c = e.id === 'radar' ? h / 2 : 11; d += `M${x + c} ${y}h${w - 2 * c}a${c} ${c} 0 0 1 ${c} ${c}v${h - 2 * c}a${c} ${c} 0 0 1 ${-c} ${c}h${2 * c - w}a${c} ${c} 0 0 1 ${-c} ${-c}v${2 * c - h}a${c} ${c} 0 0 1 ${c} ${-c}Z`; }
     if (d !== this.cut) { this.cut = d; this.hole.setAttribute('d', d); }
-    this.point([...holes]);
+    const spots = this.okAt ? [] : s.spots?.() || []; this.mark(spots); this.point(spots.length ? spots : [...holes], spots.length > 1);
   }
-  // سهم من البطاقة لأقرب شي مقصود
-  point(list) {
-    const c = this.card.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null;
+  // سهم من البطاقة لأقرب شي مقصود، أو سهم لكل واحد إذا فيه أكثر من طريقة
+  point(list, all) {
+    const c = this.card.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2, ways = [];
     for (const e of list) {
-      const r = e.getBoundingClientRect(), p = 9; if (!r.width) continue;
-      const x = clamp(cx, r.left - p, r.right + p), y = clamp(cy, r.top - p, r.bottom + p), sx = clamp(x, c.left + 18, c.right - 18), sy = clamp(y, c.top + 18, c.bottom - 18), far = Math.hypot(x - clamp(x, c.left, c.right), y - clamp(y, c.top, c.bottom));
-      if (!best || far < best.far) best = { x, y, sx, sy, far };
+      const r = e.getBoundingClientRect ? e.getBoundingClientRect() : e, p = 9; if (!r.width) continue;
+      let x = clamp(cx, r.left - p, r.right + p), y = clamp(cy, r.top - p, r.bottom + p);
+      if (r.ring) { const mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, a = Math.atan2(clamp(my, c.top, c.bottom) - my, clamp(mx, c.left, c.right) - mx), k = r.width / 2 + 7; x = mx + Math.cos(a) * k; y = my + Math.sin(a) * k; }
+      const far = Math.hypot(x - clamp(x, c.left, c.right), y - clamp(y, c.top, c.bottom));
+      ways.push({ x, y, sx: clamp(x, c.left + 18, c.right - 18), sy: clamp(y, c.top + 18, c.bottom - 18), far });
     }
-    const show = !!best && best.far > 14 && !this.game.sat; this.line.style.display = this.head.style.display = show ? '' : 'none'; if (!show) return;
-    const { x, y, sx, sy } = best, a = Math.atan2(y - sy, x - sx) * 180 / Math.PI;
-    this.line.setAttribute('d', `M${sx} ${sy}L${x} ${y}`); this.head.setAttribute('d', 'M0 0L-13 -7L-13 7Z'); this.head.setAttribute('transform', `translate(${x} ${y}) rotate(${a})`);
+    ways.sort((a, b) => a.far - b.far); let line = '', head = '';
+    for (const { x, y, sx, sy, far } of this.game.sat ? [] : all ? ways : ways.slice(0, 1)) {
+      if (far <= 14) continue;
+      const a = Math.atan2(y - sy, x - sx), at = (d, n) => `${x - Math.cos(a) * d - Math.sin(a) * n} ${y - Math.sin(a) * d + Math.cos(a) * n}`;
+      line += `M${sx} ${sy}L${x} ${y}`; head += `M${x} ${y}L${at(13, 7)}L${at(13, -7)}Z`;
+    }
+    this.line.setAttribute('d', line); this.head.setAttribute('d', head);
   }
   // البطاقة تمشي لجهة الشي اللي تشرحه، وتبقى في المكان الفاضي بين اللوحات فما تغطي شي. وتنزل تحت إذا انفتحت الخريطة
   place() {
@@ -253,8 +259,28 @@ export class Training {
   }
   drill() {
     const S = this.game.state, coming = S.projectiles.some((p) => p.owner === 'enemy' && p.state === 'flying');
-    this.game.speed = this.threat() ? 0.25 : coming && !this.threat() && !S.projectiles.some((p) => p.engaged) ? 1.6 : 1;
+    this.game.speed = this.threat() && !this.okAt ? 0 : coming && !this.threat() && !S.projectiles.some((p) => p.engaged) ? 1.6 : 1;
     if (!coming && !this.okAt && !S.interceptors.some((i) => !i.done)) { this.missed = true; this.raid(); }
+  }
+  // الكاميرا تركب مع طيارته من أول ما تقلع لين تقصف
+  ride() {
+    const g = this.game; if (!this.okAt) return;
+    const jet = g.state.projectiles.find((p) => p.owner === 'player' && p.kind === 'JET' && p.state === 'flying');
+    if (g.director.mode !== 'follow' && !this.rode && g.director.followList.length) { g.director.cycleFollow(); this.rode = true; }
+    if (jet && !jet.leaveAt && jet.t * jet.dur < R.WEAPONS.JET.strikeAt + 1) this.okAt = performance.now();
+  }
+  // الطريقتين اللي يصد فيهم: نقطة المسيّرة على الرادار، والزر تحته
+  ways() {
+    const hud = $('hud'); if (hud.classList.contains('port') && hud.dataset.tab !== 'defense') return [];
+    const c = $('radar'), r = c.getBoundingClientRect(), id = this.threat().id, hit = this.game.hud.radarHit?.find((x) => x.id === id), b = q('.threat .btn')[0]?.getBoundingClientRect(), out = [];
+    if (hit) { const x = r.left + hit.x * r.width / c.width, y = r.top + hit.y * r.height / c.height, k = 15; out.push({ left: x - k, right: x + k, top: y - k, bottom: y + k, width: 2 * k, ring: true }); }
+    if (b) out.push(b);
+    return out;
+  }
+  // أرقام على الشاشة جنب كل طريقة
+  mark(list) {
+    this.marks ||= []; while (this.marks.length < list.length) { const m = el('i', 'coach-spot', String(this.marks.length + 1)); document.body.append(m); this.marks.push(m); }
+    this.marks.forEach((m, i) => { const r = list[i]; m.style.display = r ? '' : 'none'; if (!r) return; m.classList.toggle('ring', !!r.ring); Object.assign(m.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.right - r.left}px`, height: `${r.bottom - r.top}px` }); });
   }
   // ما لحق يتتبّع؟ نطلق له صاروخ ثاني
   again() {
@@ -282,5 +308,5 @@ export class Training {
     play.focus();
   }
   quit() { this.stop(); this.game.endTraining(this.after); }
-  stop() { if (this.over) return; this.over = true; this.light([]); $('setup').removeEventListener('click', this.guard, true); Object.assign(this.game.setupScreen, this.mine); $('setup').classList.add('hidden'); this.card.remove(); this.dim.remove(); document.body.classList.remove('training', 'coach-scene', 'coach-set'); this.game.speed = 1; store.set('7rb.trained', 'on'); }
+  stop() { if (this.over) return; this.over = true; this.light([]); $('setup').removeEventListener('click', this.guard, true); Object.assign(this.game.setupScreen, this.mine); $('setup').classList.add('hidden'); this.card.remove(); this.dim.remove(); this.mark([]); for (const m of this.marks) m.remove(); document.body.classList.remove('training', 'coach-scene', 'coach-set'); this.game.speed = 1; store.set('7rb.trained', 'on'); }
 }

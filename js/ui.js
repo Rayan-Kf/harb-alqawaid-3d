@@ -181,7 +181,7 @@ export class HUD {
     radar.onclick = (e) => {
       const r = radar.getBoundingClientRect();
       const x = (e.clientX - r.left) * (radar.width / r.width), y = (e.clientY - r.top) * (radar.height / r.height);
-      let best = null, bd = 30;
+      let best = null, bd = Math.max(30, 24 * radar.width / r.width); // الإصبع في الجوال يحتاج مساحة أكبر
       for (const hit of this.radarHit) { const d = Math.hypot(hit.x - x, hit.y - y); if (d < bd) { bd = d; best = hit; } }
       if (best) this.g.act({ type: 'INTERCEPT', targetId: best.id });
     };

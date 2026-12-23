@@ -396,3 +396,7 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 @media (min-height: 501px) { .training .ss { padding: 12px 8px; } .training .ss .ss-cur { font-size: 34px; } .training .ss .ss-name { font-size: 15px; margin-bottom: 9px; } .training .ss .ss-opts { gap: 6px; } .training .ss .ss-opts button { min-height: 40px; font-size: 18px; } .training #setup-tents button { padding: 18px 4px; font-size: 16px; } }
 #coach-dim #coach-line { fill: none; stroke: #f2c14e; stroke-width: 3; stroke-dasharray: 7 7; animation: coach-run 1s linear infinite; } #coach-dim #coach-head { fill: #f2c14e; } @keyframes coach-run { to { stroke-dashoffset: -14; } }
 @media (prefers-reduced-motion: reduce) { #coach { transition: none; } #coach-dim #coach-line { animation: none; } }
+.coach-spot { position: fixed; z-index: 45; pointer-events: none; font-style: normal; } .coach-spot.ring { border: 3px solid #f2c14e; border-radius: 50%; animation: coach-ring 1s ease-in-out infinite; } @keyframes coach-ring { 50% { transform: scale(1.35); } }
+.coach-spot { font-size: 0; } .coach-spot::after { content: ''; position: absolute; top: -13px; right: -13px; width: 22px; height: 22px; border-radius: 50%; background: #f2c14e; color: #1b1405; font: 700 14px/22px var(--font); text-align: center; } .coach-spot:not(.ring)::after { content: '2'; } .coach-spot.ring::after { content: '1'; }
+#coach .c-hint { white-space: pre-line; } @media (prefers-reduced-motion: reduce) { .coach-spot.ring { animation: none; } }
+.coach-scene #hud.port .panel { opacity: .07; }
