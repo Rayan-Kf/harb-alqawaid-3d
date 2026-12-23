@@ -261,7 +261,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   g.position.set(0, 0, z0); g.rotation.y = side === 'enemy' ? Math.PI : 0;
   root.add(g); scene.add(root);
   const b = new Builder();
-  b.box(98, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 });
+  const fb = new Builder(); fb.box(98, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 }); const floor = fb.build().children[0]; g.add(floor);
   // حواجز خرسانية عند المدخل
   for (let i = -3; i <= 3; i++) if (i) { b.box(3.2, 0.5, 1.0, M.concrete, i * 4.2, 0.7, -37); b.box(3.2, 1.0, 0.42, M.concrete, i * 4.2, 1.2, -37); }
   for (const s of [-1, 1]) {
@@ -281,9 +281,10 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   }
   g.add(b.build());
 
+  const pads = [];
   slotPositions.forEach((sp, i) => {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.3, 13), [M.concrete, M.concrete, new THREE.MeshStandardMaterial({ map: slotPadTex(i + 1, side === 'player' ? '#9fc4ff' : '#ffa294'), roughness: 0.92 }), M.concrete, M.concrete, M.concrete]);
-    pad.position.set(sp.x, 0.55, sp.z); pad.receiveShadow = true; root.add(pad);
+    pad.position.set(sp.x, 0.55, sp.z); pad.receiveShadow = true; root.add(pad); pads.push(pad.material[2]);
   });
 
   // أكياس رمل مرصوصة
@@ -305,7 +306,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 13.5, -34); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
-    group: root, flags,
+    group: root, inner: g, pads, floor, bags, flags,
     setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
     update(t) {
       for (const f of flags) {

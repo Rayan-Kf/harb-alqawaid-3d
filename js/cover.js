@@ -97,6 +97,18 @@ function plan(w, h) {
   return out;
 }
 
+// ---------- صفحة القاعدة: قاعدتك بالشكل اللي تجرّبه ----------
+const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).normalize(), color: 0xffcf9c, power: 4.0, fog: 0xc7a684, exposure: 0.8 }, NIGHT = { ...NOON, sun: V(-0.2, 0.04, 0.9).normalize(), light: V(0.4, 0.7, -0.5).normalize(), color: 0x8fa6d8, power: 1.1, fog: 0x3a3338, exposure: 0.5 };
+const SHOTS = {
+  all: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NOON }, front: { cam: [-3, 17, 52], at: [0, 1.5, 118], fov: 42, mood: NOON }, night: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NIGHT },
+  floor: { cam: [-6, 13, 153], at: [3, 0, 134], fov: 40, mood: NOON }, wall: { cam: [70, 13, 82], at: [43, 1.5, 103], fov: 36, mood: NOON }, paint: { cam: [-19, 5.6, 107], at: [-30.5, 2.4, 121.5], fov: 40, mood: NOON },
+  light: { cam: [40, 13, 84], at: [19, 0, 109], fov: 42, mood: NIGHT }, mark: { cam: [15, 9, 80], at: [2, 4.6, 106], fov: 40, mood: NOON },
+};
+export function snapBase(game, look, kind, w, h) {
+  game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex); L.update(0.1, 3.2);
+  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: base }); } finally { L.apply(game.myLook(), hex); }
+}
+
 const urls = {};
 function publish(name, canvas) {
   return new Promise((ok) => canvas.toBlob((b) => { if (b) { if (urls[name]) URL.revokeObjectURL(urls[name]); urls[name] = URL.createObjectURL(b); document.documentElement.style.setProperty(`--art-${name}`, `url(${urls[name]})`); } ok(); }, 'image/webp', 0.93));
@@ -111,8 +123,7 @@ export async function paintCovers(game, onlyHero = false) {
   const view = narrow ? { cam: [1, 3.4, 171], at: [-6.5, 10.2, 110], fov: 43 } : {};
   await publish('hero', shoot(game, { ...HERO, ...view, w: Math.round(hw * k), h: Math.round(hh * k) }));
   document.documentElement.classList.add('covers');
-  if (onlyHero) return true;
-  await publish('plans', plan(Math.round(420 * dpr), Math.round(230 * dpr))); await rest();
-  for (const [name, spec, w, h] of [['base', BASE, 900, 300], ['store', STORE, 420, 230]]) { if (busy()) return false; await publish(name, shoot(game, { ...spec, w: Math.round(w * Math.min(dpr, 2)), h: Math.round(h * Math.min(dpr, 2)) })); await rest(); }
+  if (!onlyHero) await publish('plans', plan(Math.round(420 * dpr), Math.round(230 * dpr))); await rest();
+  for (const [name, spec, w, h] of [['base', BASE, 900, 300], ['store', STORE, 420, 230]].slice(0, onlyHero ? 1 : 2)) { if (busy()) return false; await publish(name, shoot(game, { ...spec, w: Math.round(w * Math.min(dpr, 2)), h: Math.round(h * Math.min(dpr, 2)) })); await rest(); }
   return true;
 }

@@ -40,7 +40,7 @@ const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hex = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 
-function dataTex(n, fn, srgb) {
+export function dataTex(n, fn, srgb) {
   const d = new Uint8Array(n * n * 4), px = [0, 0, 0, 255];
   for (let i = 0; i < n * n; i++) { px[3] = 255; fn(i, px, i % n, (i / n) | 0); d[i * 4] = px[0]; d[i * 4 + 1] = px[1]; d[i * 4 + 2] = px[2]; d[i * 4 + 3] = px[3]; }
   const t = new THREE.DataTexture(d, n, n);
@@ -51,7 +51,7 @@ function dataTex(n, fn, srgb) {
   t.needsUpdate = true;
   return t;
 }
-function normalTex(n, h, k) {
+export function normalTex(n, h, k) {
   return dataTex(n, (i, p, x, y) => {
     const l = h[y * n + ((x + n - 1) % n)], r = h[y * n + ((x + 1) % n)];
     const u = h[((y + n - 1) % n) * n + x], d = h[((y + 1) % n) * n + x];
@@ -61,7 +61,7 @@ function normalTex(n, h, k) {
 }
 
 // دهان مركبات: تمويه + غبار + خدوش + خطوط ألواح
-function paint(cols, seed, { rough = 0.72, metal = 0.25, panels = true, dirt = 0.5, scale = 3 } = {}) {
+export function paint(cols, seed, { rough = 0.72, metal = 0.25, panels = true, dirt = 0.5, scale = 3 } = {}) {
   const n = S, c = cols.map(hex);
   const a = tileNoise(n, scale, seed, 4), b = tileNoise(n, scale, seed + 7, 4), g = tileNoise(n, 5, seed + 13, 5), f = tileNoise(n, 64, seed + 21, 2);
   const h = new Float32Array(n * n), line = new Float32Array(n * n);
@@ -106,7 +106,7 @@ function concreteTextures() {
   return { map, normalMap: normalTex(n, h, 2) };
 }
 
-function clothMat(color, seed) {
+export function clothMat(color, seed) {
   const n = S, c = hex(color);
   const g = tileNoise(n, 4, seed, 5), w = tileNoise(n, 3, seed + 4, 3, true, 9);
   const h = new Float32Array(n * n);

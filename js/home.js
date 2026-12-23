@@ -3,6 +3,7 @@ import { errorText } from './account.js';
 import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
 import { celebrate } from './promo.js';
+import { Shop } from './shop.js';
 import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +16,7 @@ export class Home {
   // act: { play(mode), invite(friend), join(invite), canJoin(), room(), name(n), color(c), chime() }
   constructor(account, act) {
     this.account = account; this.act = act;
+    this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
@@ -116,6 +118,7 @@ export class Home {
   go(view) {
     // الإعدادات في الشاشة الواسعة تفتح على أول قسم، وفي الجوال تطلع القائمة أول
     if (view === 'settings' && matchMedia('(min-width: 701px)').matches) view = 'account';
+    if (view === 'store') view = 'base';
     this.view = view; this.codeOpen = this.alerts = false; if (view !== 'account') this.wantRandom = false;
     this.render();
     if (view === 'board' || view === 'play') this.loadBoard();
@@ -261,7 +264,7 @@ export class Home {
     const A = this.account, s = A.state;
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
-    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'upgrade' : this.view;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'store' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
     const count = A.requests.length + (this.shown ? 1 : 0);
@@ -291,6 +294,6 @@ export class Home {
       $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
     } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
     this.renderFriends(); this.renderRoomFriends(); this.renderInvite();
-    this.promote();
+    this.promote(); this.shop.render();
   }
 }

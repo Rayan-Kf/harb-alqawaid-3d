@@ -237,7 +237,7 @@ begin
   update app.players set last_seen = now(), status = case when p_status in ('home','room','battle','away') then p_status else 'home' end where id = me;
   delete from app.invites where created_at < now() - interval '2 minutes' and (from_id = me or to_id = me);
   return jsonb_build_object(
-    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) from app.players where id = me),
+    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) from app.players where id = me),
     'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'points', p.points,
         'status', case when p.last_seen > now() - interval '40 seconds' and p.status <> 'away' then p.status else 'offline' end) order by p.name)
       from app.friends f join app.players p on p.id = case when f.a = me then f.b else f.a end
@@ -251,20 +251,90 @@ begin
     'invited', coalesce((select jsonb_agg(jsonb_build_object('id', i.to_id, 'room', i.room, 'declined', i.declined)) from app.invites i where i.from_id = me), '[]'::jsonb));
 end $$;
 
--- نتيجة جولة. لاعب حقيقي أو بوت نخبة: نقاط كاملة. بوت ميداني أو روبوت العشوائي: النص. تدريب: بدون
-create function public.game_result(p_key text, p_mode text, p_outcome text, p_seconds int) returns jsonb
+-- العملات وشكل القاعدة والمهام اليومية. الشكل ما يأثر على اللعب. الأسماء والأشكال في js/base.js
+alter table app.players add column coins int not null default 0, add column items text[] not null default '{}',
+  add column base jsonb not null default '{}', add column daily jsonb not null default '{}', add column daily_on date, add column daily_paid text[] not null default '{}';
+create table app.items (id text primary key, kind text not null, price int not null check (price > 0));
+alter table app.items enable row level security;
+insert into app.items (id, kind, price) values
+  ('floor1','floor',2500), ('floor2','floor',6000), ('floor3','floor',12000), ('wall1','wall',2500), ('wall2','wall',6000), ('wall3','wall',12000),
+  ('paint1','paint',2000), ('paint2','paint',4000), ('paint3','paint',7000), ('paint4','paint',15000), ('light1','light',2500), ('light2','light',6000), ('light3','light',9000),
+  ('mark1','mark',2500), ('mark2','mark',6000), ('mark3','mark',15000);
+-- عملات عن الجولات القديمة: كل نقطة بعشر
+update app.players set coins = points * 10;
+
+-- اليوم يبدأ من نص الليل بتوقيت السعودية. كل يوم ثلاث مهام، وحدة من كل نوع
+create function app.today() returns date language sql stable set search_path = '' as $$ select (now() at time zone 'Asia/Riyadh')::date $$;
+create function app.missions(d date) returns table (id text, counts text, goal int, reward int) language sql immutable set search_path = '' as $$
+  select m.id, m.counts, m.goal, m.reward from (values
+    (0, 0, 'win1', 'win', 1, 2000), (0, 1, 'play3', 'play', 3, 1500), (0, 2, 'win2', 'win', 2, 3000),
+    (1, 0, 'plat3', 'plat', 3, 1000), (1, 1, 'tent2', 'tent', 2, 1200), (1, 2, 'plat6', 'plat', 6, 1800),
+    (2, 0, 'stop5', 'stop', 5, 500), (2, 1, 'jet1', 'jet', 1, 1000), (2, 2, 'stop12', 'stop', 12, 1200)) as m (grp, turn, id, counts, goal, reward)
+  where m.turn = (((d - date '2026-01-01') + m.grp) % 3) order by m.grp
+$$;
+create function app.purse(p app.players) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('coins', p.coins, 'items', to_jsonb(p.items), 'base', p.base,
+    'missions', (select jsonb_agg(jsonb_build_object('id', m.id, 'goal', m.goal, 'reward', m.reward,
+      'have', least(m.goal, case when p.daily_on = app.today() then coalesce((p.daily ->> m.counts)::int, 0) else 0 end))) from app.missions(app.today()) m))
+$$;
+
+-- نتيجة جولة. لاعب حقيقي أو بوت نخبة: نقاط كاملة. بوت ميداني أو روبوت العشوائي: النص. تدريب: بدون. والعملات عشر أضعاف النقاط
+-- p_stats: وش سويت في الجولة، للمهام اليومية. كل رقم له حد أعلى معقول
+create function public.game_result(p_key text, p_mode text, p_outcome text, p_seconds int, p_stats jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare p app.players%rowtype; gain int;
+declare p app.players%rowtype; gain int; cash int := 0; m record; done jsonb := '[]'; k text; add int; cap int;
 begin
   select * into p from app.players where key_hash = app.hash_key(p_key) for update;
   if not found then return jsonb_build_object('error', 'no_account'); end if;
   gain := case p_outcome when 'win' then 100 when 'draw' then 50 when 'loss' then 20 else 0 end;
   gain := case when p_mode in ('human', 'elite') then gain when p_mode in ('field', 'robot') then gain / 2 else 0 end;
   if coalesce(p_seconds, 0) < 30 or p.last_result > now() - interval '30 seconds' then gain := 0; end if;
-  update app.players set points = points + gain, last_result = case when gain > 0 then now() else last_result end,
+  if gain > 0 then
+    cash := gain * 10;
+    if p.daily_on is distinct from app.today() then p.daily := '{}'; p.daily_paid := '{}'; p.daily_on := app.today(); end if;
+    foreach k in array array['play', 'win', 'plat', 'tent', 'stop', 'jet'] loop
+      cap := case k when 'plat' then 20 when 'tent' then 3 when 'stop' then 80 when 'jet' then 12 else 1 end;
+      add := case k when 'play' then 1 when 'win' then (p_outcome = 'win')::int
+        else case when jsonb_typeof(p_stats -> k) = 'number' then least(cap, greatest(0, floor((p_stats ->> k)::numeric)))::int else 0 end end;
+      p.daily := p.daily || jsonb_build_object(k, least(10000, coalesce((p.daily ->> k)::int, 0) + add));
+    end loop;
+    for m in select * from app.missions(p.daily_on) loop
+      if (p.daily ->> m.counts)::int >= m.goal and not (m.id = any (p.daily_paid)) then
+        cash := cash + m.reward; p.daily_paid := p.daily_paid || m.id; done := done || jsonb_build_object('id', m.id, 'reward', m.reward);
+      end if;
+    end loop;
+  end if;
+  update app.players set points = points + gain, coins = coins + cash, daily = p.daily, daily_on = p.daily_on, daily_paid = p.daily_paid,
+    last_result = case when gain > 0 then now() else last_result end,
     wins = wins + (case when gain > 0 and p_outcome = 'win' then 1 else 0 end),
     losses = losses + (case when gain > 0 and p_outcome = 'loss' then 1 else 0 end) where id = p.id;
-  return jsonb_build_object('ok', true, 'before', p.points, 'gain', gain);
+  return jsonb_build_object('ok', true, 'before', p.points, 'gain', gain, 'coins', gain * 10, 'done', done);
+end $$;
+
+-- شراء قطعة: السعر من السيرفر، والقطعة تتركب على طول
+create function public.game_buy(p_key text, p_item text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p app.players%rowtype; it app.items%rowtype;
+begin
+  select * into p from app.players where key_hash = app.hash_key(p_key) for update;
+  if not found then return jsonb_build_object('error', 'no_account'); end if;
+  select * into it from app.items where id = p_item;
+  if not found then return jsonb_build_object('error', 'no_item'); end if;
+  if it.id = any (p.items) then return jsonb_build_object('error', 'have_item'); end if;
+  if p.coins < it.price then return jsonb_build_object('error', 'no_coins'); end if;
+  update app.players set coins = coins - it.price, items = items || it.id, base = base || jsonb_build_object(it.kind, it.id) where id = p.id returning * into p;
+  return app.purse(p);
+end $$;
+-- تركيب قطعة عندك، أو الرجوع للأساسي (رقم 0)
+create function public.game_equip(p_key text, p_item text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p app.players%rowtype; k text := left(pg_catalog.regexp_replace(coalesce(p_item, ''), '[0-9]+$', ''), 10);
+begin
+  select * into p from app.players where key_hash = app.hash_key(p_key) for update;
+  if not found then return jsonb_build_object('error', 'no_account'); end if;
+  if k not in ('floor', 'wall', 'paint', 'light', 'mark') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
+  update app.players set base = base || jsonb_build_object(k, p_item) where id = p.id returning * into p;
+  return app.purse(p);
 end $$;
 
 -- يناديها اللي يبحث كل ثانية ونص: يا يدخل الطابور، يا ينربط بلاعب ينتظر

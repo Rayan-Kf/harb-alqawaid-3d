@@ -1,4 +1,6 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { cleanLook, robotLook } from './base.js';
+import { renderEarned } from './missions.js';
 import { MAPS, ANY, cleanMap, mapArt } from './maps.js';
 import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
 import { cleanFlag, cleanLine, isCustom, flagPicture, MAX_WIN } from './flag.js';
@@ -711,11 +713,12 @@ export class SetupScreen {
   // لون الخصم: صديقك واللي اختاره، أو البوت بلون غير لونك
   foe() { return this.mode === 'online' ? this.peer : this.rival; }
   foeColor() { return this.foe() ? this.foe().color : this.color === 'red' ? 'blue' : 'red'; }
+  foeBase() { const f = this.foe(); return f?.base || (f?.robot ? robotLook(f.name) : cleanLook()); }
   colorHex(id) { return FLAG_COLORS.find((f) => f.id === id).hex; }
 
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
-    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points) };
+    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points), base: cleanLook(m.base) };
     this.online.colorsChanged();
     this.render();
   }
@@ -944,7 +947,7 @@ export function showResult({ title, cls, reason, words, stats, onAgain, onLeave,
   $('result-again').onclick = close(onAgain);
   $('result-leave').onclick = close(onLeave);
   $('result-leave').textContent = 'العودة إلى القائمة الرئيسية';
-  $('result-rank').classList.add('hidden');
+  $('result-rank').classList.add('hidden'); $('result-coins').classList.add('hidden');
   $('result-again').classList.remove('hidden'); $('result-note').classList.add('hidden');
   if (online && !random && !friendHere) friendLeftResult(friend);
 }
@@ -953,7 +956,8 @@ export function showResult({ title, cls, reason, words, stats, onAgain, onLeave,
 export function friendLeftResult(name = 'صديقك') { $('result-again').classList.add('hidden'); $('result-note').textContent = `${name} طلع من الغرفة`; $('result-note').classList.remove('hidden'); }
 
 // النقاط اللي كسبتها والرتبة، وإذا ترقيت
-export function showGain({ before, gain }) {
+export function showGain({ before, gain, coins, done }) {
+  renderEarned($('result-coins'), { coins, done });
   const box = $('result-rank'), i = rankIndex(before + gain), up = i > rankIndex(before), next = RANKS[i + 1], [title, note] = [box.querySelector('b'), box.querySelector('div').lastElementChild];
   box.classList.remove('hidden'); box.classList.toggle('up', up);
   box.querySelector('.badge-slot').replaceChildren(epaulette(i));
