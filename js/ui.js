@@ -1,4 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { MAPS, ANY, cleanMap, mapArt } from './maps.js';
 import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
 import { cleanFlag, cleanLine, isCustom, flagPicture, MAX_WIN } from './flag.js';
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
@@ -678,7 +679,7 @@ export class SetupScreen {
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
     this.randomAuto = store.get('7rb.randomAuto') !== 'off'; // اختياره في اللعب العشوائي
-    this.minutes = this.savedMinutes();
+    this.minutes = this.savedMinutes(); this.map = cleanMap(store.get('7rb.map'));
     const mins = $('setup-minutes');
     mins.min = R.MIN_MINUTES; mins.max = R.MAX_MINUTES;
     mins.oninput = () => { this.minutes = cleanMinutes(mins.value); this.showMinutes(); };
@@ -803,7 +804,7 @@ export class SetupScreen {
       diff.appendChild(b);
     }
     $('setup-minutes').disabled = this.waiting || (online && this.room.role === 'guest' && this.room.state === 'connected');
-    this.showMinutes();
+    this.showMinutes(); this.renderMaps(online && this.room.role === 'guest' && this.room.state === 'connected');
     const q = $('setup-quality');
     q.innerHTML = '';
     for (const [k, v] of [['high', 'عالية'], ['medium', 'متوسطة'], ['low', 'منخفضة']]) {
@@ -886,7 +887,13 @@ export class SetupScreen {
   // الضيف: إعدادات الجولة يحددها صاحب الغرفة
   // العشوائي: قواعده ثابتة للكل، وما تغيّر إعداداتك المحفوظة
   playMinutes() { return this.random ? R.DEFAULT_MINUTES : this.minutes; }
-  setRoomRules(m) { if (this.random) return; $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.render(); }
+  setRoomRules(m) { if (this.random) return; $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.roomMap = cleanMap(m.map); this.render(); }
+  setMap(id) { this.map = cleanMap(id); store.set('7rb.map', this.map); if (this.mode === 'online' && this.room.role === 'host') this.online.roomChanged(); this.render(); }
+  renderMaps(locked) {
+    $('setup-maps').replaceChildren(...[...MAPS, { id: ANY, name: 'عشوائي' }].map(({ id, name }) => {
+      const on = id === (locked && this.roomMap || this.map), b = h('button', on ? 'on' : '', `${mapArt(id)}<b>${name}</b>`); b.type = 'button'; b.setAttribute('aria-pressed', on); b.disabled = locked || this.waiting; b.onclick = () => this.setMap(id); return b;
+    }));
+  }
   autoValue() { return this.random ? this.randomAuto : $('setup-auto').checked; }
 
   validate() {
