@@ -40,7 +40,7 @@ function newSide(name) {
       MISSILE: { level: 0, ammo: R.MAGAZINE.START.MISSILE, restockLeft: 0 },
       DRONE: { level: 0, ammo: R.MAGAZINE.START.DRONE, restockLeft: 0 },
     },
-    stats: { launched: 0, hits: 0, intercepts: 0, interceptorsFired: 0, earned: 0, spent: 0 },
+    stats: { launched: 0, hits: 0, plat: 0, tent: 0, jet: 0, intercepts: 0, interceptorsFired: 0, earned: 0, spent: 0 },
     knowledge: { tents: Array(R.TENTS).fill(null) }, // وش يعرف هالطرف عن خيام خصمه
   };
 }
@@ -673,6 +673,7 @@ export class GameState {
   interceptHit(itc, p) {
     const def = itc.owner;
     const s = this.sides[def];
+    if (p.kind === 'JET') s.stats.jet++;
     if (p.kind === 'JET' && --p.hp > 0) {
       this.earn(def, R.BOUNTY.DAMAGE_JET);
       if (!p.leaveAt) this.abortJet(p);
@@ -732,7 +733,7 @@ export class GameState {
         }
         sl.hp = 0;
         sl.status = 'ruins'; sl.destroyed = true; sl.ready = 0; sl.buildLeft = 0; sl.cooldown = 0;
-        const info = TYPE_INFO[type];
+        const info = TYPE_INFO[type]; A.stats.plat++;
         this.earn(att, info.bounty);
         D.morale = Math.max(0, D.morale - info.morale);
         result = 'platform';
@@ -749,7 +750,7 @@ export class GameState {
         t.damaged = true;
         A.stats.hits++;
         if (t.hp <= 0) {
-          t.hp = 0; t.destroyed = true;
+          t.hp = 0; t.destroyed = true; A.stats.tent++;
           if (D.general === tg.index) {
             A.knowledge.tents[tg.index] = 'general';
             this.emit('impact', { proj: p, result: 'general', tent: tg.index, side: def });
