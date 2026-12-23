@@ -258,18 +258,23 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   list.forEach(([x, y, z, a], i) => bags.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(new THREE.Euler(0, a, 0)), one)));
   bags.castShadow = bags.receiveShadow = true; bags.computeBoundingSphere(); g.add(bags);
 
-  const flagMat = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }), flags = [];
-  for (const x of [-48, 48]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 13, 8), M.steel); pole.position.set(x, 6.5, 32); pole.castShadow = true; g.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.6, 16, 4), flagMat); flag.position.set(x + 2.2, 11.6, 32); flag.castShadow = true; g.add(flag); flags.push(flag);
+  // العلم: وجهه وظهره بنفس الرسمة، والظهر معكوس عشان الكتابة تنقرا من الجهتين
+  const cloth = document.createElement('canvas'), FW = 7.6, FH = 4.5; cloth.width = 600; cloth.height = 356;
+  const face = new THREE.CanvasTexture(cloth), back = new THREE.CanvasTexture(cloth), flags = [];
+  for (const x of [face, back]) { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
+  back.wrapS = THREE.RepeatWrapping; back.repeat.x = -1; back.offset.x = 1;
+  const faceMat = new THREE.MeshStandardMaterial({ map: face, roughness: 0.9 }), backMat = new THREE.MeshStandardMaterial({ map: back, roughness: 0.9, side: THREE.BackSide });
+  for (const x of [-12, 12]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 16, 8), M.steel); pole.position.set(x, 8, -34); pole.castShadow = true; g.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 13.5, -34); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
     group: root,
-    setColor(hex) { flagMat.color.setHex(hex); },
+    setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
     update(t) {
       for (const f of flags) {
         const p = f.geometry.attributes.position;
-        for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 2.2; p.setZ(i, (Math.sin(t * 5 - x * 1.7) * 0.32 + Math.sin(t * 8.3 - x * 3.1 + p.getY(i)) * 0.1) * x * 0.42); }
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i) + FW / 2; p.setZ(i, (Math.sin(t * 4 - x * 1.0) * 0.32 + Math.sin(t * 7 - x * 1.8 + p.getY(i) * 0.6) * 0.1) * x * 0.3); }
         p.needsUpdate = true; f.geometry.computeVertexNormals();
       }
     },
