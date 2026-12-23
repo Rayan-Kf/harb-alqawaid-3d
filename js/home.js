@@ -69,7 +69,7 @@ export class Home {
     document.fonts?.load("700 40px Changa", 'علم A').then(() => { this.render(); act.look().online.colorsChanged(); }).catch(() => {});
     $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
     $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
-    this.render();
+    this.render(); this.renderBoard(); this.loadBoard();
   }
 
   // ينحفظ لحاله: في الجهاز على طول، وفي الحساب بعد ما توقف
@@ -104,7 +104,7 @@ export class Home {
     };
   }
 
-  show() { $('home').classList.remove('hidden'); this.render(); }
+  show() { $('home').classList.remove('hidden'); this.render(); this.loadBoard(); }
   // ترقيت؟ أول ما ترجع للرئيسية ينفتح لك الصندوق. نحفظ آخر رتبة احتفلنا فيها لكل حساب
   promote() {
     const me = this.account.me; if (!me || $('home').classList.contains('hidden')) return;
@@ -118,6 +118,7 @@ export class Home {
     if (view === 'settings' && matchMedia('(min-width: 701px)').matches) view = 'account';
     this.view = view; this.codeOpen = this.alerts = false; if (view !== 'account') this.wantRandom = false;
     this.render();
+    if (view === 'board' || view === 'play') this.loadBoard();
     $('home-body').scrollTop = 0;
   }
 
@@ -160,6 +161,33 @@ export class Home {
     if (!this.alerts) return;
     const ul = el('ul', 'people'); ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
     box.replaceChildren(el('h3', '', 'الإشعارات'), A.requests.length ? ul : el('p', 'note', 'ما عندك إشعارات جديدة'));
+  }
+
+  // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب
+  boardRow(p) {
+    const li = el('li', p.me ? 'me' : ''), who = el('span', 'who'); li.dataset.place = p.place;
+    who.append(el('small', '', rankName(p.points)), el('b', '', p.name));
+    li.append(el('i', 'place', p.place), epaulette(rankIndex(p.points)), who, el('span', 'pts', p.points.toLocaleString('en-US')));
+    return li;
+  }
+  renderBoard() {
+    const B = this.board, none = this.account.state === 'none';
+    $('board-total').textContent = B?.total ? `${B.total.toLocaleString('en-US')} لاعب` : '';
+    $('board-note').textContent = !B ? (this.boardDown ? errorText('down') : 'نجيب الترتيب…') : !B.top.length ? 'ما فيه لاعبين للحين. كن الأول!' : none ? 'سوّ حساب عشان يطلع اسمك هنا' : B.mine ? `ترتيبك ${B.mine.place.toLocaleString('en-US')}` : '';
+    const top = B?.top || [], out = B?.mine && !top.some((p) => p.me);
+    $('board-list').replaceChildren(...top.map((p) => this.boardRow(p)), ...(out ? [this.boardRow(B.mine)] : [])); $('board-list').classList.toggle('far', !!out);
+    const mini = top.slice(0, 3); if (B?.mine && B.mine.place > 3) mini[2] = B.mine;
+    $('board-mini').replaceChildren(...(mini.length ? mini.map((p) => this.boardRow(p)) : [el('li', 'empty', this.boardDown ? 'تعذّر الاتصال بالسيرفر' : B ? 'ما فيه لاعبين للحين' : 'نجيب الترتيب…')]));
+  }
+  async loadBoard() {
+    clearTimeout(this.boardTimer);
+    const on = !$('home').classList.contains('hidden') && (this.view === 'board' || this.view === 'play') && !document.hidden;
+    if (on && !this.boardBusy) {
+      this.boardBusy = true; const r = await this.account.call('top', {}); this.boardBusy = false;
+      this.boardDown = !!r.error || !r.top; if (!this.boardDown) this.board = r;
+      this.renderBoard();
+    }
+    clearTimeout(this.boardTimer); this.boardTimer = setTimeout(() => this.loadBoard(), this.view === 'board' ? 8000 : 30000);
   }
 
   relation(p) {

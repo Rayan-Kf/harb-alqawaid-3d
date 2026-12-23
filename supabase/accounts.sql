@@ -300,6 +300,17 @@ begin
   return case when q.room is not null then jsonb_build_object('room', q.room, 'host', q.host) else jsonb_build_object('ok', true) end;
 end $$;
 
+-- ترتيب كل اللاعبين بالنقاط: أول 100، ومكاني لو كنت بعدهم. ما فيه إلا الاسم والنقاط
+create function public.game_top(p_key text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with me as (select app.me(p_key) as id),
+  r as (select p.id, p.name, p.points, row_number() over (order by p.points desc, p.wins desc, p.created_at, p.id) as place from app.players p)
+  select jsonb_build_object(
+    'total', (select count(*) from r),
+    'top', coalesce((select jsonb_agg(jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', r.id is not distinct from me.id) order by r.place) from r, me where r.place <= 100), '[]'::jsonb),
+    'mine', (select jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', true) from r, me where r.id = me.id));
+$$;
+
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'game\_%' loop
