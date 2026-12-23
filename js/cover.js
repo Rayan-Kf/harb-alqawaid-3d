@@ -65,9 +65,9 @@ const HERO = {
 };
 
 // قاعدتك من فوق
-function base(root) {
+function base(root, look) {
   for (const [t, x, z, ry] of [['MISSILE_LAUNCHER', -30, 122, 0], ['DRONE_PAD', -10, 122, 0], ['RADAR', 10, 122, 0.4], ['AIR_DEFENSE', 30, 122, 0], ['AIR_DEFENSE', -20, 135, 0.2], ['MISSILE_LAUNCHER', 20, 135, 0]]) put(root, makePlatform(t, BLUE), x, z, ry);
-  for (const x of [-26, 0, 26]) put(root, makeTent(), x, 152);
+  for (const x of [-26, 0, 26]) put(root, look?.house?.clone() || makeTent(), x, 152, 0, 0.4);
 }
 const BASE = { cam: [-40, 21, 176], at: [-1, 0, 131], fov: 33, build: base, mood: { ...DUSK, light: V(-0.62, 0.5, 0.42).normalize(), color: 0xffb474, exposure: 0.92 }, grade: (g, w, h) => dusk(g, w, h, 0.55) };
 
@@ -102,11 +102,12 @@ const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).n
 const SHOTS = {
   all: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NOON }, front: { cam: [-3, 17, 52], at: [0, 1.5, 118], fov: 42, mood: NOON }, night: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NIGHT },
   floor: { cam: [-6, 13, 153], at: [3, 0, 134], fov: 40, mood: NOON }, wall: { cam: [70, 13, 82], at: [43, 1.5, 103], fov: 36, mood: NOON }, paint: { cam: [-19, 5.6, 107], at: [-30.5, 2.4, 121.5], fov: 40, mood: NOON },
+  tent: { cam: [-13, 7.5, 128], at: [-0.5, 4.6, 152], fov: 40, mood: NOON },
   light: { cam: [40, 13, 84], at: [19, 0, 109], fov: 42, mood: NIGHT }, mark: { cam: [15, 9, 80], at: [2, 4.6, 106], fov: 40, mood: NOON },
 };
 export function snapBase(game, look, kind, w, h) {
   game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex); L.update(0.1, 3.2);
-  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: base }); } finally { L.apply(game.myLook(), hex); }
+  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: (root) => base(root, L) }); } finally { L.apply(game.myLook(), hex); }
 }
 
 const urls = {};
