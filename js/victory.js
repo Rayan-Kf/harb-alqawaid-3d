@@ -15,6 +15,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export function victory(game, tent) {
   const { scene, effects: fx, audio, director, renderer } = game, U = game.setupScreen, ground = game.grounds[1], color = flagHex(flagBg(U.flag, U.color)), root = new THREE.Group();
   const rgb = new THREE.Color(color).toArray().map((v) => 0.12 + v * 0.95);
+  game.looks[1].hideMark(true);
   let t = 0, stopped = false, finish, cut = -1, jetsAt = -1, titled = false; const over = new Promise((r) => { finish = r; }), cues = new Set();
   const once = (at, id, fn) => { if (t >= at && !cues.has(id)) { cues.add(id); fn(); } };
 
@@ -107,7 +108,7 @@ export function victory(game, tent) {
 
   const hide = () => { box.remove(); document.body.classList.remove('film'); removeEventListener('keydown', key, true); };
   const stop = () => {
-    if (stopped) return; stopped = true; clearTimeout(limit); hide(); game.slow = 1; game.world.aim(null);
+    if (stopped) return; stopped = true; clearTimeout(limit); hide(); game.slow = 1; game.world.aim(null); game.looks[1].hideMark(false);
     for (const { f, y } of old) { f.position.y = y; f.visible = true; } for (const j of jets) scene.remove(j.mesh);
     scene.remove(root); for (const x of [geo, front, rear, face, back, pole.geometry, knob.geometry, knob.material, foot.geometry]) x.dispose();
   };
