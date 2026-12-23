@@ -1,0 +1,207 @@
+// الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
+import { FLAG_COLORS } from './rules.js';
+import { errorText } from './account.js';
+import { store } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const hex = (id) => `#${(FLAG_COLORS.find((f) => f.id === id) || FLAG_COLORS[0]).hex.toString(16).padStart(6, '0')}`;
+const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
+const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
+
+export class Home {
+  // act: { play(mode), invite(friend), join(invite), canJoin(), room(), name(n), color(c), chime() }
+  constructor(account, act) {
+    this.account = account; this.act = act;
+    this.view = 'play'; this.found = null; this.busy = new Set();
+    for (const b of document.querySelectorAll('#home-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
+    $('play-bot').onclick = () => act.play('bot');
+    $('play-friend').onclick = () => act.play('online');
+
+    for (const f of document.querySelectorAll('.join-form')) {
+      const input = f.querySelector('input'), err = f.querySelector('.error');
+      input.value = store.get('7rb.name') || '';
+      f.onsubmit = (e) => { e.preventDefault(); this.submit(f, err, async () => {
+        const r = await account.register(input.value, store.get('7rb.flag') || 'blue');
+        if (!r.error) act.chime();
+        return r;
+      }); };
+    }
+    $('login-form').onsubmit = (e) => { e.preventDefault(); this.submit($('login-form'), $('login-error'), async () => {
+      const r = await account.login($('login-code').value);
+      if (!r.error) { $('login-code').value = ''; act.color(r.me.color); }
+      return r;
+    }); };
+
+    $('rename-form').onsubmit = (e) => { e.preventDefault(); this.submit($('rename-form'), $('rename-error'), async () => {
+      const r = await account.rename($('rename-input').value);
+      if (!r.error) { $('rename-input').value = account.me.name; this.showRename(); $('rename-ok').textContent = 'تغيّر اسمك'; setTimeout(() => { $('rename-ok').textContent = ''; }, 2500); }
+      return r;
+    }); };
+    $('rename-input').oninput = () => { $('rename-error').textContent = ''; this.showRename(); };
+
+    $('code-show').onclick = () => { this.codeOpen = !this.codeOpen; this.render(); };
+    $('code-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(account.code); $('code-copy').textContent = 'انتسخ'; } catch { this.codeOpen = true; this.render(); $('code-copy').textContent = 'انسخه بيدك'; }
+      setTimeout(() => { $('code-copy').textContent = 'نسخ'; }, 2000);
+    };
+    this.twice($('account-out'), 'متأكد؟ بدون الرمز ما ترجع', async () => { account.forget(); });
+    this.twice($('account-delete'), 'متأكد؟ ينحذف نهائياً', async () => { const r = await account.remove(); $('danger-error').textContent = r.error ? errorText(r.error) : ''; });
+
+    $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
+    $('search-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(this.searchTimer); this.search(); };
+    $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
+    $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
+    this.render();
+  }
+
+  async submit(form, err, run) {
+    const btn = form.querySelector('button');
+    if (btn.disabled) return;
+    btn.disabled = true; err.textContent = '';
+    const r = await run();
+    btn.disabled = false;
+    if (r.error) err.textContent = errorText(r.error);
+    this.render();
+  }
+
+  // زر خطير: أول ضغطة تسأل، والثانية تنفّذ
+  twice(btn, ask, run) {
+    const text = btn.textContent; let timer = 0;
+    const reset = () => { clearTimeout(timer); timer = 0; btn.textContent = text; btn.classList.remove('sure'); };
+    btn.onclick = () => {
+      if (timer) { reset(); run(); return; }
+      btn.textContent = ask; btn.classList.add('sure'); timer = setTimeout(reset, 4000);
+    };
+  }
+
+  show() { $('home').classList.remove('hidden'); this.render(); }
+  hide() { $('home').classList.add('hidden'); }
+  go(view) {
+    this.view = view; this.codeOpen = false;
+    this.render();
+    $('home-body').scrollTop = 0;
+  }
+
+  async search() {
+    const q = $('friend-search').value.trim();
+    if (q.length < 2) { this.found = null; this.renderFriends(); return; }
+    const r = await this.account.search(q);
+    if (q !== $('friend-search').value.trim()) return;
+    this.found = r.error ? { error: r.error } : r.players;
+    this.renderFriends();
+  }
+
+  // زر في سطر لاعب: ينقفل لين يرد السيرفر
+  button(id, label, run, cls = '') {
+    const b = el('button', `btn small ${cls}`, label);
+    b.disabled = this.busy.has(id);
+    b.onclick = async () => {
+      this.busy.add(id); this.render();
+      const r = await run();
+      this.busy.delete(id);
+      $('friends-error').textContent = r?.error ? errorText(r.error) : '';
+      this.render();
+    };
+    return b;
+  }
+
+  row(p, status, ...buttons) {
+    const li = el('li'), flag = el('i'), who = el('div'), name = el('b', '', p.name);
+    flag.style.background = hex(p.color);
+    who.append(name);
+    if (status) who.append(el('span', p.status && p.status !== 'offline' ? 'on' : '', status));
+    li.append(flag, who, ...buttons);
+    return li;
+  }
+
+  relation(p) {
+    const A = this.account;
+    if (A.friends.some((f) => f.id === p.id)) return 'friend';
+    if (A.sent.some((f) => f.id === p.id)) return 'sent';
+    if (A.requests.some((f) => f.id === p.id)) return 'incoming';
+    return null;
+  }
+
+  inviteButton(f) {
+    const room = this.act.room();
+    const sent = room && this.account.invited.find((i) => i.id === f.id && i.room === room);
+    if (sent && !sent.declined) return el('span', 'sent', 'انرسلت الدعوة');
+    return this.button(f.id, sent ? 'اعتذر، ادعُه ثاني' : 'ادعُ', () => this.act.invite(f), 'primary');
+  }
+
+  renderFriends() {
+    const A = this.account, list = $('friends-list'), found = $('search-results');
+    const section = (box, title, rows) => { if (!rows.length) return; if (title) box.append(el('h3', '', title)); const ul = el('ul', 'people'); ul.append(...rows); box.append(ul); };
+    found.replaceChildren(); list.replaceChildren();
+    if (A.state !== 'ready') return;
+    const searching = !!this.found;
+    list.classList.toggle('hidden', searching);
+    if (searching) {
+      if (this.found.error) found.append(el('p', 'note', errorText(this.found.error)));
+      else if (!this.found.length) found.append(el('p', 'note', 'ما لقينا لاعب بهالاسم. تأكد إنه سوّى حساب'));
+      else section(found, '', this.found.map((p) => {
+        const rel = this.relation(p);
+        return rel === 'friend' ? this.row(p, 'صديقك') : rel === 'sent' ? this.row(p, 'بانتظار موافقته')
+          : this.row(p, rel ? 'أرسل لك طلب' : '', this.button(p.id, rel ? 'اقبل' : 'أضف', () => A.addFriend(p.id), 'primary'));
+      }));
+      return;
+    }
+    section(list, 'طلبات جديدة', A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
+    const friends = [...A.friends].sort((a, b) => RANK[a.status] - RANK[b.status]);
+    section(list, A.requests.length ? 'أصدقائي' : '', friends.map((f) => {
+      if (this.editing) return this.row(f, STATUS[f.status], this.button(f.id, 'حذف', () => A.removeFriend(f.id), 'danger'));
+      return this.row(f, STATUS[f.status], ...(f.status === 'home' || f.status === 'room' ? [this.inviteButton(f)] : []));
+    }));
+    if (friends.length) {
+      const b = el('button', 'link', this.editing ? 'تم' : 'حذف صديق');
+      b.onclick = () => { this.editing = !this.editing; this.renderFriends(); };
+      list.append(b);
+    } else { this.editing = false; if (!A.requests.length) list.append(el('p', 'note', 'ما عندك أصدقاء للحين. ابحث عن اسم صديقك فوق وأضفه')); }
+    section(list, 'أرسلت لهم طلب', A.sent.map((p) => this.row(p, 'بانتظار موافقته', this.button(p.id, 'إلغاء', () => A.removeFriend(p.id)))));
+  }
+
+  // وأنت في غرفتك تنتظر: أصدقاءك المتصلين، تدعوهم بضغطة
+  renderRoomFriends() {
+    const box = $('room-friends'), on = this.account.friends.filter((f) => f.status === 'home' || f.status === 'room');
+    const show = !!this.act.room() && this.account.state === 'ready' && on.length > 0;
+    box.classList.toggle('hidden', !show);
+    box.replaceChildren();
+    if (!show) return;
+    const ul = el('ul', 'people'); ul.append(...on.map((f) => this.row(f, STATUS[f.status], this.inviteButton(f))));
+    box.append(el('h3', '', 'ادعُ صديق متصل'), ul);
+  }
+
+  renderInvite() {
+    const i = this.act.canJoin() ? this.account.invites[0] : null;
+    if (i && (!this.shown || this.shown.id !== i.id || this.shown.at !== i.at)) { $('invite-text').textContent = `${i.name} يدعوك تلعب معه`; this.act.chime(); }
+    this.shown = i || null;
+    $('invite').classList.toggle('hidden', !i);
+    document.title = i ? `${i.name} يدعوك | حرب القواعد 3D` : 'حرب القواعد 3D';
+  }
+
+  showRename() { $('rename-save').disabled = !this.account.me || $('rename-input').value.trim() === this.account.me.name; }
+
+  render() {
+    const A = this.account, s = A.state;
+    $('home').dataset.view = this.view;
+    $('home').dataset.account = s;
+    for (const b of document.querySelectorAll('#home-nav button')) b.setAttribute('aria-current', b.dataset.view === this.view ? 'page' : 'false');
+    const count = A.requests.length;
+    $('nav-count').textContent = count || ''; $('nav-count').classList.toggle('hidden', !count);
+    const online = A.friends.filter((f) => f.status !== 'offline').length;
+    $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
+    $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
+    $('me-flag').style.background = hex(store.get('7rb.flag'));
+    for (const e of document.querySelectorAll('.down-note')) e.classList.toggle('hidden', s !== 'down');
+    if (s === 'ready') {
+      if (this.loadedFor !== A.me.id) { this.loadedFor = A.me.id; $('rename-input').value = A.me.name; this.act.name(A.me.name); }
+      else if (this.nameWas !== A.me.name) this.act.name(A.me.name);
+      this.nameWas = A.me.name;
+      this.showRename();
+      $('account-code').textContent = this.codeOpen ? A.code : '••••-••••-••••-••••-••••';
+      $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
+    } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
+    this.renderFriends(); this.renderRoomFriends(); this.renderInvite();
+  }
+}
