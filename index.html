@@ -117,8 +117,13 @@
       <section class="view" data-is="play">
         <h1>حرب القواعد 3D</h1>
         <div class="plays">
-          <button id="play-bot" class="play main"><b>العب ضد البوت</b><span>ثلاث مستويات</span></button>
+          <button id="play-random" class="play main"><b>لعب عشوائي</b><span>ندوّر لك على خصم</span></button>
           <button id="play-friend" class="play"><b>العب مع صديق</b><span>افتح غرفة أو ادخل بكود</span></button>
+          <button id="play-bot" class="play"><b>ضد البوت</b><span>ثلاث مستويات</span></button>
+        </div>
+        <div id="career">
+          <p id="career-text"></p>
+          <ol id="rank-track" tabindex="0" aria-label="مسار الرتب"></ol>
         </div>
       </section>
       <section class="view sheet" data-is="account">
@@ -208,6 +213,18 @@
     <button id="invite-yes" class="btn primary">انضم</button><button id="invite-no" class="btn">ارفض</button>
   </div>
 
+  <!-- البحث عن خصم عشوائي -->
+  <div id="match" class="hidden" role="status">
+    <h2 id="match-title"></h2>
+    <div class="versus">
+      <div class="side"><div id="mine-reel" class="reel"></div><b id="mine-name"></b><span id="mine-rank"></span></div>
+      <strong>VS</strong>
+      <div class="side"><div id="foe-reel" class="reel"></div><b id="foe-name"></b><span id="foe-rank"></span></div>
+    </div>
+    <p id="match-time"></p>
+    <button id="match-cancel" class="btn">إلغاء</button>
+  </div>
+
   <!-- شاشة التجهيز -->
   <div id="setup" class="screen hidden">
     <div class="setup-card">
@@ -243,11 +260,14 @@
             <h4>الخصم</h4>
             <div id="setup-difficulty" class="seg"></div>
           </div>
+          <p id="random-hint" class="hint">الجولة 8 دقايق، والدفاع الآلي شغال للطرفين. إذا ما لقينا لاعب خلال 15 ثانية، تلعب ضد روبوت.</p>
+          <div id="rules-wrap">
           <h4>مدة الجولة</h4>
           <div class="vol minutes"><input type="range" id="setup-minutes" class="range" step="1" aria-label="مدة الجولة" /><b id="minutes-val"></b></div>
           <h4>الدفاع الآلي</h4>
           <label class="toggle"><input type="checkbox" id="setup-auto" checked /><span></span><b>شغال للطرفين</b></label>
           <p class="hint">إذا طفيته، تصد بنفسك من الرادار، والبوت بعد يصد بنفسه.</p>
+          </div>
           <label class="check setup-misc"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
         </div>
       </div>
@@ -299,6 +319,7 @@
       <h1 id="result-title"></h1>
       <p id="result-reason"></p>
       <figure id="result-words" class="hidden"><blockquote></blockquote><figcaption></figcaption></figure>
+      <div id="result-rank" class="hidden"><span class="badge-slot"></span><div><b></b><i><u></u></i><span></span></div></div>
       <div id="result-stats"></div>
       <p id="result-note" class="hidden"></p>
       <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">خروج من الغرفة</button></div>
