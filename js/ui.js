@@ -1,5 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
-import { GAME_RULES as R, TYPES, TYPE_INFO, fmtTime } from './rules.js';
+import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
 import { baseCenter, dist2D } from './layout.js';
@@ -79,6 +79,9 @@ export const uiScale = {
   },
 };
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+// الاسم يكتبه لاعب ثاني، فما ينعرض إلا كنص
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const UPG = {
@@ -609,6 +612,15 @@ export class SetupScreen {
     this.mode = 'bot';
     this.room = { state: 'idle' };
     this.waiting = false;
+    this.name = cleanName(store.get('7rb.name'));
+    this.color = this.savedColor();
+    this.peer = null; // الخصم في الغرفة: { name, color }
+    const nameEl = $('setup-name');
+    nameEl.value = this.name;
+    nameEl.oninput = () => {
+      this.name = cleanName(nameEl.value); store.set('7rb.name', this.name);
+      clearTimeout(this.nameTimer); this.nameTimer = setTimeout(() => this.online.meChanged(), 300);
+    };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
     $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.autoChanged($('setup-auto').checked); };
     $('setup-ready').onclick = () => this.ready();
@@ -624,7 +636,49 @@ export class SetupScreen {
     this.render();
   }
 
+  savedColor() { const c = store.get('7rb.flag'); return FLAG_COLORS.some((f) => f.id === c) ? c : 'blue'; }
+  peerName() { return this.peer?.name || 'صديقك'; }
+  // لون الخصم: صديقك واللي اختاره، أو البوت بلون غير لونك
+  foeColor() { return this.mode === 'online' && this.peer ? this.peer.color : this.color === 'red' ? 'blue' : 'red'; }
+  colorHex(id) { return FLAG_COLORS.find((f) => f.id === id).hex; }
+
+  setPeer(m) {
+    if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
+    this.peer = { name: cleanName(m.name), color: m.color };
+    // لو طلعتوا بنفس اللون، صاحب الغرفة يحتفظ بلونه والثاني ياخذ أول لون فاضي
+    if (this.color === m.color && this.room.role === 'guest') {
+      this.color = FLAG_COLORS.find((f) => f.id !== m.color).id;
+      this.online.meChanged();
+    }
+    this.online.colorsChanged();
+    this.render();
+  }
+
+  setFriendReady(on) { this.room.friendReady = on; this.render(); }
+
+  renderFlags() {
+    const box = $('setup-flag');
+    if (!box.childElementCount) for (const f of FLAG_COLORS) {
+      const b = h('button', 'flag');
+      b.type = 'button'; b.style.setProperty('--c', `#${f.hex.toString(16).padStart(6, '0')}`); b.setAttribute('role', 'radio');
+      b.onclick = () => {
+        this.color = f.id; store.set('7rb.flag', f.id);
+        this.online.meChanged(); this.online.colorsChanged(); this.render();
+      };
+      box.appendChild(b);
+    }
+    [...box.children].forEach((b, i) => {
+      const f = FLAG_COLORS[i], taken = !!this.peer && this.peer.color === f.id;
+      b.disabled = taken || this.waiting;
+      b.classList.toggle('taken', taken);
+      b.setAttribute('aria-checked', String(this.color === f.id));
+      b.title = taken ? `${f.name}: اختاره ${this.peerName()}` : f.name; b.setAttribute('aria-label', b.title);
+    });
+    $('setup-name').disabled = this.waiting;
+  }
+
   render() {
+    this.renderFlags();
     const modeSeg = $('setup-mode');
     modeSeg.innerHTML = '';
     for (const [k, v, sub] of [['bot', 'ضد البوت', 'تدريب ونقاط'], ['online', 'أونلاين مع صديق', 'غرفة بكود']]) {
@@ -680,8 +734,9 @@ export class SetupScreen {
       q.appendChild(b);
     }
     const readyBtn = $('setup-ready');
-    readyBtn.disabled = this.waiting || (online && this.room.state !== 'connected');
-    readyBtn.textContent = this.waiting ? 'جاهز ✓' : 'جاهز';
+    readyBtn.disabled = online && this.room.state !== 'connected';
+    readyBtn.textContent = this.waiting ? 'إلغاء الجاهزية' : 'جاهز';
+    readyBtn.classList.toggle('primary', !this.waiting);
     $('setup-error').textContent = this.validate() || '';
   }
 
@@ -700,7 +755,7 @@ export class SetupScreen {
       case 'connecting': html = 'نجهّز الغرفة…'; break;
       case 'waiting': html = `كود الغرفة: <b class="code">${r.code}</b><br>أرسله لصديقك، وبانتظاره يدخل…${local}`; break;
       case 'joining': html = `ندوّر على الغرفة ${r.code}…`; break;
-      case 'connected': html = `✅ ${r.role === 'host' ? 'صديقك دخل الغرفة' : 'دخلت الغرفة'} <b class="code">${r.code}</b>${this.waiting ? '<br>بانتظار صديقك يضغط جاهز…' : ''}${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
+      case 'connected': html = `✅ ${r.role === 'host' ? `${esc(this.peerName())} دخل الغرفة` : this.peer?.name ? `دخلت غرفة ${esc(this.peer.name)}` : 'دخلت الغرفة'} <b class="code">${r.code}</b>${r.friendReady ? `<br>${esc(this.peerName())} جاهز` : this.waiting ? `<br>بانتظار ${esc(this.peerName())} يضغط جاهز…` : ''}${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
       case 'error': html = `⚠ ${r.text}`; cls += ' err'; break;
     }
     if (r.text && r.state !== 'error') html += `<br><small>${r.text}</small>`;
@@ -710,6 +765,7 @@ export class SetupScreen {
 
   setRoom(room) {
     this.room = { ...this.room, ...room };
+    if (room.state !== 'connected' && this.peer) { this.peer = null; this.color = this.savedColor(); this.online.colorsChanged(); }
     if (room.state === 'error' || room.state === 'idle') { this.waiting = false; this.room = { state: room.state, text: room.text }; }
     this.render();
   }
@@ -731,7 +787,7 @@ export class SetupScreen {
   hide() { this.waiting = false; $('setup').classList.add('hidden'); }
 
   ready() {
-    if (this.waiting) return;
+    if (this.waiting) { this.waiting = false; this.online.unready(); this.render(); return; }
     const err = this.validate();
     if (err) { $('setup-error').textContent = err; this.audio.deny(); return; }
     if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-error').textContent = 'لازم صديقك يدخل الغرفة أول'; this.audio.deny(); return; }
@@ -748,7 +804,7 @@ export class SetupScreen {
 }
 
 // أونلاين: onLeave يطلعك من الغرفة، وonAgain يرجعك لها مع صديقك إذا لسه موجود
-export function showResult({ title, cls, reason, stats, onAgain, onLeave, friendHere }) {
+export function showResult({ title, cls, reason, stats, onAgain, onLeave, friendHere, friend }) {
   $('result').classList.remove('hidden');
   const t = $('result-title'); t.textContent = title; t.className = cls;
   $('result-reason').textContent = reason;
@@ -760,10 +816,10 @@ export function showResult({ title, cls, reason, stats, onAgain, onLeave, friend
   $('result-leave').onclick = close(onLeave || onAgain);
   $('result-leave').classList.toggle('hidden', !onLeave);
   $('result-again').classList.remove('hidden'); $('result-note').classList.add('hidden');
-  if (onLeave && !friendHere) friendLeftResult();
+  if (onLeave && !friendHere) friendLeftResult(friend);
 }
 
 // صديقك طلع وأنت في شاشة النتيجة، فما بقى إلا الخروج من الغرفة
-export function friendLeftResult() { $('result-again').classList.add('hidden'); $('result-note').classList.remove('hidden'); }
+export function friendLeftResult(name = 'صديقك') { $('result-again').classList.add('hidden'); $('result-note').textContent = `${name} طلع من الغرفة`; $('result-note').classList.remove('hidden'); }
 
 export { KIND_NAME, KIND_SHORT };
