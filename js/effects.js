@@ -147,6 +147,7 @@ export class Effects {
   setScale(h) { this.smoke.mat.uniforms.uScale.value = this.fire.mat.uniforms.uScale.value = h * 1.07; }
   setCamera(cam) { this.smoke.mat.uniforms.uSun.value.copy(SUN_DIR).transformDirection(cam.matrixWorldInverse); }
   reset() { this.emitters.clear(); this.later = []; this.deb = []; for (const s of this.scorch) s.visible = false; }
+  clear() { this.smoke.n = this.fire.n = 0; this.later = []; this.deb = []; }
   after(sec, fn) { this.later.push({ t: sec, fn }); }
 
   flash(pos, power = 40, life = 0.35) {
@@ -282,5 +283,7 @@ export class Effects {
     for (const s of this.lights) {
       if (s.life > 0) { s.life -= dt; s.l.intensity = Math.max(0, s.life / s.max) ** 1.5 * s.power * 45; } else s.l.intensity = 0;
     }
+    // ضوء يمسكه مشهد خاص (الفانوس داخل الخيمة)
+    if (this.hold) { const l = this.lights[3].l; l.position.copy(this.hold.pos); l.intensity = this.hold.power; }
   }
 }
