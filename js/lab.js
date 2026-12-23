@@ -7,7 +7,7 @@ import { GameState, LAUNCHER_OF } from './state.js';
 import { KINDS, ITEMS, cleanLook } from './base.js';
 import { starHeight } from './tents.js';
 import { MAPS } from './maps.js';
-import { canTest, testEnd } from './admin.js';
+import { canTest, testEnd, mode } from './admin.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -19,9 +19,9 @@ const FLAGS = {
 const SPEEDS = [[0, 'وقّف'], [0.3, 'بطيء'], [1, 'عادي'], [3, 'سريع']];
 
 export class Lab {
-  // full: من صفحة الأدمن، تبدأ وكل المساعدات شغالة. وإلا جولة عادية تحولت لتجربة بدون ما يتغير فيها شي
-  constructor(game, full) {
-    this.game = game; this.on = { sleep: full, foeGuard: true, myGuard: true, free: full, fast: full, god: full, reveal: false }; this.speed = 1; this.frozen = full; this.look = null; this.foeLook = null; this.queue = []; this.tab ||= 'fire'; this.goal = 'any';
+  // full: ميدان التجربة، والبوت نايم وكل المساعدات شغالة. open: وضع الأدمن، جولة طبيعية بفلوس وبناء بلا حدود. وإلا جولة عادية تحولت لتجربة
+  constructor(game, full, open) {
+    this.game = game; this.on = { sleep: full, foeGuard: true, myGuard: true, free: full || !!open, fast: full || !!open, god: full, reveal: false }; this.speed = 1; this.frozen = full; this.look = null; this.foeLook = null; this.queue = []; this.tab ||= 'fire'; this.goal = 'any';
     const S = this.S = game.state, base = GameState.prototype; S.tested = true;
     S.autoEngage = (side) => { if (this.on[side === 'player' ? 'myGuard' : 'foeGuard']) base.autoEngage.call(S, side); };
     S.impact = (p) => {
@@ -127,7 +127,7 @@ export class Lab {
 }
 // اللوحة في الجوال تاخذ مكان القوائم تحت، فالساحة تبقى باينة فوق
 function panel(open) { $('lab').hidden = !open; document.body.classList.toggle('lab-open', open); const c = window.game?.camera, W = innerWidth, H = innerHeight; if (!c) return; if (open && $('hud').classList.contains('port')) c.setViewOffset(W, H, 0, H * 0.24, W, H); else c.clearViewOffset(); }
-const g0 = (g) => cleanLook(g.account?.me?.base);
+const g0 = (g) => cleanLook((mode.live && mode.look) || g.account?.me?.base);
 
 // من صفحة الأدمن: جولة جاهزة بدون شاشة التجهيز
 export function openLab(game) {
@@ -135,6 +135,9 @@ export function openLab(game) {
   game.openSetup('bot'); U.hide(); game.newMatch(); game.random = null; game.lab = new Lab(game, true);
   game.begin({ platforms: [...U.platforms], general: U.general, difficulty: U.difficulty === 'training' ? 'field' : U.difficulty, autoDefense: true, minutes: R.DEFAULT_MINUTES, quality: U.quality }); game.lab?.render();
 }
+
+// وضع الأدمن شغال: أي جولة ضد البوت تبدأ بلا حدود وما تنحسب
+export function autoLab(game) { if (game.lab || !mode.live || !canTest(game)) return; game.lab = new Lab(game, false, true); game.hud.report('وضع الأدمن: كل شي بلا حدود، والجولة ما تنحسب', 'info'); }
 
 export function bindLab(game) {
   $('btn-lab').onclick = () => { panel($('lab').hidden); game.audio.click(); if (!$('lab').hidden) game.lab?.render(); };
