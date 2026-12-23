@@ -12,6 +12,11 @@ export function makeRng(seed = 12345) {
   };
 }
 
+export function cleanMinutes(m) {
+  const n = Math.round(Number(m));
+  return n > 0 ? Math.min(R.MAX_MINUTES, Math.max(R.MIN_MINUTES, n)) : R.DEFAULT_MINUTES;
+}
+
 const KIND_OF = { MISSILE_LAUNCHER: 'MISSILE', DRONE_PAD: 'DRONE' };
 const LAUNCHER_OF = { MISSILE: TYPES.MISSILE_LAUNCHER, DRONE: TYPES.DRONE_PAD };
 
@@ -91,8 +96,8 @@ export class GameState {
     this.incomeAcc = 0;
   }
 
-  setMinutes(m) { this.matchSeconds = (R.MATCH_MINUTES.includes(m) ? m : R.DEFAULT_MINUTES) * 60; }
-  get doubleAt() { return this.matchSeconds - R.DOUBLE_INCOME_LAST; }
+  setMinutes(m) { this.matchSeconds = cleanMinutes(m) * 60; }
+  get doubleAt() { return Math.max(this.matchSeconds - R.DOUBLE_INCOME_LAST, this.matchSeconds * 0.4); }
 
   emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
   drainEvents() { const e = this.events; this.events = []; return e; }

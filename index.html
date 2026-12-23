@@ -121,7 +121,7 @@
             <div id="setup-difficulty" class="seg"></div>
           </div>
           <h4>مدة الجولة</h4>
-          <div id="setup-minutes" class="seg"></div>
+          <div class="vol minutes"><input type="range" id="setup-minutes" class="range" step="1" aria-label="مدة الجولة" /><b id="minutes-val"></b></div>
           <h4>الدفاع الآلي</h4>
           <label class="toggle"><input type="checkbox" id="setup-auto" checked /><span></span><b>شغال للطرفين</b></label>
           <p class="hint">إذا طفيته، تصد بنفسك من الرادار، والبوت بعد يصد بنفسه.</p>
@@ -130,7 +130,7 @@
           <div class="setup-misc">
             <label class="check"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
             <span class="ui-size-wrap">حجم القوائم <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span><button class="btn small fs-btn" title="شاشة كاملة" aria-label="شاشة كاملة"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></span>
-            <span class="ui-size-wrap vol-row">مستوى الصوت <span class="vol"><input type="range" class="vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span></span>
+            <span class="ui-size-wrap vol-row">مستوى الصوت <span class="vol"><input type="range" class="range vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span></span>
             <button id="btn-audio-test" class="btn ghost small">🔊 اختبار الصوت</button>
           </div>
         </div>
@@ -148,7 +148,7 @@
       <p><span id="income"></span><br><span id="phase-label"></span></p>
       <button id="btn-resume" class="btn primary">كمّل اللعب</button>
       <button id="btn-mute" class="btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="snd-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off-line" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>كتم الصوت</span></button>
-      <div class="menu-size">مستوى الصوت <span class="vol"><input type="range" class="vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span></div>
+      <div class="menu-size">مستوى الصوت <span class="vol"><input type="range" class="range vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span></div>
       <button id="btn-feed" class="btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12.5h5"/><path class="off-line" d="M3 3l18 18"/></svg><span>إخفاء الرسائل</span></button>
       <button class="btn fs-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>شاشة كاملة</span></button>
       <div class="menu-size">حجم القوائم <span class="ui-size"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></div>

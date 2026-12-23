@@ -362,12 +362,13 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 /* شريط مستوى الصوت */
 .vol { display: inline-flex; align-items: center; gap: 10px; direction: ltr; flex: 1; min-width: 0; max-width: 220px; }
 .vol-row { flex: 1 1 100%; } .menu-size { gap: 14px; }
-.vol-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 80px; height: 40px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
-.vol-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--v, 80%), rgba(255, 255, 255, .2) var(--v, 80%)); }
-.vol-range::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); } .vol-range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
-.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #f3f5f4; }
-.vol-range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #f3f5f4; }
-.vol-range:focus-visible { outline: 2px solid #fff; outline-offset: -6px; border-radius: 8px; }
-#setup-minutes button:disabled:not(.on) { opacity: .4; } #setup-minutes button:disabled { cursor: not-allowed; }
+.range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 80px; height: 40px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--v, 80%), rgba(255, 255, 255, .2) var(--v, 80%)); }
+.range::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); } .range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #f3f5f4; }
+.range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #f3f5f4; }
+.range:focus-visible { outline: 2px solid #fff; outline-offset: -6px; border-radius: 8px; }
+.minutes { display: flex; max-width: none; } #minutes-val { min-width: 74px; text-align: right; direction: rtl; font-size: 15px; }
+.range:disabled { opacity: .45; cursor: not-allowed; }
 /* زر جاهز ثابت تحت، حتى لو الصفحة أطول من الشاشة */
 @media (min-width: 701px) { .setup-foot { position: sticky; margin: 0 -26px; padding: 8px 0 14px; background: #0a0e0c; } .setup-card { padding-bottom: 8px; } .setup-foot { bottom: -8px; } .error { margin-top: 4px; } }

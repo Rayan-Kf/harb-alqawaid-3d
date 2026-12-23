@@ -980,7 +980,7 @@ class Game {
         break;
       case 'double_income':
         this.audio.horn();
-        H.report('⚡ آخر 3 دقايق: الدخل مضاعف!', 'warn');
+        H.report('⚡ الدخل صار مضاعف!', 'warn');
         break;
       case 'game_over': this.onGameOver(e); break;
     }

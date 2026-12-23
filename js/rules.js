@@ -41,9 +41,9 @@ export const TYPE_INFO = {
 };
 
 export const GAME_RULES = {
-  MATCH_MINUTES: [5, 8, 12, 15], // مدد الجولة اللي يختار منها اللاعب
+  MIN_MINUTES: 1, MAX_MINUTES: 30, // اللاعب يختار أي مدة بينهم
   DEFAULT_MINUTES: 8,
-  DOUBLE_INCOME_LAST: 180,      // آخر 3 دقايق الدخل مضاعف، مهما كانت المدة
+  DOUBLE_INCOME_LAST: 180,      // آخر 3 دقايق الدخل مضاعف، وفي الجولات القصيرة يبدأ أبدر شوي
   BATTLEFIELD_KM: 260,
 
   SLOTS: 6,                     // خانات القاعدة

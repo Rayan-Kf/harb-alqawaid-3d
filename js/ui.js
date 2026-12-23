@@ -3,6 +3,7 @@ import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules
 import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
 import { baseCenter, dist2D } from './layout.js';
+import { cleanMinutes } from './state.js';
 
 const $ = (id) => document.getElementById(id);
 // التخزين المحلي ممكن يكون مقفل في بعض المتصفحات، فنحميه
@@ -637,6 +638,10 @@ export class SetupScreen {
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
     this.minutes = this.savedMinutes();
+    const mins = $('setup-minutes');
+    mins.min = R.MIN_MINUTES; mins.max = R.MAX_MINUTES;
+    mins.oninput = () => { this.minutes = cleanMinutes(mins.value); this.showMinutes(); };
+    mins.onchange = () => { store.set('7rb.minutes', this.minutes); if (this.mode === 'online' && this.room.role === 'host') this.online.roomChanged(); };
     $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.roomChanged(); };
     $('setup-ready').onclick = () => this.ready();
     $('btn-audio-test').onclick = () => { this.audio.unlock(); game.hud.setMute(false); this.audio.testChime(); };
@@ -741,17 +746,8 @@ export class SetupScreen {
       b.onclick = () => { this.difficulty = k; this.render(); };
       diff.appendChild(b);
     }
-    const mins = $('setup-minutes'), locked = this.waiting || (online && this.room.role === 'guest' && this.room.state === 'connected');
-    mins.innerHTML = '';
-    for (const m of R.MATCH_MINUTES) {
-      const b = h('button', m === this.minutes ? 'on' : '', `${m} ${m <= 10 ? 'دقايق' : 'دقيقة'}`);
-      b.disabled = locked;
-      b.onclick = () => {
-        this.minutes = m; store.set('7rb.minutes', m); this.render();
-        if (online && this.room.role === 'host') this.online.roomChanged();
-      };
-      mins.appendChild(b);
-    }
+    $('setup-minutes').disabled = this.waiting || (online && this.room.role === 'guest' && this.room.state === 'connected');
+    this.showMinutes();
     const q = $('setup-quality');
     q.innerHTML = '';
     for (const [k, v] of [['high', 'عالية'], ['medium', 'متوسطة'], ['low', 'منخفضة']]) {
@@ -823,9 +819,15 @@ export class SetupScreen {
     if (room.state === 'error' || room.state === 'idle') { this.waiting = false; this.room = { state: room.state, text: room.text }; }
     this.render();
   }
-  savedMinutes() { const m = Number(store.get('7rb.minutes')); return R.MATCH_MINUTES.includes(m) ? m : R.DEFAULT_MINUTES; }
+  savedMinutes() { return cleanMinutes(store.get('7rb.minutes')); }
+  showMinutes() {
+    const m = this.minutes, e = $('setup-minutes');
+    e.value = m; e.style.setProperty('--v', `${((m - R.MIN_MINUTES) / (R.MAX_MINUTES - R.MIN_MINUTES)) * 100}%`);
+    $('minutes-val').textContent = m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : `${m} ${m <= 10 ? 'دقايق' : 'دقيقة'}`;
+    e.setAttribute('aria-valuetext', $('minutes-val').textContent);
+  }
   // الضيف: إعدادات الجولة يحددها صاحب الغرفة
-  setRoomRules(m) { $('setup-auto').checked = !!m.autoDefense; if (R.MATCH_MINUTES.includes(m.minutes)) this.minutes = m.minutes; this.render(); }
+  setRoomRules(m) { $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.render(); }
   autoValue() { return $('setup-auto').checked; }
 
   validate() {
