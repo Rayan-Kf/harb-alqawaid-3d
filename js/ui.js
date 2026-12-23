@@ -1,6 +1,6 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
 import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
-import { cleanFlag, cleanLine, flagPicture, MAX_WIN } from './flag.js';
+import { cleanFlag, cleanLine, isCustom, flagPicture, MAX_WIN } from './flag.js';
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
@@ -638,7 +638,7 @@ export class SetupScreen {
     const nameEl = $('setup-name');
     nameEl.value = this.name;
     nameEl.oninput = () => {
-      this.name = cleanName(nameEl.value); store.set('7rb.name', this.name); this.renderPlayers();
+      this.name = cleanName(nameEl.value); store.set('7rb.name', this.name); this.renderPlayers(); this.renderTent();
       clearTimeout(this.nameTimer); this.nameTimer = setTimeout(() => this.online.meChanged(), 300);
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
@@ -662,9 +662,9 @@ export class SetupScreen {
   }
 
   // العلم المرسوم ورسالة الفوز
-  setLook({ flag, win }) { this.flag = { ...cleanFlag(flag), bg: this.savedColor() }; this.win = cleanLine(win, MAX_WIN); }
+  setLook({ flag, win }) { this.flag = cleanFlag(flag); if (!isCustom(this.flag.bg)) this.flag.bg = this.savedColor(); this.win = cleanLine(win, MAX_WIN); }
   saveLook() {
-    this.flag.bg = this.savedColor();
+    if (!isCustom(this.flag.bg)) this.flag.bg = this.savedColor();
     store.set('7rb.flagart', JSON.stringify(this.flag)); store.set('7rb.win', this.win);
     this.online.meChanged(); this.online.colorsChanged(); this.renderPlayers();
   }
@@ -691,15 +691,21 @@ export class SetupScreen {
   setFriendReady(on) { this.room.friendReady = on; this.render(); }
 
   pickColor(id) {
-    this.color = id; store.set('7rb.flag', id);
+    this.color = id; store.set('7rb.flag', id); this.flag.bg = id;
     this.saveLook(); this.online.colorPicked(id); this.render();
   }
 
   // اسم الحساب. بدون حساب يكتبه بيده
+  // «الملازم ريان». بدون حساب ما فيه رتبة فيطلع الاسم بس
+  title(name, points) { return name && points != null ? `ال${RANKS[rankIndex(points)].name} ${name}` : name || ''; }
+  myTitle() { return this.title(this.name, this.online.myPoints()); }
+  foeTitle() { const f = this.foe(); return (f && this.title(f.name, f.robot ? null : f.points)) || 'العدو'; }
+  renderTent() { const t = this.myTitle(); $('my-tent').textContent = t ? `خيمة ${t}` : 'خيمتك'; }
+
   setAccountName(name) {
     $('setup-name-row').classList.toggle('hidden', !!name);
     if (name) { this.name = cleanName(name); store.set('7rb.name', this.name); $('setup-name').value = this.name; }
-    this.online.meChanged(); this.renderPlayers();
+    this.online.meChanged(); this.renderPlayers(); this.renderTent();
   }
 
   renderFlags() {
@@ -714,7 +720,7 @@ export class SetupScreen {
         const f = FLAG_COLORS[i], taken = !!this.peer && this.peer.color === f.id;
         b.disabled = taken || this.waiting;
         b.classList.toggle('taken', taken);
-        b.setAttribute('aria-checked', String(this.color === f.id));
+        b.setAttribute('aria-checked', String(box.id === 'account-flag' ? this.flag.bg === f.id : this.color === f.id));
         b.title = taken ? `${f.name}: اختاره ${this.peerName()}` : f.name; b.setAttribute('aria-label', b.title);
       });
     }
@@ -722,7 +728,7 @@ export class SetupScreen {
   }
 
   render() {
-    this.renderFlags();
+    this.renderFlags(); this.renderTent();
     const online = this.mode === 'online';
     const random = this.mode === 'random';
     $('setup-title').textContent = online ? 'مع صديق' : random ? 'لعب عشوائي' : 'ضد البوت';
