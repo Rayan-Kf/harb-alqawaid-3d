@@ -92,6 +92,17 @@ export class TacticalAudio {
     // حصى وشظايا تطيح
     for (let i = 0; i < 9 * big; i++) setTimeout(() => this.noiseBurst({ dur: 0.04 + Math.random() * 0.05, freq: 1400 + Math.random() * 3500, freqEnd: 700, type: 'bandpass', q: 3, gain: 0.1, out }), 450 + Math.random() * 1500);
   }
+  // من داخل الخيمة: صفير الصاروخ يقرب ويعلى، ثم الانفجار فوق راسك، وبعده طنين ونبض يبطى لين يوقف
+  incoming(sec) {
+    if (!this.ctx) return;
+    this.tone({ freq: 1500, freqEnd: 420, dur: sec + 0.05, type: 'sawtooth', gain: 0.1, attack: sec * 0.9 });
+    this.noiseBurst({ dur: sec + 0.1, freq: 500, freqEnd: 3800, type: 'bandpass', q: 0.8, gain: 0.7, attack: sec * 0.92, out: this.sfx });
+  }
+  dying() {
+    this.tone({ freq: 3900, dur: 4.6, gain: 0.11, attack: 0.05, hold: 1.5, delay: 0.25 });
+    this.tone({ freq: 5850, dur: 3.2, gain: 0.03, attack: 0.05, delay: 0.25 });
+    for (const [at, g] of [[1.5, 0.9], [2.25, 0.85], [3.15, 0.7], [4.3, 0.5]]) for (const [d, k] of [[0, 1], [0.2, 0.7]]) this.tone({ freq: 62, freqEnd: 34, dur: 0.24, gain: g * k, attack: 0.008, delay: at + d });
+  }
   airBurst(dist = 0.5) {
     const out = this.place(dist, 0.9); if (!out) return;
     this.noiseBurst({ dur: 0.05, freq: 7000, freqEnd: 3000, type: 'highpass', gain: 0.6, attack: 0.001, out });
