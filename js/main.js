@@ -424,7 +424,7 @@ class Game {
 
   bindInput() {
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
       if (!e.repeat && !e.metaKey && !e.ctrlKey && (e.key === 'p' || e.key === 'ح')) { this.setMenu($('paused').classList.contains('hidden')); return; }
       if (!$('paused').classList.contains('hidden')) { if (e.key !== 'Escape') return; if ($('confirm').classList.contains('hidden')) this.setMenu(false); else $('confirm').classList.add('hidden'); return; }
       if (e.key === 'Escape') { this.closeSatellite(); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); return; }
