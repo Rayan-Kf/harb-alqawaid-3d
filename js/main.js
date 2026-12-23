@@ -22,8 +22,8 @@ import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
 import { drawFlag, loadFonts, flagHex, flagBg } from './flag.js';
-import { testEnd, canTest } from './admin.js';
-import { openLab, bindLab } from './lab.js';
+import { testEnd, canTest, mode } from './admin.js';
+import { openLab, bindLab, autoLab } from './lab.js';
 import { hear } from './hear.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
@@ -109,7 +109,7 @@ class Game {
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
       lab: () => openLab(this), testEnd: (won) => testEnd(this, won),
-      shop: { snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
+      modeChanged: () => this.applyColors(), shop: { wore: () => this.applyColors(), snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -318,7 +318,7 @@ class Game {
   sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points, base: this.myLook() }); } }
 
   // شكل قاعدتي اللي مركّبه من المتجر
-  myLook() { return this.lab?.look || cleanLook(this.account?.me?.base); }
+  myLook() { return this.lab?.look || cleanLook((mode.live && this.mode === 'bot' && mode.look) || this.account?.me?.base); }
   myHex() { const U = this.setupScreen; return flagHex(flagBg(U.flag, U.color)); }
 
   // العلم وخطوط الأسلحة بلون كل لاعب
@@ -470,7 +470,7 @@ class Game {
   }
 
   begin(cfg) {
-    this.audio.unlock();
+    this.audio.unlock(); autoLab(this);
     this.applyQuality(cfg.quality); this.useMap(this.random ? ANY : this.setupScreen.map);
     const S = this.state;
     S.autoDefense = cfg.autoDefense;
