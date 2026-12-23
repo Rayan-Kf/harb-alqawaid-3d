@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
+import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
 const BOOM = 1.25, CLOSED = 6.0;          // ثواني: متى ينفجر، ومتى تتسكر العيون
 export const DEATH_SECONDS = 8;           // بعدها تطلع النتيجة، وبينهم سواد
@@ -89,26 +90,6 @@ class Cloth {
   sync() { this.attr.needsUpdate = true; this.geo.computeVertexNormals(); }
 }
 
-// رذاذ دم على النظر: نقاط متناثرة من جهة الضربة وقطرات تسيل، والوسط يبقى مفتوح
-function splatter() {
-  const c = document.createElement('canvas'), w = c.width = Math.round(window.innerWidth / 1.5), h = c.height = Math.round(window.innerHeight / 1.5), g = c.getContext('2d'), u = Math.min(w, h) / 100;
-  c.className = 'death-blood';
-  const drop = (x, y, r) => {
-    const f = g.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r); f.addColorStop(0, 'rgba(150,16,12,.95)'); f.addColorStop(0.7, 'rgba(98,6,6,.93)'); f.addColorStop(1, 'rgba(62,2,3,.9)');
-    g.fillStyle = f; g.beginPath(); for (let n = 0; n <= 14; n++) { const a = (n / 14) * 6.283, q = r * (0.95 + Math.sin((n % 14) * 1.35 + x) * 0.07); g[n ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill();
-  };
-  for (const [cx, cy, n, far] of [[0.86, 0.14, 46, 34], [0.1, 0.3, 26, 24], [0.62, 0.95, 22, 26]]) {
-    const X = cx * w, Y = cy * h, dir = Math.atan2(h / 2 - Y, w / 2 - X);
-    for (let i = 0; i < n; i++) {
-      const a = dir + rnd(1.5), d = Math.random() ** 1.5 * far * u, r = (0.25 + Math.random() ** 4 * 3.6) * u * (1 - d / (far * u) * 0.5), x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d;
-      drop(x, y, r);
-      if (r > 1.3 * u && Math.random() < 0.6) { const l = (4 + Math.random() * 13) * u, b = r * 0.32; g.fillStyle = 'rgba(98,6,6,.88)'; g.beginPath(); g.moveTo(x - b, y); g.quadraticCurveTo(x - b * 0.5, y + l * 0.6, x - b * 0.7, y + l); g.arc(x, y + l, b * 0.8, Math.PI, 0, true); g.quadraticCurveTo(x + b * 0.5, y + l * 0.6, x + b, y); g.fill(); }
-      else if (r < 0.8 * u) { g.strokeStyle = 'rgba(98,6,6,.8)'; g.lineWidth = r * 0.9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r * 4, y + Math.sin(a) * r * 4); g.stroke(); }
-    }
-  }
-  return c;
-}
-
 // scene مشهد اللعبة، pos مكان الخيمة، flag يرسم علم اللاعب. frame تنادى كل لقطة، وdone لما تتسكر العيون
 export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, frame, done }) {
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
@@ -156,13 +137,33 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   effects.hold = { pos: glow, power: 0 };
 
   const flash = document.createElement('div'), eyes = document.createElement('div'), lids = [document.createElement('i'), document.createElement('i')];
-  const blood = splatter(); document.body.append(blood);
+  // الدم يطرطش على كل شي حولك ويبقى مكانه: القماش والواجهة والأرض والأغراض
+  const cut = { value: DRY }, poolCut = { value: DRY }, U = 0.22, slope = Math.hypot(HALF, RIDGE - EAVE) + EAVE, deep = BACK - FRONT, up = -Math.PI / 2;
+  const stain = (geo, parent, map, c = cut, rough) => { const m = new THREE.Mesh(geo, own(bloodMaterial(own(map), c, rough))); m.frustumCulled = false; m.renderOrder = 2; parent.add(m); return m; };
+  const face = (parent, w, h, sprays, place) => { const m = stain(own(new THREE.PlaneGeometry(w, h)), parent, splatMap(w, h, sprays, 220)); place(m); return m; };
+  sheets.forEach((s, n) => {
+    // u من القمة للأرض، وv على طول الخيمة، وأعلى الصورة ورا
+    const y = (z) => BACK - z, map = splatMap(slope, deep, n ? [[2.6, y(1.7), up, 1.1, 150, 2.6, 1.3], [1.3, y(0.4), 2.6, 1.2, 110, 1.9, 1], [4.6, y(0.6), 0.6, 1.3, 90, 1.5, 1], [1.8, y(3.4), 1.6, 1.4, 70, 1.6, 1]] : [[2.2, y(1.5), up + 0.5, 1.2, 170, 2.8, 1.35], [3.6, y(0.2), 0.4, 1.3, 120, 2, 1.1], [1.1, y(2.7), 2.8, 1.3, 90, 1.7, 1], [4.9, y(2.2), 0.2, 1.3, 80, 1.4, 1]], 110);
+    map.repeat.set(1 / (slope * U), 1 / (deep * U)); map.offset.set(0, -FRONT / deep); stain(s.geo, root, map);
+  });
+  { const map = splatMap(HALF * 2, RIDGE, [[1.7, 2.3, -0.5, 1, 110, 1.9, 1], [5, 2.2, up, 1.2, 100, 1.8, 1]], 130); map.repeat.set(1 / (HALF * 2 * U), 1 / (RIDGE * U)); map.offset.set(0.5, 0); stain(front.geometry, front, map); }
+  const flat = (x, y, z) => (m) => { m.rotation.x = up; m.position.set(x, y, z); };
+  face(root, 6, 7, [[3, 5.4, up, 0.75, 260, 4.4, 1.3], [2, 4.4, up - 0.6, 0.9, 130, 2.4, 1.2], [4.2, 4.2, up + 0.5, 0.9, 130, 2.6, 1.1], [1.6, 5.6, 2.8, 1.2, 80, 1.5, 1.2]], flat(-0.3, 0.075, -0.6));
+  const [desk, , , radio, , box1, box2, box3, cot] = bodies.map((b) => b.m);
+  face(desk, 2.5, 1.25, [[1.5, 1.25, up, 0.9, 150, 1.5, 1], [0.5, 1.2, up + 0.4, 0.8, 60, 1.1, 0.8]], flat(0, 0.045, 0));
+  face(desk, 2.4, 0.8, [[1.2, 0.1, 1.6, 1.2, 60, 0.8, 0.7]], (m) => m.position.set(0, -0.44, 0.56));
+  face(map, 1.35, 0.84, [[0.9, 0.84, up, 0.9, 80, 1, 0.7]], (m) => { m.position.z = 0.004; });
+  face(radio, 0.5, 0.34, [[0.3, 0.2, 0, 3, 40, 0.3, 0.4]], (m) => { m.position.z = 0.2; });
+  for (const b of [box1, box2, box3]) face(b, 1.05, 0.7, [[0.5, 0.3, up, 1.6, 90, 0.8, 0.9]], (m) => { m.position.z = 0.4; });
+  face(cot, 0.85, 2.1, [[0.3, 1.2, up, 1.1, 110, 1.3, 1]], flat(0, 0.056, 0));
+  const pool = stain(own(new THREE.PlaneGeometry(2.3, 2.3)), root, poolMap(), poolCut, 0.45); flat(-1.25, 0.082, 1.75)(pool);
+  const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
   audio.incoming(BOOM);
 
   const t0 = performance.now(), head = V(0.35, 1.72, 2.5), look = V(0, 0, 0), world = (v) => root.localToWorld(v.clone()), last = { t: 0 };
   let boomed = false, finished = false, gone = false;
-  const BLINK = [[0, 0], [3.3, 0], [3.65, 0.75], [4.0, 0.2], [4.6, 0.28], [4.95, 0.9], [5.3, 0.45], [CLOSED, 1], [99, 1]], BLUR = [[0, 0], [BOOM, 0], [BOOM + 0.1, 7], [2.3, 9], [3.1, 2], [3.8, 7], [4.5, 3], [5.4, 10], [CLOSED, 14], [99, 14]];
+  const BLINK = [[0, 0], [3.3, 0], [3.65, 0.75], [4.0, 0.2], [4.6, 0.28], [4.95, 0.9], [5.3, 0.45], [CLOSED, 1], [99, 1]], BLUR = [[0, 0], [BOOM, 0], [BOOM + 0.1, 6], [2.0, 5], [2.9, 1], [3.8, 5], [4.5, 2], [5.4, 10], [CLOSED, 14], [99, 14]];
   const curve = (list, t) => { const n = list.findIndex((p) => p[0] > t), [a, x] = list[n - 1], [b, y] = list[n]; return x + (y - x) * smooth(a, b, t); };
 
   function boom() {
@@ -172,8 +173,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
       const d = b.m.position.clone().sub(HIT), l = d.length();
       b.v.copy(d).multiplyScalar((7 * b.push) / (l * l * 0.35 + 1)); b.v.y = Math.abs(b.v.y) * 0.25 + 1.6 * b.push; b.w.set(rnd(3), rnd(2), rnd(3)).multiplyScalar(b.push);
     }
-    const face = world(V(head.x, head.y - 0.1, head.z - 0.75));
-    for (let n = 0; n < 46; n++) effects.smoke.emit({ x: face.x + rnd(0.2), y: face.y + rnd(0.2), z: face.z, vx: rnd(2.2), vy: rnd(1.4) + 0.8, vz: -1 - Math.random() * 2.6, life: 0.5 + Math.random() * 0.7, size: 0.035 + Math.random() * 0.06, color: [0.24, 0.008, 0.006], grav: 8, drag: 0.3 });
+    drops.burst(V(head.x, head.y - 0.25, head.z - 0.45), V(-0.15, 0.25, -1), 300, 4.2); drops.burst(V(head.x - 0.2, 1.1, head.z - 0.3), V(-0.6, 0.5, -0.5), 120, 2.6);
     for (const p of sheetsOfPaper) p.v.set(rnd(2.6), 1.5 + Math.random() * 3.2, 0.6 + rnd(2.4));
     const h = world(HIT);
     effects.flash(h, 26, 0.5);
@@ -224,17 +224,18 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     look.set(-0.35 + 1.75 * up, 1.15 + 1.75 * up, -2.6 + 0.9 * up).lerp(V(-0.9, 0.95, -7), smooth(0.1, 1.1, q));
     cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 1.05 + Math.sin(t * 1.7) * 0.012 + thud * 0.4);
 
-    blood.style.opacity = q < 0.05 ? 0 : 0.92 * (1 - smooth(4.8, CLOSED, t) * 0.5); blood.style.transform = `translateY(${(smooth(0.1, 5, q) * 2.2).toFixed(2)}%)`;
+    // ينرش لحظة الضربة، والبركة تتوسع بعد ما تطيح
+    if (q >= 0) { cut.value = DRY - (DRY - WET) * smooth(0.02, 0.42, q); poolCut.value = q < 1 ? DRY : 1 - 0.68 * smooth(1, 5.4, q) ** 0.65; if (dt > 0) drops.step(dt); }
     flash.style.opacity = q < 0 ? 0 : Math.max(0, q < 0.07 ? 1 : 0.9 * (1 - (q - 0.07) / 0.6) ** 2 * (q < 0.67));
     if (blur) view.style.filter = q < 0 ? '' : `blur(${curve(BLUR, t).toFixed(1)}px) saturate(${(1 - smooth(BOOM, CLOSED, t) * 0.7).toFixed(2)})`;
     const v = curve(BLINK, t); lids.forEach((e, n) => { e.style.transform = `translateY(${(n ? 1 : -1) * (1 - v) * 100}%)`; });
-    eyes.style.backgroundColor = `rgba(${40 * (1 - smooth(4, CLOSED, t))},0,0,${q < 0 ? 0 : 0.18 + 0.3 * smooth(2, CLOSED, t)})`;
-    if (t > CLOSED + 0.3) { finished = true; blood.remove(); clean(); done(); return false; }
+    eyes.style.backgroundColor = `rgba(${40 * (1 - smooth(4, CLOSED, t))},0,0,${q < 0 ? 0 : 0.1 + 0.28 * smooth(2.6, CLOSED, t)})`;
+    if (t > CLOSED + 0.3) { finished = true; clean(); done(); return false; }
     return true;
   });
 
   // تنظيف: لو بدت جولة جديدة قبل ما يخلص. وfade بعد ما تطلع النتيجة ينفتح السواد على القاعدة المحروقة
-  const stop = () => { clean(); eyes.remove(); blood.remove(); };
-  stop.fade = () => { clean(); blood.remove(); if (!finished) done(); finished = true; eyes.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1800, delay: 500, fill: 'both' }).finished.then(() => eyes.remove()).catch(() => {}); };
+  const stop = () => { clean(); eyes.remove(); };
+  stop.fade = () => { clean(); if (!finished) done(); finished = true; eyes.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1800, delay: 500, fill: 'both' }).finished.then(() => eyes.remove()).catch(() => {}); };
   return stop;
 }
