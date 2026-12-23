@@ -329,7 +329,6 @@ class Game {
     this.snapTimer = 0; this.outbox = [];
     this.countdown(['3', '2', '1', 'ابدأ!'], () => {
       if (this.mode === 'host') S.startBattle();
-      this.audio.startMusic();
       this.hud.report(`المعركة بدأت ضد ${esc(this.setupScreen.peerName())}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
     });
   }
@@ -350,7 +349,6 @@ class Game {
     this.director.playIntro(4);
     this.countdown(['3', '2', '1', 'ابدأ!'], () => {
       S.startBattle();
-      this.audio.startMusic();
       this.hud.report(`المعركة بدأت ضد بوت ${R.BOT[cfg.difficulty].name}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
     });
   }
@@ -583,8 +581,7 @@ class Game {
     this.director.update(dt);
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
     this.updateSatellite();
-    this.audio.tickMusic();
-    this.audio.setDrones(S.projectiles.filter((p) => p.kind === 'DRONE' && p.state === 'flying').reduce((m, p) => Math.max(m, 1 - this.audioDist(p.pos) * 1.7), 0));
+    this.audio.approach(this.nearby(dt));
     this.camera.updateMatrixWorld(); this.effects.setCamera(this.camera);
     if (this.post) this.post.render(dt, this.t); else this.renderer.render(this.scene, this.camera);
     this.renderSatellite();
@@ -634,6 +631,26 @@ class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     if (this.post) this.post.setSize(window.innerWidth, window.innerHeight, this.ratio);
     this.effects.setScale(window.innerHeight * this.ratio);
+  }
+
+  // الأسلحة اللي تنسمع: سلاح العدو كل ما قرب من هدفه عندك، وأي سلاح قريب من الكاميرا
+  nearby(dt) {
+    const S = this.state, HEAR = { MISSILE: 115, DRONE: 80, JET: 150, BOMB: 45 }, c = this.camera.position, old = this.heard || new Map(), out = [];
+    this.heard = new Map();
+    if (S.phase !== 'battle' || dt <= 0) return out;
+    for (const p of S.projectiles) {
+      if (p.state !== 'flying') continue;
+      const cam = Math.hypot(p.pos.x - c.x, p.pos.y - c.y, p.pos.z - c.z);
+      const goal = p.owner === 'enemy' ? Math.hypot(p.pos.x - p.to.x, p.pos.y - p.to.y, p.pos.z - p.to.z) : 1e9;
+      const byBase = 1 - goal / HEAR[p.kind], byCam = (1 - cam / 95) * 0.9, d = byBase >= byCam ? goal : cam;
+      const was = old.get(p.id), speed = was && was.base === (byBase >= byCam) ? (was.d - d) / dt : 0;
+      this.heard.set(p.id, { d, base: byBase >= byCam });
+      const near = Math.max(byBase, byCam);
+      if (near <= 0) continue;
+      this.audioDist(p.pos);
+      out.push({ id: p.id, kind: p.kind, near: Math.min(1, near), speed, pan: this.audio.pan });
+    }
+    return out;
   }
 
   audioDist(pos) {
@@ -869,7 +886,7 @@ class Game {
         const l = Math.hypot(dir.x, dir.z) || 1;
         this.effects.launchBurst(p.from, p.kind === 'JET' ? { x: 1, z: 0 } : { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
         if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake(0.7);
-        const d = this.audioDist(p.from);
+        const d = this.audioDist(p.from) * (p.owner === 'player' ? 0.45 : 0.9);
         if (p.kind === 'MISSILE') this.audio.launchMissile(d); else if (p.kind === 'JET') this.audio.launchJet(d); else this.audio.launchDrone(d);
         if (p.owner === 'player') {
           if (p.kind === 'JET') H.report(`✈ الطيارة أقلعت باتجاه ${this.targetName('enemy', p.target)}`, 'info');
@@ -912,7 +929,7 @@ class Game {
       case 'intercept_launch': {
         const pos = e.itc.from;
         this.effects.launchBurst(pos, { x: 0, z: 0 }, 0.9);
-        this.audio.launchInterceptor(this.audioDist(pos));
+        this.audio.launchInterceptor(this.audioDist(pos) * (e.itc.owner === 'player' ? 0.5 : 0.9));
         break;
       }
       case 'intercept_hit': {
@@ -958,7 +975,7 @@ class Game {
         if (e.side === 'player') H.report('🧱 توسّعت القاعدة، صار عندك خانة سابعة', 'good');
         break;
       case 'double_income':
-        this.audio.horn(); this.audio.intensifyMusic();
+        this.audio.horn();
         H.report('⚡ آخر 3 دقايق: الدخل مضاعف!', 'warn');
         break;
       case 'game_over': this.onGameOver(e); break;
@@ -1009,7 +1026,6 @@ class Game {
     this.ended = true;
     this.setMenu(false); $('confirm').classList.add('hidden');
     this.closeSatellite();
-    this.audio.stopMusic();
     const S = this.state;
     const won = e.winner === 'player', draw = !e.winner;
     if (e.reason === 'general') {
