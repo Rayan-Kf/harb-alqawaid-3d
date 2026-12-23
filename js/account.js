@@ -102,6 +102,12 @@ export class Account {
   rename(name) { return this.act('update_me', { p_name: name }); }
   // العلم المرسوم ورسالة الفوز: ينحفظون في الجهاز، ونسخة في الحساب عشان يرجعون معك لو غيّرت جهازك
   saveLook(flag, win) { return this.call('save_look', { p_flag: JSON.stringify(flag), p_win: win }); }
+  // نتيجة الجولة، والسيرفر يحسب النقاط. بدون حساب ما فيه نقاط
+  async result(mode, outcome, seconds) {
+    if (!this.key || mode === 'training') return null;
+    const r = await this.act('result', { p_mode: mode, p_outcome: outcome, p_seconds: Math.floor(seconds) });
+    return r.error ? null : r;
+  }
   look() { return this.call('look', {}); }
   setColor(color) { if (this.me && this.me.color !== color) this.act('update_me', { p_color: color }); }
   search(q) { return this.call('search', { p_query: q }); }

@@ -12,10 +12,11 @@ import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDrone
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
-import { HUD, SetupScreen, showResult, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
+import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
 import { drawFlag } from './flag.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
+import { Matchmaker } from './match.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -78,22 +79,32 @@ class Game {
       colorsChanged: () => this.applyColors(),
       roomChanged: () => this.sendRoom(),
       back: () => this.goHome(),
+      myPoints: () => this.account?.me?.points,
       colorPicked: (c) => this.account?.setColor(c),
       qualityChanged: (q) => this.applyQuality(q),
       roomRendered: () => this.home?.renderRoomFriends(),
     });
     this.applyColors();
-    this.account = new Account({ status: () => (this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => this.home?.render() });
+    this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => this.home?.render() });
     this.home = new Home(this.account, {
       play: (mode) => this.openSetup(mode),
       invite: (f) => this.inviteFriend(f),
       join: (i) => { this.openSetup('online'); this.joinRoom(i.room); },
-      canJoin: () => this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
+      canJoin: () => !this.match?.on && this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
       room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
+    });
+    this.match = new Matchmaker(this.account, {
+      me: () => { const U = this.setupScreen; return { name: U.name || 'أنت', flag: U.flag, color: U.color, points: this.account.me?.points }; },
+      open: (room, host) => this.openRandomRoom(room, host),
+      drop: () => { this.leaveRoom(); this.newMatch(); this.setupScreen.setRoom({ state: 'idle' }); },
+      startOnline: () => { this.setupScreen.waiting = false; this.setupScreen.ready(); },
+      startRobot: (r, cfg) => this.beginRobot(r, cfg),
+      cancel: () => { this.match.cancelSearch(); this.openSetup('random'); this.match.hide(); },
+      tick: () => this.audio.click(), chime: () => this.audio.buildDone(),
     });
     this.goHome();
     uiScale.init(); this.resize();
@@ -114,6 +125,34 @@ class Game {
     if (mode === 'bot') this.mode = 'bot';
     this.home.hide(); $('hud').classList.add('hidden');
     this.setupScreen.open(mode);
+  }
+
+  // ---------- اللعب العشوائي ----------
+  search(cfg) {
+    this.leaveRoom(); this.newMatch();
+    this.randomCfg = cfg; this.random = null;
+    const U = this.setupScreen;
+    U.setRoom({ state: 'idle' }); U.rival = null; U.random = true;
+    U.hide(); $('hud').classList.add('hidden');
+    this.match.start(cfg);
+  }
+
+  async openRandomRoom(code, host) {
+    const role = host ? 'host' : 'guest', U = this.setupScreen;
+    this.leaveRoom();
+    this.mode = role; this.random = 'human'; U.mode = 'online'; U.random = true;
+    U.setRoom({ state: 'joining', code, role });
+    const sess = this.makeSession(role, code);
+    try { await sess.start(); } catch { if (this.session === sess) this.match.lost(); }
+  }
+
+  // مستوى الروبوت يرتفع إذا فزت وينزل إذا خسرت
+  beginRobot(robot, cfg) {
+    const level = Math.round(Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5))));
+    this.random = 'robot'; this.mode = 'bot';
+    this.setupScreen.mode = 'bot'; this.setupScreen.rival = robot;
+    this.begin({ ...cfg, difficulty: ['training', 'field', 'elite'][level], autoDefense: true, minutes: R.DEFAULT_MINUTES });
+    this.match.hide();
   }
 
   // إذا ما عندي غرفة تنتظر، نفتح وحدة ونرسل كودها لصديقي
@@ -172,7 +211,8 @@ class Game {
   }
 
   onSetupReady(cfg) {
-    if (cfg.mode !== 'online') { this.mode = 'bot'; this.begin(cfg); return true; }
+    if (cfg.mode === 'random') { this.audio.unlock(); this.applyQuality(cfg.quality); this.search(cfg); return true; }
+    if (cfg.mode !== 'online') { this.mode = 'bot'; this.random = null; this.begin(cfg); return true; }
     this.applyQuality(cfg.quality);
     if (!this.session || !this.session.peer) return false;
     if (this.mode === 'host') {
@@ -245,10 +285,10 @@ class Game {
     this.setupScreen.setRoom({ state: 'waiting', friendReady: false, text });
   }
 
-  sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.minutes }); }
+  sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.playMinutes() }); }
 
   // اسمي ولون علمي للي معي في الغرفة
-  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win }); } }
+  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points }); } }
 
   // العلم وخطوط الأسلحة بلون كل لاعب
   applyColors() {
@@ -272,13 +312,14 @@ class Game {
 
   onPeerLost() {
     const S = this.state;
+    if (this.match.on) { this.match.lost(); return; }
     if (S.phase === 'setup' && !this.onlineStarted) {
       if (this.mode === 'host') { this.session.reopen(); this.waitForPlayer(`${esc(this.setupScreen.peerName())} طلع من الغرفة`); return; }
       this.leaveRoom(); this.newMatch();
       this.setupScreen.setRoom({ state: 'error', text: `${esc(this.setupScreen.peerName())} طلع من الغرفة أو انقطع اتصاله` });
       return;
     }
-    if (this.ended) { friendLeftResult(this.setupScreen.peerName()); return; }
+    if (this.ended) { if (!this.random) friendLeftResult(this.setupScreen.peerName()); return; }
     if (this.mode === 'host') S.finish('player', 'disconnect');
     else this.onGameOver({ type: 'game_over', winner: 'player', reason: 'disconnect' });
   }
@@ -305,6 +346,7 @@ class Game {
         break;
       case 'me':
         this.setupScreen.setPeer(m);
+        if (this.match.on && this.setupScreen.peer) this.match.peer(this.setupScreen.peer);
         break;
       case 'ready':
         if (!m.on && this.mode === 'host') this.guestSetup = null;
@@ -336,7 +378,7 @@ class Game {
     if (!this.hostCfg || !this.guestSetup) return;
     const S = this.state;
     S.autoDefense = this.setupScreen.autoValue();
-    S.setMinutes(this.setupScreen.minutes);
+    S.setMinutes(this.setupScreen.playMinutes());
     let r = this.net.dispatch('player', { type: 'SETUP', platforms: this.hostCfg.platforms, general: this.hostCfg.general });
     if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
     if (!r.ok) { this.setupScreen.setRoom({ state: 'connected', text: r.reason }); return; }
@@ -374,7 +416,7 @@ class Game {
     this.onlineStarted = true;
     this.setupScreen.room.friendReady = false;
     this.applyColors();
-    this.setupScreen.hide();
+    this.setupScreen.hide(); this.match.hide();
     $('hud').classList.remove('hidden');
     this.director.playIntro(4);
     this.snapTimer = 0; this.outbox = [];
@@ -401,7 +443,7 @@ class Game {
     this.director.playIntro(4);
     this.countdown(['3', '2', '1', 'ابدأ!'], () => {
       S.startBattle();
-      this.hud.report(`المعركة بدأت ضد بوت ${R.BOT[cfg.difficulty].name}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
+      this.hud.report(`المعركة بدأت ضد ${this.random ? `الروبوت ${this.setupScreen.peerName()}` : `بوت ${R.BOT[cfg.difficulty].name}`}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
     });
   }
 
@@ -623,7 +665,7 @@ class Game {
     if (!this.paused) this.t += dt;
     const S = this.state;
     // القوائم تغطي الشاشة كلها، فما نرسم الساحة وراها. أول لقطات ترسمها مرة عشان تكون جاهزة
-    const menu = !$('home').classList.contains('hidden') || !$('setup').classList.contains('hidden');
+    const menu = ['home', 'setup', 'match'].some((id) => !$(id).classList.contains('hidden'));
     $('menu-bg').classList.toggle('hidden', !menu);
     this.warm = (this.warm || 0) + 1;
     if (menu && this.warm > 3) { this.logicStep(dt); return; }
@@ -1099,8 +1141,10 @@ class Game {
       : e.reason === 'disconnect' ? (won ? `${this.setupScreen.peerName()} طلع من الجولة` : 'انقطع اتصالك بالجولة')
       : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`
         : `خلص الوقت والمعنويات متساوية (${Math.round(me.morale)}%)`;
-    const vs = this.mode === 'bot' && this.bot ? ` أسلوب البوت: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
-    const foeCard = this.setupScreen.peer;
+    const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
+    const foeCard = this.setupScreen.foe(), random = this.random;
+    if (random === 'robot' && !draw) store.set('7rb.robot', Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5) + (won ? 0.5 : -0.5))));
+    const gain = this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time);
     const leave = () => {
       this.leaveRoom();
       this.mode = 'bot';
@@ -1114,16 +1158,17 @@ class Game {
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
         reason: `${reason}.${vs}`,
-        words: !won && !draw && this.mode !== 'bot' && e.reason !== 'disconnect' && foeCard?.win ? { text: foeCard.win, name: this.setupScreen.peerName(), flag: foeCard.flag, color: foeCard.color } : null,
+        words: !won && !draw && e.reason !== 'disconnect' && foeCard?.win ? { text: foeCard.win, name: this.setupScreen.peerName(), flag: foeCard.flag, color: foeCard.color } : null,
         stats: [
           ['ضرباتك اللي وصلت', me.stats.hits], ['اعتراضاتك', me.stats.intercepts], ['أطلقت', me.stats.launched],
           ['ضربات العدو', foe.stats.hits], ['فلوس كسبتها', Math.round(me.stats.earned)], ['مدة الجولة', `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}`],
         ],
         friendHere: this.session?.peer, friend: this.setupScreen.peerName(),
-        online: this.mode !== 'bot',
-        onAgain: () => { if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
+        online: this.mode !== 'bot', random,
+        onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
         onLeave: leave,
       });
+      gain.then((g) => { if (g && this.ended && showGain(g)) this.audio.victory(); });
     }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);
   }
 }

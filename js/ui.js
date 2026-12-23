@@ -1,4 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
 import { cleanFlag, cleanLine, flagPicture, MAX_WIN } from './flag.js';
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
@@ -669,14 +670,15 @@ export class SetupScreen {
   }
 
   savedColor() { const c = store.get('7rb.flag'); return FLAG_COLORS.some((f) => f.id === c) ? c : 'blue'; }
-  peerName() { return this.peer?.name || 'صديقك'; }
+  peerName() { return this.foe()?.name || (this.random ? 'خصمك' : 'صديقك'); }
   // لون الخصم: صديقك واللي اختاره، أو البوت بلون غير لونك
-  foeColor() { return this.mode === 'online' && this.peer ? this.peer.color : this.color === 'red' ? 'blue' : 'red'; }
+  foe() { return this.mode === 'online' ? this.peer : this.rival; }
+  foeColor() { return this.foe() ? this.foe().color : this.color === 'red' ? 'blue' : 'red'; }
   colorHex(id) { return FLAG_COLORS.find((f) => f.id === id).hex; }
 
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
-    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN) };
+    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points) };
     // لو طلعتوا بنفس اللون، صاحب الغرفة يحتفظ بلونه والثاني ياخذ أول لون فاضي
     if (this.color === m.color && this.room.role === 'guest') {
       this.color = FLAG_COLORS.find((f) => f.id !== m.color).id;
@@ -722,9 +724,11 @@ export class SetupScreen {
   render() {
     this.renderFlags();
     const online = this.mode === 'online';
-    $('setup-title').textContent = online ? 'مع صديق' : 'ضد البوت';
+    const random = this.mode === 'random';
+    $('setup-title').textContent = online ? 'مع صديق' : random ? 'لعب عشوائي' : 'ضد البوت';
+    $('random-hint').classList.toggle('hidden', !random); $('rules-wrap').classList.toggle('hidden', random);
     $('online-panel').classList.toggle('hidden', !online);
-    $('diff-wrap').classList.toggle('hidden', online);
+    $('diff-wrap').classList.toggle('hidden', this.mode !== 'bot');
     this.renderRoom();
 
     const slots = $('setup-slots');
@@ -768,7 +772,7 @@ export class SetupScreen {
     }
     const readyBtn = $('setup-ready');
     readyBtn.disabled = online && this.room.state !== 'connected';
-    readyBtn.textContent = this.waiting ? 'إلغاء الجاهزية' : 'جاهز';
+    readyBtn.textContent = this.waiting ? 'إلغاء الجاهزية' : random ? 'ابحث عن خصم' : 'جاهز';
     readyBtn.classList.toggle('primary', !this.waiting);
     $('setup-error').textContent = this.validate() || '';
   }
@@ -806,14 +810,14 @@ export class SetupScreen {
     $('online-panel').classList.toggle('in-room', on);
     box.innerHTML = '';
     if (!on) return;
-    const list = [{ name: this.name || 'أنت', me: true, color: this.color, flag: this.flag, ready: this.waiting, host: r.role === 'host' }];
-    if (r.state === 'connected') list.push({ name: this.peerName(), color: this.peer?.color, flag: this.peer?.flag, ready: r.friendReady, host: r.role !== 'host' });
+    const list = [{ name: this.name || 'أنت', me: true, points: this.online.myPoints(), color: this.color, flag: this.flag, ready: this.waiting, host: r.role === 'host' }];
+    if (r.state === 'connected') list.push({ name: this.peerName(), points: this.peer?.points, color: this.peer?.color, flag: this.peer?.flag, ready: r.friendReady, host: r.role !== 'host' });
     list.sort((a, b) => b.host - a.host);
     for (const p of list) {
       const li = h('li'), name = h('b'), tag = h('span', p.ready ? 'ok' : '');
       name.textContent = p.name;
       tag.textContent = p.ready ? 'جاهز' : [p.me && p.name !== 'أنت' ? 'أنت' : '', p.host ? 'صاحب الغرفة' : ''].filter(Boolean).join('، ');
-      li.append(flagPicture(p.flag, p.color || 'white'), name, tag);
+      li.append(flagPicture(p.flag, p.color || 'white'), name, ...(p.points == null ? [] : [insignia(p.points)]), tag);
       if (!p.me && r.role === 'host') {
         const b = h('button', 'btn small', 'إخراج');
         b.setAttribute('aria-label', `إخراج ${p.name} من الغرفة`);
@@ -839,8 +843,10 @@ export class SetupScreen {
     e.setAttribute('aria-valuetext', $('minutes-val').textContent);
   }
   // الضيف: إعدادات الجولة يحددها صاحب الغرفة
-  setRoomRules(m) { $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.render(); }
-  autoValue() { return $('setup-auto').checked; }
+  // العشوائي: قواعده ثابتة للكل، وما تغيّر إعداداتك المحفوظة
+  playMinutes() { return this.random ? R.DEFAULT_MINUTES : this.minutes; }
+  setRoomRules(m) { if (this.random) return; $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.render(); }
+  autoValue() { return this.random || $('setup-auto').checked; }
 
   validate() {
     const c = {};
@@ -848,7 +854,7 @@ export class SetupScreen {
     return null;
   }
 
-  open(mode) { this.mode = mode; this.room = { state: 'idle' }; this.show(); }
+  open(mode) { this.mode = mode; this.random = false; this.rival = null; this.room = { state: 'idle' }; this.show(); }
 
   show() {
     this.waiting = false;
@@ -867,7 +873,7 @@ export class SetupScreen {
     const autoDef = $('setup-auto').checked;
     store.set('7rb.difficulty', this.difficulty);
     store.set('7rb.quality', this.quality);
-    if (!(this.mode === 'online' && this.room.role === 'guest')) store.set('7rb.auto', autoDef ? 'on' : 'off');
+    if (this.mode !== 'random' && !(this.mode === 'online' && (this.random || this.room.role === 'guest'))) store.set('7rb.auto', autoDef ? 'on' : 'off');
     if ($('setup-save').checked) store.set('7rb.formation', JSON.stringify({ platforms: this.platforms, general: this.general }));
     const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, minutes: this.minutes, quality: this.quality });
     if (startsNow) this.hide();
@@ -876,7 +882,7 @@ export class SetupScreen {
 }
 
 // أونلاين: onLeave يطلعك من الغرفة، وonAgain يرجعك لها مع صديقك إذا لسه موجود
-export function showResult({ title, cls, reason, words, stats, onAgain, onLeave, online, friendHere, friend }) {
+export function showResult({ title, cls, reason, words, stats, onAgain, onLeave, online, random, friendHere, friend }) {
   $('result').classList.remove('hidden');
   const t = $('result-title'); t.textContent = title; t.className = cls;
   $('result-reason').textContent = reason;
@@ -886,15 +892,29 @@ export function showResult({ title, cls, reason, words, stats, onAgain, onLeave,
   const st = $('result-stats'); st.innerHTML = '';
   for (const [label, val] of stats) st.appendChild(h('div', 'stat', `<b>${val}</b><span>${label}</span>`));
   const close = (fn) => () => { $('result').classList.add('hidden'); fn(); };
-  $('result-again').textContent = online ? 'خروج من الجيم' : 'جولة جديدة';
+  $('result-again').textContent = random ? 'خصم جديد' : online ? 'خروج من الجيم' : 'جولة جديدة';
   $('result-again').onclick = close(onAgain);
   $('result-leave').onclick = close(onLeave);
-  $('result-leave').textContent = online ? 'خروج من الغرفة' : 'الصفحة الرئيسية';
+  $('result-leave').textContent = online && !random ? 'خروج من الغرفة' : 'الصفحة الرئيسية';
+  $('result-rank').classList.add('hidden');
   $('result-again').classList.remove('hidden'); $('result-note').classList.add('hidden');
-  if (online && !friendHere) friendLeftResult(friend);
+  if (online && !random && !friendHere) friendLeftResult(friend);
 }
 
 // صديقك طلع وأنت في شاشة النتيجة، فما بقى إلا الخروج من الغرفة
 export function friendLeftResult(name = 'صديقك') { $('result-again').classList.add('hidden'); $('result-note').textContent = `${name} طلع من الغرفة`; $('result-note').classList.remove('hidden'); }
+
+// النقاط اللي كسبتها والرتبة، وإذا ترقيت
+export function showGain({ before, gain }) {
+  const box = $('result-rank'), i = rankIndex(before + gain), up = i > rankIndex(before), next = RANKS[i + 1], [title, note] = [box.querySelector('b'), box.querySelector('div').lastElementChild];
+  box.classList.remove('hidden'); box.classList.toggle('up', up);
+  box.querySelector('.badge-slot').replaceChildren(epaulette(i));
+  title.textContent = up ? `ترقيت إلى ${RANKS[i].name}` : RANKS[i].name;
+  note.textContent = `${gain ? `+${gain} نقطة` : 'بدون نقاط هالمرة'}${next ? `، باقي ${(next.at - before - gain).toLocaleString('en-US')} على ${next.name}` : ''}`;
+  const bar = box.querySelector('u');
+  bar.style.transition = 'none'; bar.style.width = `${(up ? 0 : rankProgress(before)) * 100}%`; bar.getBoundingClientRect();
+  bar.style.transition = ''; bar.style.width = `${rankProgress(before + gain) * 100}%`;
+  return up;
+}
 
 export { KIND_NAME, KIND_SHORT };

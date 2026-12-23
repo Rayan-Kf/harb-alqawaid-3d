@@ -50,8 +50,8 @@ export function drawFlag(canvas, f, team) {
   }
 }
 
-export function flagPicture(f, team, cls = 'flag-pic') {
-  const c = document.createElement('canvas'); c.width = 90; c.height = 53; c.className = cls;
+export function flagPicture(f, team, cls = 'flag-pic', k = 1) {
+  const c = document.createElement('canvas'); c.width = 90 * k; c.height = 53 * k; c.className = cls;
   drawFlag(c, f, team);
   return c;
 }

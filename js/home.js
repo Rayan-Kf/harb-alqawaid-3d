@@ -1,6 +1,7 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
 import { errorText } from './account.js';
 import { store } from './ui.js';
+import { RANKS, insignia, rankIndex, rankName, renderTrack } from './ranks.js';
 import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +16,7 @@ export class Home {
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     $('play-bot').onclick = () => act.play('bot');
+    $('play-random').onclick = () => { if (account.state === 'none') { this.wantRandom = true; this.go('account'); } else act.play('random'); };
     $('play-friend').onclick = () => act.play('online');
 
     for (const f of document.querySelectorAll('.join-form')) {
@@ -22,7 +24,7 @@ export class Home {
       input.value = store.get('7rb.name') || '';
       f.onsubmit = (e) => { e.preventDefault(); this.submit(f, err, async () => {
         const r = await account.register(input.value, store.get('7rb.flag') || 'blue');
-        if (!r.error) { act.chime(); this.lookChanged(); }
+        if (!r.error) { act.chime(); this.lookChanged(); if (this.wantRandom) act.play('random'); }
         return r;
       }); };
     }
@@ -98,7 +100,7 @@ export class Home {
   show() { $('home').classList.remove('hidden'); this.render(); }
   hide() { $('home').classList.add('hidden'); }
   go(view) {
-    this.view = view; this.codeOpen = false;
+    this.view = view; this.codeOpen = false; if (view !== 'account') this.wantRandom = false;
     this.render();
     $('home-body').scrollTop = 0;
   }
@@ -129,6 +131,7 @@ export class Home {
   row(p, status, ...buttons) {
     const li = el('li'), flag = el('i'), who = el('div'), name = el('b', '', p.name);
     flag.style.background = hex(p.color);
+    if (p.points != null) name.append(insignia(p.points));
     who.append(name);
     if (status) who.append(el('span', p.status && p.status !== 'offline' ? 'on' : '', status));
     li.append(flag, who, ...buttons);
@@ -171,7 +174,7 @@ export class Home {
     const friends = [...A.friends].sort((a, b) => RANK[a.status] - RANK[b.status]);
     section(list, A.requests.length ? 'أصدقائي' : '', friends.map((f) => {
       if (this.editing) return this.row(f, STATUS[f.status], this.button(f.id, 'حذف', () => A.removeFriend(f.id), 'danger'));
-      return this.row(f, STATUS[f.status], ...(f.status === 'home' || f.status === 'room' ? [this.inviteButton(f)] : []));
+      return this.row(f, `${STATUS[f.status]}، ${rankName(f.points)}`, ...(f.status === 'home' || f.status === 'room' ? [this.inviteButton(f)] : []));
     }));
     if (friends.length) {
       const b = el('button', 'link', this.editing ? 'تم' : 'حذف صديق');
@@ -213,6 +216,11 @@ export class Home {
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
     $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
     this.drawMe();
+    if (s === 'ready') $('me-name').append(insignia(A.me.points || 0));
+    const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
+    $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
+      : `رتبتك ${rankName(pts)} ومعك ${pts.toLocaleString('en-US')} نقطة${next ? `، باقي ${(next.at - pts).toLocaleString('en-US')} على ${next.name}` : ''}`;
+    renderTrack($('rank-track'), pts);
     if (this.view === 'flag') this.editor.render();
     for (const e of document.querySelectorAll('.down-note')) e.classList.toggle('hidden', s !== 'down');
     if (s === 'ready') {
