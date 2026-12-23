@@ -371,7 +371,8 @@ export class HUD {
       const text = `<b>●</b> ${name}${tgt} · ${d} كم`;
       if (row.label.innerHTML !== text) row.label.innerHTML = text;
       row.el.classList.toggle('engaged', p.engaged > 0);
-      const bt = p.engaged > 0 ? 'اعتراض إضافي' : 'اعتراض';
+      const far = p.kind === 'JET' && !p.inReach, bt = far ? 'بعيدة' : p.engaged > 0 ? 'اعتراض إضافي' : 'اعتراض';
+      row.btn.disabled = far;
       if (row.btn.textContent !== bt) row.btn.textContent = bt;
     }
     this.noThreat.classList.toggle('hidden', threats.length > 0);
@@ -613,6 +614,8 @@ export class HUD {
     const info = S.radarInfo('player');
     this.radarHit = [];
     const t = performance.now() / 1000;
+    // فيه طيارة جاية؟ نرسم المدى اللي يوصلها منه الدفاع
+    if (info >= 1 && S.threatsFor('player').some((p) => p.kind === 'JET')) { ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,90,74,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, S.jetRange('player') * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     for (const p of S.threatsFor('player')) {
       const s = toScreen(p.pos);
       this.radarHit.push({ id: p.id, x: s.x, y: s.y });
