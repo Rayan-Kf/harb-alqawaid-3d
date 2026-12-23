@@ -41,8 +41,9 @@ export const TYPE_INFO = {
 };
 
 export const GAME_RULES = {
-  MATCH_SECONDS: 480,           // 8 دقايق
-  DOUBLE_INCOME_AT: 300,        // آخر 3 دقايق الدخل مضاعف
+  MATCH_MINUTES: [5, 8, 12, 15], // مدد الجولة اللي يختار منها اللاعب
+  DEFAULT_MINUTES: 8,
+  DOUBLE_INCOME_LAST: 180,      // آخر 3 دقايق الدخل مضاعف، مهما كانت المدة
   BATTLEFIELD_KM: 260,
 
   SLOTS: 6,                     // خانات القاعدة

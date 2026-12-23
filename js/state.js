@@ -80,6 +80,7 @@ export class GameState {
     this.time = 0;
     this.phase = 'setup';
     this.autoDefense = autoDefense;
+    this.setMinutes(R.DEFAULT_MINUTES);
     this.sides = { player: newSide('player'), enemy: newSide('enemy') };
     this.projectiles = [];
     this.interceptors = [];
@@ -89,6 +90,9 @@ export class GameState {
     this.endReason = null;
     this.incomeAcc = 0;
   }
+
+  setMinutes(m) { this.matchSeconds = (R.MATCH_MINUTES.includes(m) ? m : R.DEFAULT_MINUTES) * 60; }
+  get doubleAt() { return this.matchSeconds - R.DOUBLE_INCOME_LAST; }
 
   emit(type, data = {}) { this.events.push({ ...data, type, time: this.time }); }
   drainEvents() { const e = this.events; this.events = []; return e; }
@@ -115,10 +119,10 @@ export class GameState {
   }
   magCapacity(side, kind) { return R.MAGAZINE[kind].capacity[this.sides[side].mags[kind].level]; }
   refillPrice(side, kind) { return R.MAGAZINE[kind].refill[this.sides[side].mags[kind].level]; }
-  incomeRate() { return this.time >= R.DOUBLE_INCOME_AT ? R.ECONOMY.INCOME_DOUBLE : R.ECONOMY.INCOME; }
+  incomeRate() { return this.time >= this.doubleAt ? R.ECONOMY.INCOME_DOUBLE : R.ECONOMY.INCOME; }
   buildPrice(slot) { return slot.status === 'ruins' ? R.COSTS.REBUILD : R.COSTS.BUILD; }
   fortifiedCount(side) { return this.sides[side].tents.filter((t) => t.level > 0).length; }
-  timeLeft() { return Math.max(0, R.MATCH_SECONDS - this.time); }
+  timeLeft() { return Math.max(0, this.matchSeconds - this.time); }
 
   canLaunch(side, kind) {
     const s = this.sides[side];
@@ -442,7 +446,7 @@ export class GameState {
     if (this.phase !== 'battle') { this.updateFlight(dt, true); return; }
     const before = this.time;
     this.time += dt;
-    if (before < R.DOUBLE_INCOME_AT && this.time >= R.DOUBLE_INCOME_AT) this.emit('double_income');
+    if (before < this.doubleAt && this.time >= this.doubleAt) this.emit('double_income');
 
     this.incomeAcc += dt;
     while (this.incomeAcc >= 1) {
@@ -454,7 +458,7 @@ export class GameState {
     this.updateFlight(dt, false);
     if (this.phase === 'battle' && this.autoDefense) for (const side of SIDES) this.autoEngage(side);
 
-    if (this.phase === 'battle' && this.time >= R.MATCH_SECONDS) {
+    if (this.phase === 'battle' && this.time >= this.matchSeconds) {
       const pm = Math.round(this.sides.player.morale), em = Math.round(this.sides.enemy.morale);
       if (pm > em) this.finish('player', 'morale');
       else if (em > pm) this.finish('enemy', 'morale');
