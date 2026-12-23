@@ -368,3 +368,6 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #f3f5f4; }
 .vol-range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #f3f5f4; }
 .vol-range:focus-visible { outline: 2px solid #fff; outline-offset: -6px; border-radius: 8px; }
+#setup-minutes button:disabled:not(.on) { opacity: .4; } #setup-minutes button:disabled { cursor: not-allowed; }
+/* زر جاهز ثابت تحت، حتى لو الصفحة أطول من الشاشة */
+@media (min-width: 701px) { .setup-foot { position: sticky; margin: 0 -26px; padding: 8px 0 14px; background: #0a0e0c; } .setup-card { padding-bottom: 8px; } .setup-foot { bottom: -8px; } .error { margin-top: 4px; } }

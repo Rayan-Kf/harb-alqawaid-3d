@@ -213,12 +213,12 @@ export class HUD {
     $('money').textContent = Math.floor(me.money);
     const rate = S.incomeRate();
     $('income').textContent = `دخلك ${rate} كل ثانية`;
-    const left = S.phase === 'battle' ? S.timeLeft() : R.MATCH_SECONDS;
+    const left = S.phase === 'battle' ? S.timeLeft() : S.matchSeconds;
     const tEl = $('timer');
     tEl.textContent = fmtTime(left);
     tEl.classList.toggle('warn', left <= 180 && left > 30);
     tEl.classList.toggle('crit', left <= 30 && S.phase === 'battle');
-    $('phase-label').textContent = S.time >= R.DOUBLE_INCOME_AT ? 'الدخل مضاعف' : `يتضاعف بعد ${fmtTime(Math.max(0, R.DOUBLE_INCOME_AT - S.time))}`;
+    $('phase-label').textContent = S.time >= S.doubleAt ? 'الدخل مضاعف' : `يتضاعف بعد ${fmtTime(Math.max(0, S.doubleAt - S.time))}`;
     const mo = Math.round(me.morale), mt = Math.round(foe.morale);
     $('morale-ours-v').textContent = mo + '%';
     $('morale-theirs-v').textContent = mt + '%';
@@ -617,7 +617,7 @@ export class SetupScreen {
   constructor(onReady, audio, online) {
     this.onReady = onReady;
     this.audio = audio;
-    this.online = online; // { host(), join(code), leave(), autoChanged(v) }
+    this.online = online; // { host(), join(code), leave(), roomChanged() }
     const saved = JSON.parse(store.get('7rb.formation') || 'null');
     this.platforms = saved?.platforms || ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
     this.general = saved?.general ?? 2;
@@ -636,7 +636,8 @@ export class SetupScreen {
       clearTimeout(this.nameTimer); this.nameTimer = setTimeout(() => this.online.meChanged(), 300);
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
-    $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.autoChanged($('setup-auto').checked); };
+    this.minutes = this.savedMinutes();
+    $('setup-auto').onchange = () => { if (this.mode === 'online' && this.room.role === 'host') this.online.roomChanged(); };
     $('setup-ready').onclick = () => this.ready();
     $('btn-audio-test').onclick = () => { this.audio.unlock(); game.hud.setMute(false); this.audio.testChime(); };
     $('room-host').onclick = () => { this.audio.unlock(); this.online.host(); };
@@ -740,6 +741,17 @@ export class SetupScreen {
       b.onclick = () => { this.difficulty = k; this.render(); };
       diff.appendChild(b);
     }
+    const mins = $('setup-minutes'), locked = this.waiting || (online && this.room.role === 'guest' && this.room.state === 'connected');
+    mins.innerHTML = '';
+    for (const m of R.MATCH_MINUTES) {
+      const b = h('button', m === this.minutes ? 'on' : '', `${m} ${m <= 10 ? 'دقايق' : 'دقيقة'}`);
+      b.disabled = locked;
+      b.onclick = () => {
+        this.minutes = m; store.set('7rb.minutes', m); this.render();
+        if (online && this.room.role === 'host') this.online.roomChanged();
+      };
+      mins.appendChild(b);
+    }
     const q = $('setup-quality');
     q.innerHTML = '';
     for (const [k, v] of [['high', 'عالية'], ['medium', 'متوسطة'], ['low', 'منخفضة']]) {
@@ -769,7 +781,7 @@ export class SetupScreen {
       case 'connecting': html = 'نجهّز الغرفة…'; break;
       case 'waiting': html = `كود الغرفة: <b class="code">${r.code}</b><br>أرسله لصديقك، وبانتظاره يدخل…${local}`; break;
       case 'joining': html = `ندوّر على الغرفة ${r.code}…`; break;
-      case 'connected': html = `✅ ${r.role === 'host' ? `${esc(this.peerName())} دخل الغرفة` : this.peer?.name ? `دخلت غرفة ${esc(this.peer.name)}` : 'دخلت الغرفة'} <b class="code">${r.code}</b>${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد الدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
+      case 'connected': html = `✅ ${r.role === 'host' ? `${esc(this.peerName())} دخل الغرفة` : this.peer?.name ? `دخلت غرفة ${esc(this.peer.name)}` : 'دخلت الغرفة'} <b class="code">${r.code}</b>${r.role === 'guest' ? '<br><small>صاحب الغرفة هو اللي يحدد مدة الجولة والدفاع الآلي</small>' : ''}${local}`; cls += ' ok'; break;
       case 'error': html = `⚠ ${r.text}`; cls += ' err'; break;
     }
     if (r.text && r.state !== 'error') html += `<br><small>${r.text}</small>`;
@@ -807,11 +819,13 @@ export class SetupScreen {
 
   setRoom(room) {
     this.room = { ...this.room, ...room };
-    if (room.state !== 'connected' && this.peer) { this.peer = null; this.color = this.savedColor(); this.online.colorsChanged(); }
+    if (room.state !== 'connected' && this.peer) { this.peer = null; this.color = this.savedColor(); if (this.room.role === 'guest') this.minutes = this.savedMinutes(); this.online.colorsChanged(); }
     if (room.state === 'error' || room.state === 'idle') { this.waiting = false; this.room = { state: room.state, text: room.text }; }
     this.render();
   }
-  setAutoLocked(v) { $('setup-auto').checked = v; }
+  savedMinutes() { const m = Number(store.get('7rb.minutes')); return R.MATCH_MINUTES.includes(m) ? m : R.DEFAULT_MINUTES; }
+  // الضيف: إعدادات الجولة يحددها صاحب الغرفة
+  setRoomRules(m) { $('setup-auto').checked = !!m.autoDefense; if (R.MATCH_MINUTES.includes(m.minutes)) this.minutes = m.minutes; this.render(); }
   autoValue() { return $('setup-auto').checked; }
 
   validate() {
@@ -839,7 +853,7 @@ export class SetupScreen {
     store.set('7rb.quality', this.quality);
     if (!(this.mode === 'online' && this.room.role === 'guest')) store.set('7rb.auto', autoDef ? 'on' : 'off');
     if ($('setup-save').checked) store.set('7rb.formation', JSON.stringify({ platforms: this.platforms, general: this.general }));
-    const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, quality: this.quality });
+    const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, minutes: this.minutes, quality: this.quality });
     if (startsNow) this.hide();
     else { this.waiting = true; this.render(); }
   }

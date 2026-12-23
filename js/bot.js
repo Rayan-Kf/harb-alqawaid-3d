@@ -107,7 +107,7 @@ export class StrategicBotAI {
 
   reserve() {
     // البوت الذكي يخلّي فلوس احتياط عشان يعيد بناء دفاعه لو انضرب
-    const base = this.state.time > R.DOUBLE_INCOME_AT ? 40 : 70;
+    const base = this.state.time > this.state.doubleAt ? 40 : 70;
     return this.difficulty === 'training' ? base : base + 60;
   }
 
@@ -251,9 +251,9 @@ export class StrategicBotAI {
     const canM = S.canLaunch(this.side, 'MISSILE').ok;
     const canD = S.canLaunch(this.side, 'DRONE').ok;
     // الحذر يجمع ذخيرة ويهجم مرة وحدة كبيرة
-    if (st.hold && mD.ammo + mM.ammo < st.salvoMin + 1 && S.time < R.DOUBLE_INCOME_AT) return false;
+    if (st.hold && mD.ammo + mM.ammo < st.salvoMin + 1 && S.time < S.doubleAt) return false;
 
-    const finalPush = S.time >= R.DOUBLE_INCOME_AT;
+    const finalPush = S.time >= S.doubleAt;
     const salvoChance = finalPush ? Math.max(this.p.salvo, 0.5) : this.p.salvo;
     if (this.scheduled.length === 0 && this.rng() < salvoChance && canD && mD.ammo >= 2 && (mM.ammo >= 1)) {
       // هجمة منسقة: مسيّرات أول، وبعدها صاروخ يوصل معهم
