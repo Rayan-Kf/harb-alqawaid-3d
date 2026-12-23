@@ -1,7 +1,7 @@
 // تقليد الرتبة: ثلاث شخصيات كرتون. ضابطين برتب أعلى يشيلون كتّافاتك القديمة ويركبون الجديدة، وأنت تدق التحية.
 import { RANKS, epaulette } from './ranks.js';
 
-export const MARCH = { grab: 2.35, off: 2.85, fetch: 3.55, on: 4.75, back: 5.5, salute: 6.25, end: 7 };
+export const MARCH = { grab: 2.35, off: 2.85, fetch: 3.55, on: 4.75, back: 5.5, salute: 6.5 };
 const NS = 'http://www.w3.org/2000/svg';
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (a, b, t) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 const snap = (a, b, t) => { const k = clamp((t - a) / (b - a)); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; };
@@ -74,11 +74,11 @@ export function makeCadre({ from, to, name }) {
   men.forEach((m, i) => { const far = m.arms[1], near = m.arms[0]; m.root = S('g', {}, m.g, far.g, ranks[i][0].g, ranks[i][1].g, near.g); svg.append(m.root); });
   const M = MARCH, seat = [[X - 47, 322], [X + 47, 322]], tilt = [72, -72];
 
-  return { el: svg, seat, draw(T) {
-    const t = Math.max(0, T), breathe = Math.sin(t * 2.4) * 1.2, hit = Math.exp(-Math.max(0, t - M.on) * 9) * (t > M.on ? 1 : 0), stiff = snap(M.salute, M.salute + 0.24, t), sal = t < M.salute ? 0 : stiff;
+  return { el: svg, seat, draw(T, life = T) {
+    const t = Math.max(0, T), breathe = Math.sin(life * 2.4) * 1.2, hit = Math.exp(-Math.max(0, t - M.on) * 9) * (t > M.on ? 1 : 0), stiff = snap(M.salute, M.salute + 0.24, t), sal = t < M.salute ? 0 : stiff;
     // أنت: واقف انتباه، ثم التحية
     const pop = snap(0, 0.55, t), sink = hit * 5; myG.setAttribute('transform', `translate(${X} ${FLOOR + (1 - pop) * 420 + sink}) scale(1 ${1 - hit * 0.02})`); shades[0].setAttribute('transform', `translate(${X} ${FLOOR + 4}) scale(${clamp(pop)})`);
-    me.step(0, 0); me.face((t % 3.1) > 2.98 || hit > 0.5, t > M.on ? 0.3 + 0.7 * ease(M.on, M.on + 0.5, t) : 0.12, t > M.grab - 0.4 && t < M.on ? Math.sin(t * 1.7) : 0);
+    me.step(0, 0); me.face((life % 3.1) > 2.98 || hit > 0.5, t > M.on ? 0.3 + 0.7 * ease(M.on, M.on + 0.5, t) : 0.12, t > M.grab - 0.4 && t < M.on ? Math.sin(t * 1.7) : 0);
     me.up.setAttribute('transform', `translate(0 ${breathe * 0.6})`);
     me.arms[1].set([62, -276], [78, -146], -0.12, 88, -1); // اليسار نازلة على البنطلون
     const wind = ease(M.salute - 0.3, M.salute, t) * (1 - ease(M.salute, M.salute + 0.12, t));
@@ -87,7 +87,7 @@ export function makeCadre({ from, to, name }) {
     men.forEach((m, i) => {
       const s = i ? 1 : -1, walk = ease(0.35, 2.05, t), out = ease(M.back, M.back + 0.65, t), far = 620, near = 226, x = X + s * (mix(far, near, walk) + out * 34), going = t > 0.35 && t < 2.05 ? 1 : 0, leaving = t > M.back && t < M.back + 0.65 ? 0.6 : 0, amount = going * Math.min(1, (2.05 - t) * 4) + leaving;
       m.root.setAttribute('transform', `translate(${x} ${FLOOR - 3}) scale(1.04)`); shades[i + 1].setAttribute('transform', `translate(${x} ${FLOOR + 4})`); m.step(t * 9.5, amount);
-      m.face(((t + i * 1.3) % 3.7) > 3.58, t > M.on ? 0.42 : 0.1, 0); const bob = Math.abs(Math.sin(t * 9.5)) * amount * -8; ranks[i][0].set([-45, -297 + bob], 72, 0.78); ranks[i][1].set([45, -297 + bob], -72, 0.78);
+      m.face(((life + i * 1.3) % 3.7) > 3.58, t > M.on ? 0.42 : 0.1, 0); const bob = Math.abs(Math.sin(t * 9.5)) * amount * -8; ranks[i][0].set([-45, -297 + bob], 72, 0.78); ranks[i][1].set([45, -297 + bob], -72, 0.78);
       // إحداثيات داخل الضابط
       const loc = ([a, b]) => [(a - x) / 1.04, (b - FLOOR + 3) / 1.04], rest = [s * 74, -150], sh = [-s * 56, -274], shF = [s * 58, -276];
       const seatP = seat[i], lift = [X + s * 92, 246], hipP = [X + s * 150, 455], give = [X + s * 100, 232];

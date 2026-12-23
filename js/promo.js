@@ -4,7 +4,7 @@ import { makeCadre, MARCH } from './cadre.js';
 import { RANKS, epaulette } from './ranks.js';
 
 const HITS = [[1.0, 1.42, 2.6, 6], [1.8, 2.3, 5, 10], [2.6, 3.35, 9, 17]]; // الهزات: من، إلى، ميلان بالدرجة، إزاحة بالبكسل
-export const OPEN = 3.75, SHOW = OPEN + 1.75, DONE = SHOW + MARCH.salute + 0.75; // ينفتح، يدخلون الضباط، تطلع التبريكات
+export const OPEN = 3.75, SHOW = OPEN + 1.75, WAIT = SHOW + MARCH.salute - 0.32, LEAVE = SHOW + MARCH.salute + 4; // ينفتح، يدخلون الضباط، ينتظرون تحيتك، وبعدها يروح المشهد لحاله
 const W = 250, H = 136, D = 160, LID = 34;
 const clamp = (v) => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const back = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; // يتعدى شوي ويرجع
@@ -55,12 +55,12 @@ export function celebrate({ from, to, name, audio, done }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = el('div'), rays = el('div', 'px-rays'), halo = el('div', 'px-halo'), stage = el('div', 'px-stage'), shade = el('div', 'px-shade'), badge = el('div', 'px-badge'), text = el('div', 'px-text'), cv = el('canvas'), flash = el('div', 'px-flash'), field = el('div', 'px-field'), cadre = makeCadre({ from, to, name }), { box, lid, glow } = crate();
   root.id = 'promo'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', `ترقيت إلى ${RANKS[to].name}`);
-  badge.append(epaulette(to)); const ok = el('button', 'btn primary big', 'تمام');
+  badge.append(epaulette(to)); const ok = el('button', 'btn primary big', 'دق التحية');
   text.append(el('p', '', `مبروك ${name || ''}`.trim()), el('h2', '', RANKS[to].name), el('p', 'px-from', `ترقيت من ${RANKS[from].name}`), ok);
   stage.append(shade, box); root.append(field, rays, halo, stage, cadre.el, badge, cv, flash, text); document.body.append(root);
   const g = cv.getContext('2d'); let vw = 0, vh = 0, k = 1; const bits = [], once = new Set();
   const size = () => { vw = cv.width = innerWidth; vh = cv.height = innerHeight; k = Math.min(1, vw / 460, vh / 620); cadre.el.setAttribute('viewBox', vw < 700 ? '62 60 776 580' : '0 60 900 580'); }; size(); addEventListener('resize', size);
-  let t0 = performance.now(), last = 0, raf = 0, over = false;
+  let t0 = performance.now(), last = 0, raf = 0, over = false, saluted = 0;
   const at = (key, t, when, fn) => { if (t >= when && !once.has(key)) { once.add(key); if (t < when + 0.3) fn(); } };
   const cy = () => vh * 0.62;
 
@@ -83,14 +83,14 @@ export function celebrate({ from, to, name, audio, done }) {
     }
   }
 
-  function ceremony(T, up) {
+  function ceremony(T, up, now) {
     const on = smooth(-0.35, 0.35, T); cadre.el.style.opacity = T > 0 ? 1 : 0; field.style.opacity = on * 0.5; if (T < -0.35) return;
     stage.style.opacity = 1 - on; stage.style.transform += ` translateY(${on * 260}px)`; halo.style.opacity = 1 - on * 0.55;
     // الكتّافة الكبيرة ترتفع فوق راسك، ثم تنقسم كتّافتين لأيدي الضباط
     const m = cadre.el.getScreenCTM(), split = MARCH.fetch - 0.45, y = m ? m.f + 90 * m.d : vh * 0.2, s = m ? (m.d * 74.8 * 2.1) / 260 : 0.5;
     badge.style.opacity = T < split ? 1 : 0; badge.style.transform = `translate(-50%,-50%) translateY(${(y - vh * 0.31) * on + Math.sin(T * 1.8) * 4 * (1 - smooth(split - 0.3, split, T))}px) scale(${k + (s - k) * on}) rotateY(${Math.sin(T * 1.1) * 14 * (1 - smooth(split - 0.6, split, T)) * up}deg)`;
     if (T < 0) return;
-    cadre.draw(T);
+    cadre.draw(T, now);
     const thud = (g, f = 150) => { audio?.noiseBurst({ dur: 0.1, freq: 700, freqEnd: 120, gain: g }); audio?.tone({ freq: f, freqEnd: 55, dur: 0.1, gain: g * 0.8 }); };
     for (let n = 0; n < 5; n++) at(`step${n}`, T, 0.5 + n * 0.33, () => thud(0.2 + n * 0.03));
     at('rip', T, MARCH.off, () => audio?.noiseBurst({ dur: 0.22, freq: 5200, freqEnd: 1600, q: 0.8, gain: 0.3, type: 'bandpass' }));
@@ -101,8 +101,10 @@ export function celebrate({ from, to, name, audio, done }) {
   }
   function spark(x, m) { if (!m) return; for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = (60 + Math.random() * 260) * k; bits.push({ x: m.e + x * m.a, y: m.f + 322 * m.d, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: 1 + Math.random() * 1.6, life: 0.35 + Math.random() * 0.4, age: 0, g: 500, spark: true }); } }
 
-  function draw(t) {
-    const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
+  // now الوقت الحقيقي، وt وقت المشهد: يوقف وينتظرك لين تدق التحية
+  function draw(now) {
+    const dt = Math.min(0.05, Math.max(0, now - last)); last = now;
+    const t = saluted ? WAIT + now - saluted : Math.min(now, WAIT); if (t > LEAVE) { close(); return; }
     const fall = clamp(t / 0.5), land = t - 0.5, open = t - OPEN;
     let y = -(1 - fall * fall) * vh * 0.85, tilt = 0, x = 0, light = 0, sq = land > 0 ? Math.exp(-land * 9) * Math.cos(land * 26) * 0.07 : 0;
     if (land > 0 && land < 0.34) y -= Math.sin((land / 0.34) * Math.PI) * 26;
@@ -123,22 +125,23 @@ export function celebrate({ from, to, name, audio, done }) {
     lid.style.transform = `translateY(${-H / 2}px) translateZ(${-D / 2}px) rotateX(${open > 0 ? 112 * back(clamp(open / 0.42)) : 2.4 * light * Math.abs(Math.sin(t * 31)) * (t > 1 ? 1 : 0)}deg)`;
     glow.style.opacity = light; shade.style.opacity = fall * 0.75;
     halo.style.opacity = light * (open < 0 ? 0.55 : 1); halo.style.transform = `translate(-50%,-50%) scale(${k * (open < 0 ? 0.5 + light * 0.45 : 0.9 + smooth(0, 0.5, open) * 0.65)})`;
-    rays.style.opacity = open > 0 ? smooth(0, 0.35, open) * 0.75 : 0; rays.style.transform = `translate(-50%,-50%) rotate(${t * 9}deg) scale(${0.4 + smooth(0, 0.6, open) * 0.6})`;
+    rays.style.opacity = open > 0 ? smooth(0, 0.35, open) * 0.75 : 0; rays.style.transform = `translate(-50%,-50%) rotate(${now * 9}deg) scale(${0.4 + smooth(0, 0.6, open) * 0.6})`;
     flash.style.opacity = open < 0 || open > 0.5 ? 0 : (1 - open / 0.5) ** 2 * 0.95;
     // الكتّافة تطلع من الصندوق وتلف ثم تثبت قدامك
     const r = clamp((open - 0.08) / 0.95), up = 1 - (1 - r) ** 3, spin = (1 - up) * 900;
     badge.style.opacity = open > 0.08 ? 1 : 0; badge.style.transform = `translate(-50%,-50%) translateY(${(1 - up) * 210 * k + Math.sin(t * 1.6) * 4 * up}px) scale(${k * (0.25 + 0.75 * back(up))}) rotateY(${spin + Math.sin(t * 1.1) * 14 * up}deg)`;
-    ceremony(t - SHOW, up);
-    text.classList.toggle('on', t > DONE); if (t > DONE && !once.has('focus')) { once.add('focus'); ok.focus({ preventScroll: true }); }
+    ceremony(t - SHOW, up, now);
+    text.classList.toggle('on', t >= WAIT); if (t >= WAIT && !once.has('focus')) { once.add('focus'); ok.focus({ preventScroll: true }); }
     drawBits(dt);
   }
-  const tick = () => { draw((performance.now() - t0) / 1000); raf = requestAnimationFrame(tick); };
+  const time = () => (performance.now() - t0) / 1000, tick = () => { draw(time()); if (!over) raf = requestAnimationFrame(tick); };
+  const salute = () => { if (saluted || time() < WAIT) return; saluted = time(); ok.disabled = true; text.classList.add('saluted'); };
   const close = () => { if (over) return; over = true; live = null; cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', key); root.classList.add('out'); setTimeout(() => root.remove(), calm ? 0 : 320); done?.(); };
-  // ضغطة على الشاشة تنقلك للمرحلة الجاية: فتح الصندوق، ثم التحية
-  const skip = () => { const t = (performance.now() - t0) / 1000; if (t < OPEN - 0.02) { t0 -= (OPEN - t) * 1000; for (const n of ['land', 'hush']) once.add(n); } else if (t > OPEN + 0.5 && t < SHOW + MARCH.salute - 0.1) t0 -= (SHOW + MARCH.salute - 0.08 - t) * 1000; };
-  const key = (e) => { if (e.key === 'Escape') { if ((performance.now() - t0) / 1000 < DONE) skip(); else close(); } };
-  root.onpointerdown = (e) => { if (e.target !== ok) skip(); }; ok.onclick = close; addEventListener('keydown', key);
-  if (calm) t0 -= (DONE + 0.1) * 1000, once.add('open'), audio?.victory();
+  // ضغطة على الشاشة تنقلك للمرحلة الجاية: فتح الصندوق، ثم زر التحية
+  const skip = () => { const t = (performance.now() - t0) / 1000; if (t < OPEN - 0.02) { t0 -= (OPEN - t) * 1000; for (const n of ['land', 'hush']) once.add(n); } else if (t > OPEN + 0.5 && t < WAIT) t0 -= (WAIT - t) * 1000; };
+  const key = (e) => { if (e.key === 'Escape') { if ((performance.now() - t0) / 1000 < WAIT) skip(); else close(); } };
+  root.onpointerdown = (e) => { if (e.target !== ok) skip(); }; ok.onclick = salute; addEventListener('keydown', key);
+  if (calm) t0 -= (WAIT + 0.1) * 1000, once.add('open');
   live = close; live.draw = draw; live.stop = () => cancelAnimationFrame(raf);
   tick();
   return live;
