@@ -80,6 +80,7 @@ const swap = (s) => (s === 'player' ? 'enemy' : s === 'enemy' ? 'player' : s);
 function mirrorProj(p) {
   if (!p) return p;
   const q = { ...p, owner: swap(p.owner), from: mz(p.from), to: mz(p.to), pos: mz(p.pos), prev: mz(p.prev) };
+  if (p.path) q.path = p.path.map((w) => ({ ...w, z: -w.z }));
   if (p.crash) q.crash = { ...p.crash, vz: -p.crash.vz };
   return q;
 }
@@ -93,7 +94,7 @@ const copy = (o) => JSON.parse(JSON.stringify(o));
 // المعلومات اللي ينفع الخصم يشوفها (مثل صورة القمر الصناعي): بدون تطويرات ولا تحصين ولا مكان القائد
 function publicSide(s) {
   return {
-    morale: s.morale, expanded: s.expanded,
+    morale: s.morale, expanded: s.expanded, air: { status: s.air.status, hp: s.air.hp, buildLeft: s.air.buildLeft, uid: s.air.uid, jet: s.air.jet },
     slots: s.slots.map((sl) => ({ index: sl.index, type: sl.type, status: sl.status, hp: sl.hp, buildLeft: sl.buildLeft, uid: sl.uid, rebuilt: sl.rebuilt })),
     tents: s.tents.map((t) => ({ index: t.index, destroyed: t.destroyed, damaged: t.damaged })),
     stats: { hits: s.stats.hits, intercepts: s.stats.intercepts, launched: s.stats.launched },
@@ -109,7 +110,7 @@ export function makeSnapshot(S) {
   };
 }
 
-const PUBLIC_EVENTS = new Set(['launch', 'impact', 'intercept_launch', 'intercept_hit', 'intercept_miss', 'crash_ground', 'double_income', 'game_over', 'battle_start', 'expand', 'build_start', 'build_done']);
+const PUBLIC_EVENTS = new Set(['launch', 'bomb', 'jet_hurt', 'impact', 'intercept_launch', 'intercept_hit', 'intercept_miss', 'crash_ground', 'double_income', 'game_over', 'battle_start', 'expand', 'build_start', 'build_done']);
 export function eventsForGuest(events) {
   return events.filter((e) => PUBLIC_EVENTS.has(e.type) || e.side === 'enemy').map(copy);
 }
@@ -125,6 +126,7 @@ export function applySnapshot(view, snap) {
   const foe = view.sides.enemy;
   foe.morale = snap.host.morale;
   foe.expanded = snap.host.expanded;
+  if (snap.host.air) Object.assign(foe.air, snap.host.air);
   snap.host.slots.forEach((sl, i) => {
     Object.assign(foe.slots[i], sl);
     // عدد صواريخ اعتراض الخصم سر، فنرسم أنابيبه كلها مليانة
