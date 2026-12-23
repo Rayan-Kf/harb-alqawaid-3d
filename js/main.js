@@ -13,6 +13,8 @@ import { platformSite, airfieldSite } from './build.js';
 import { paintCovers } from './cover.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { victory } from './victory.js';
+import { reportImpact } from './reports.js';
+import { ANY, pickMap } from './maps.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
@@ -137,7 +139,7 @@ class Game {
   train(after) {
     this.openSetup('bot'); this.newMatch(); this.random = null; this.difficulty = 'training';
     this.audio.unlock(); this.applyQuality(this.setupScreen.quality);
-    this.training = new Training(this, after); this.training.begin(); this.applyColors(); this.menuButton('إيقاف مؤقت');
+    this.useMap('desert'); this.training = new Training(this, after); this.training.begin(); this.applyColors(); this.menuButton('إيقاف مؤقت');
   }
   endTraining(mode) { this.training = null; this.setMenu(false); this.closeSatellite(); this.newMatch(); if (mode) this.openSetup(mode); else this.goHome(); }
 
@@ -300,7 +302,7 @@ class Game {
     this.setupScreen.setRoom({ state: 'waiting', friendReady: false, text });
   }
 
-  sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.playMinutes() }); }
+  sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.playMinutes(), map: this.setupScreen.map }); }
 
   // اسمي ولون علمي للي معي في الغرفة
   sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points }); } }
@@ -370,7 +372,7 @@ class Game {
         this.setupScreen.setFriendReady(!!m.on);
         break;
       case 'start':
-        if (this.mode === 'guest') { S.autoDefense = m.autoDefense; S.setMinutes(m.minutes); this.beginOnline(); }
+        if (this.mode === 'guest') { S.autoDefense = m.autoDefense; S.setMinutes(m.minutes); this.useMap(m.map || 'desert'); this.beginOnline(); }
         break;
       case 'snap':
         // اللي رجع للغرفة يتجاهل بقايا الجولة اللي خلصت
@@ -400,7 +402,8 @@ class Game {
     if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
     if (!r.ok) { this.setupScreen.setRoom({ state: 'connected', text: r.reason }); return; }
     this.hostCfg = null; this.guestSetup = null;
-    this.session.send('start', { autoDefense: S.autoDefense, minutes: S.matchSeconds / 60 });
+    const map = this.useMap(this.random ? ANY : this.setupScreen.map);
+    this.session.send('start', { autoDefense: S.autoDefense, minutes: S.matchSeconds / 60, map });
     this.beginOnline();
   }
 
@@ -443,9 +446,16 @@ class Game {
     });
   }
 
+  useMap(id) {
+    id = pickMap(id); const w = this.world;
+    if (w.use(id)) this.effects.setMood(w.mood);
+    w.fires.forEach((f, i) => this.effects.setEmitter(`map-${i}`, f, f.k));
+    return id;
+  }
+
   begin(cfg) {
     this.audio.unlock();
-    this.applyQuality(cfg.quality);
+    this.applyQuality(cfg.quality); this.useMap(this.random ? ANY : this.setupScreen.map);
     const S = this.state;
     S.autoDefense = cfg.autoDefense;
     S.setMinutes(cfg.minutes);
@@ -669,9 +679,9 @@ class Game {
     r.setScissorTest(true);
     r.setViewport(rect.left, y, rect.width, rect.height);
     r.setScissor(rect.left, y, rect.width, rect.height);
-    const fog = this.scene.fog; this.scene.fog = null;
+    const fog = this.scene.fog; this.scene.fog = null; r.toneMappingExposure = this.world.mood.sat;
     r.render(this.scene, this.satCam);
-    this.scene.fog = fog;
+    this.scene.fog = fog; r.toneMappingExposure = this.world.mood.exposure;
     r.setScissorTest(false);
     r.setViewport(0, 0, window.innerWidth, window.innerHeight);
   }
@@ -710,7 +720,7 @@ class Game {
   // صور القوائم تنرسم أول ما تفتح، والخلفية تنرسم من جديد إذا تغيّر علمك
   async paintCovers() {
     if ($('home').classList.contains('hidden') || this.home.view !== 'play' || this.state.phase !== 'setup') return;
-    this.painting = true; const first = !this.covers; this.coverOld = false;
+    this.useMap('desert'); this.painting = true; const first = !this.covers; this.coverOld = false;
     try { if (await paintCovers(this, !first)) this.covers = true; else this.coverOld = true; } catch (e) { console.warn(e); }
     this.painting = false;
   }
@@ -1127,32 +1137,8 @@ class Game {
     if (this.post && d < 0.5) this.post.hit = Math.min(1.5, (0.5 - d) * 3 * big);
     if (e.result === 'platform' || e.result === 'general' || e.result === 'air') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
     if (e.result === 'late') return;
-    const mine = p.owner === 'player';
-    const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';
-    const pn = e.ptype ? TYPE_INFO[e.ptype].name : '';
-    if (mine) {
-      this.director.cineEvent('impact', () => pos, 2.6);
-      switch (e.result) {
-        case 'platform': H.report(`💥 إصابة مباشرة! دمّرت ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); this.audio.cash(); break;
-        case 'platform_damaged': H.report(`🔥 أصبت ${pn} للعدو وتضررت`, 'good'); break;
-        case 'air': H.report(`💥 دمّرت مطار العدو${e.jetLost ? ' والطيارة اللي فيه' : ''} (+${R.AIR.BOUNTY}⚡)`, 'good'); this.audio.cash(); break;
-        case 'air_damaged': H.report('🔥 أصبت مطار العدو وتضرر', 'good'); break;
-        case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
-        case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
-        case 'general': H.report(`🎯 أصبت خيمة ${esc(this.setupScreen.foeTitle())}!`, 'good'); break;
-        case 'ruins': H.report('الهدف كان مدمّر من قبل', 'info'); break;
-      }
-    } else {
-      switch (e.result) {
-        case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
-        case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
-        case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
-        case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
-        case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله مو خيمتك`, 'bad'); break;
-        case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
-        case 'general': H.report('☠ انضربت خيمتك!', 'bad'); break;
-      }
-    }
+    if (p.owner === 'player') this.director.cineEvent('impact', () => pos, 2.6);
+    reportImpact(e, H, this.audio, this.setupScreen);
   }
 
   // أنا القائد: الضربة تنعاش من داخل الخيمة. والساحة برا هي نفسها الساحة الحقيقية
