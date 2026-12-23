@@ -265,6 +265,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   }
   return {
     group: root,
+    setColor(hex) { flagMat.color.setHex(hex); },
     update(t) {
       for (const f of flags) {
         const p = f.geometry.attributes.position;

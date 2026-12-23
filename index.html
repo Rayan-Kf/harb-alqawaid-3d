@@ -103,6 +103,10 @@
         <div id="room-status" class="room-status"></div>
         <button id="room-leave" class="btn hidden">خروج من الغرفة</button>
       </div>
+      <div class="setup-me">
+        <label for="setup-name">اسمك</label><input id="setup-name" maxlength="16" autocomplete="off" spellcheck="false" />
+        <span id="flag-label">لون علمك</span><div id="setup-flag" role="radiogroup" aria-labelledby="flag-label"></div>
+      </div>
       <div class="setup-grid">
         <div class="setup-col">
           <h4>منصاتك الأربع <small>أقصى شي منصتين من نفس النوع</small></h4>
@@ -174,7 +178,7 @@
       <h1 id="result-title"></h1>
       <p id="result-reason"></p>
       <div id="result-stats"></div>
-      <p id="result-note" class="hidden">صديقك طلع من الغرفة</p>
+      <p id="result-note" class="hidden"></p>
       <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big hidden">خروج من الغرفة</button></div>
     </div>
   </div>

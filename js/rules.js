@@ -16,6 +16,14 @@ export const ICONS = {
   map: I('m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14'), cine: I('M3 9h18v11H3zM3 9l1-4.5 17 0L21 9M8 4.5 7 9M13.5 4.500l-1 4.500M19 4.5 18 9'),
 };
 
+// ألوان الأعلام. نفس اللون ما يتكرر بين اللاعبين
+export const FLAG_COLORS = [
+  { id: 'blue', name: 'أزرق', hex: 0x2f74d8 }, { id: 'red', name: 'أحمر', hex: 0xd13a2a },
+  { id: 'green', name: 'أخضر', hex: 0x2f9e4f }, { id: 'yellow', name: 'أصفر', hex: 0xe8c22e },
+  { id: 'orange', name: 'برتقالي', hex: 0xe5781e }, { id: 'purple', name: 'بنفسجي', hex: 0x8445c9 },
+  { id: 'white', name: 'أبيض', hex: 0xe9e9e4 }, { id: 'black', name: 'أسود', hex: 0x1c1d20 },
+];
+
 export const SIDES = ['player', 'enemy'];
 
 export const TYPES = {

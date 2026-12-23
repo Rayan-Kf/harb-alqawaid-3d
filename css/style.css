@@ -339,3 +339,12 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .wide .mk:not(.tentmk):nth-child(even) span { top: auto; bottom: -18px; }
 #hud.compact .j-info { font-size: 13px; } #hud.compact .weapon.jet { gap: 4px; } #hud.compact .weapon.jet .btn { padding-inline: 6px; font-size: 12px; }
 #hud.short .weapon .ammo i { height: 12px; }
+/* الاسم ولون العلم */
+.setup-me { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 12px 0 4px; font-size: 14px; }
+#setup-name { width: 190px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 16px; margin-inline-end: 14px; }
+#setup-flag { display: flex; gap: 6px; }
+.flag { width: 36px; height: 36px; padding: 0; border-radius: 8px; border: 2px solid rgba(255, 255, 255, .22); background: var(--c); cursor: pointer; position: relative; }
+.flag[aria-checked="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+.flag:disabled { cursor: not-allowed; } .flag.taken { opacity: .35; }
+.flag.taken::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; background: #fff; transform: rotate(45deg); }
+@media (max-width: 700px) { #setup-name { flex: 1; min-width: 0; margin: 0; } #flag-label { width: 100%; } }
