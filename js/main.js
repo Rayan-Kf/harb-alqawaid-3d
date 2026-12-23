@@ -155,7 +155,7 @@ class Game {
     const level = Math.round(Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5))));
     this.random = 'robot'; this.mode = 'bot';
     this.setupScreen.mode = 'bot'; this.setupScreen.rival = robot;
-    this.begin({ ...cfg, difficulty: ['training', 'field', 'elite'][level], autoDefense: true, minutes: R.DEFAULT_MINUTES });
+    this.begin({ ...cfg, difficulty: ['training', 'field', 'elite'][level], minutes: R.DEFAULT_MINUTES });
     this.match.hide();
   }
 
