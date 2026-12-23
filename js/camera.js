@@ -14,7 +14,6 @@ export const CAMERA_MODES = [
 ];
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
 const PRESETS = {
   free: { pos: V(70, 70, 230), target: V(0, 0, 95) },
   mybase: { pos: V(0, 62, 205), target: V(0, 0, 128) },
@@ -90,7 +89,6 @@ export class CameraDirector {
 
   // لقطة البداية: تطير من قاعدتك فوق الساحة لقاعدة العدو وترجع
   playIntro(dur = 4) {
-    this.menu = false;
     this.controls.enabled = false;
     const path = [V(0, 40, 215), V(70, 95, 60), V(40, 85, -95), V(-60, 110, 40), PRESETS.free.pos.clone()];
     const look = [V(0, 0, 120), V(0, 0, -40), V(0, 0, -130), V(0, 0, 20), PRESETS.free.target.clone()];
@@ -114,7 +112,6 @@ export class CameraDirector {
     const cam = this.camera;
     cam.position.sub(this._shakeOff);
     this._shakeOff.set(0, 0, 0);
-    if (this.menu) { this.menuShot(dt); return; }
     if (this.script) {
       const s = this.script;
       s.t += dt;
@@ -178,16 +175,6 @@ export class CameraDirector {
       this.controls.update();
     }
     this.applyShake(dt);
-  }
-
-  // خلفية القوائم: قاعدتك من قريب، والكاميرا تمر عليها ببطء
-  menuShot(dt) {
-    this.controls.enabled = false;
-    if (!CALM.matches) this.menuT = (this.menuT || 0) + dt;
-    const a = 1.05 + Math.sin((this.menuT || 0) * 0.05) * 0.5, wide = this.camera.aspect > 1;
-    const r = wide ? 78 : 100;
-    this.camera.position.set(Math.cos(a) * r, 24, 128 + Math.sin(a) * r);
-    this.camera.lookAt(0, wide ? 8 : -4, 118);
   }
 
   applyShake(dt) {

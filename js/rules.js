@@ -50,8 +50,8 @@ export const GAME_RULES = {
   EXPANSION_SLOTS: 1,           // الخانة السابعة بالتوسيع
   START_PLATFORMS: 4,
   MAX_PER_TYPE: 2,
-  TENTS: 5,
-  MAX_FORTIFIED_TENTS: 3,
+  TENTS: 3,
+  MAX_FORTIFIED_TENTS: 2,
 
   ECONOMY: {
     START: 160,

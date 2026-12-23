@@ -98,7 +98,7 @@ button { font-family: inherit; }
 /* ---------- خانات القاعدة والخيام ---------- */
 #slots, #tents { display: grid; gap: 6px; }
 #slots { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 6px; }
-#tents { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#tents { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .slot, .tent { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; font-size: 12px; background: rgba(255, 255, 255, .03); cursor: pointer; min-height: 54px; position: relative; text-align: center; }
 .slot:hover, .tent:hover { border-color: var(--accent); }
 .slot .s-icon { font-size: 18px; line-height: 1.1; }
@@ -198,7 +198,7 @@ button { font-family: inherit; }
 .ss .ss-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .ss .ss-opts button { font-size: 14px; padding: 3px; border-radius: 5px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .ss .ss-opts button.on { background: rgba(95, 154, 63, .5); border-color: var(--accent); }
-#setup-tents { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+#setup-tents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #setup-tents button { padding: 10px 4px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--text); cursor: pointer; font-size: 14px; }
 #setup-tents button.on { border-color: var(--gold); background: rgba(242, 193, 78, .18); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -353,7 +353,6 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .in-room .room-status { margin-top: 4px; } .in-room #room-leave { justify-self: start; }
 #room-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-column: 2; grid-row: 1 / span 2; }
 #room-players li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: rgba(255, 255, 255, .06); font-size: 15px; }
-#room-players i { width: 14px; height: 14px; border-radius: 4px; background: #555; flex: none; border: 1px solid rgba(255, 255, 255, .3); }
 #room-players b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #room-players span { color: var(--muted); font-size: 12px; white-space: nowrap; } #room-players span.ok { color: var(--accent); }
 #room-players .btn { margin-inline-start: auto; min-height: 32px; flex: none; }
