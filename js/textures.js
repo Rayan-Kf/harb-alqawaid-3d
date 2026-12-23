@@ -221,6 +221,20 @@ export function slotPadTex(num, css) {
 }
 
 let cache = null;
+// مدرج الطيران: أسفلت بخط وسط وعلامات البداية وآثار كفرات
+export function runwayTex() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 192; const g = c.getContext('2d');
+  g.fillStyle = '#4b4a47'; g.fillRect(0, 0, 2048, 192);
+  for (let i = 0; i < 5200; i++) { const v = 50 + Math.random() * 50; g.fillStyle = `rgba(${v},${v * 0.97},${v * 0.92},.35)`; g.fillRect(Math.random() * 2048, Math.random() * 192, 1 + Math.random() * 5, 1 + Math.random() * 2); }
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(190,150,105,${0.05 + Math.random() * 0.1})`; g.beginPath(); g.ellipse(Math.random() * 2048, Math.random() * 192, 40 + Math.random() * 130, 6 + Math.random() * 20, 0, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(20,20,20,.28)'; for (let i = 0; i < 24; i++) g.fillRect(1300 + Math.random() * 380, 62 + (i % 2) * 58 + Math.random() * 8, 60 + Math.random() * 160, 4);
+  g.fillStyle = 'rgba(232,228,214,.85)';
+  for (let x = 330; x < 1720; x += 130) g.fillRect(x, 93, 74, 6);
+  for (const x0 of [40, 1890]) for (let i = 0; i < 8; i++) g.fillRect(x0, 18 + i * 20, 118, 10);
+  g.fillRect(0, 5, 2048, 4); g.fillRect(0, 183, 2048, 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
 export function materials() {
   if (cache) return cache;
   const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -232,6 +246,7 @@ export function materials() {
     white: paint([0xc9c9c2], 83, { rough: 0.5, metal: 0.15, dirt: 0.16 }),
     steel: paint([0x7c8084], 89, { rough: 0.45, metal: 0.85, dirt: 0.25, panels: false }),
     drone: paint([0x8f9088, 0x7f817a], 97, { rough: 0.6, metal: 0.1, dirt: 0.2 }),
+    jet: { player: paint([0x8a939c, 0x747d87], 131, { rough: 0.5, metal: 0.35, dirt: 0.18 }), enemy: paint([0x6b6256, 0x544c42], 137, { rough: 0.55, metal: 0.3, dirt: 0.25 }) },
     crate: paint([0x5d6040, 0x565a3c], 99, { metal: 0, rough: 0.9 }),
     container: paint([0x8a7650], 101, { dirt: 0.4 }),
     dark: std({ color: 0x1b1d1f, roughness: 0.6, metalness: 0.4 }),

@@ -7,6 +7,7 @@ export const ICONS = {
   drone: I('M12 21v-3M9.5 21h5', `<path ${F} d="M12 2.5 21.5 16v2.500L12 16.5 2.5 18.500V16z"/>`),
   radar: I('M4 5c0 8 6 13 14 13M4 5l14 13M11 11.5 16 6.500M9 21h9M13 17.500V21', `<circle cx="16.5" cy="6" r="1.7" ${F}/><path d="M16.5 2.500a3.5 3.5 0 0 1 3.5 3.5"/>`),
   shield: I('M3 18h18M5 18v2.500M19 18v2.500M6 15l2.5 3h7', `<path ${F} d="m6 13 9-8 1.8 2-9 8zM9.5 16.500l9-8 1.8 2-7 6.200z"/>`),
+  jet: I('M12 2v0', `<path ${F} d="M12 1.8c.9 1.3 1.3 3 1.3 5v2.600l8 5.200v2.200l-8-2.300-.5 4 2.700 1.900v1.400L12 20.900l-3.500.9v-1.400l2.700-1.900-.5-4-8 2.300v-2.200l8-5.200V6.800c0-2 .4-3.700 1.300-5z"/>`),
   plus: I('M12 6v12M6 12h12'), lock: I('M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z'),
   build: I('M5 21V7M19 21V7M5 8h14M5 14h14M5 14l14-6M5 21l14-7'),
   ruin: I('M3 20h18M5 20l2-6 3 2 2-7 3 5 2-2 2 8', '<path d="M10 5c-1-1 0-2 1-2.500M15 6c1-1 .5-2 0-3"/>'),
@@ -54,12 +55,15 @@ export const GAME_RULES = {
     EMPTY_TENT: 10,
     INTERCEPT_DRONE: 5,
     INTERCEPT_MISSILE: 10,
+    DAMAGE_JET: 10,
+    SHOOT_JET: 25,
   },
 
   MORALE: {
     START: 100,
     EMPTY_TENT: 2,
     FORTIFIED_SURVIVED: 1,
+    SHOOT_JET: 3,
     INTERCEPT_MISSILE: 1,       // صد صاروخ يرفع، وصد المسيّرة ما يغيّر
   },
 
@@ -79,6 +83,19 @@ export const GAME_RULES = {
   WEAPONS: {
     MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 62, damage: 2, interceptChance: 0.55, highAltitude: true },
     DRONE: { flight: 14.0, cooldown: 6.0, restock: 8, altitude: 5, damage: 1, interceptChance: 0.75, highAltitude: false },
+    JET: { interceptChance: 0.28, strikeAt: 12, damage: 0 },   // الطيارة نفسها ما تضر، قنبلتها هي اللي تضر
+    BOMB: { flight: 1.1, damage: 3 },
+  },
+  // المطار الحربي: خلف القاعدة، ما ياخذ خانة، وفيه طيارة وحدة
+  AIR: {
+    OPEN_AT: 120,               // ما ينفتح إلا بعد دقيقتين
+    PRICE: 200, BUILD: 30, REBUILD: 120, HP: 3, BOUNTY: 40, MORALE: 6,
+    SORTIE: 50,                 // سعر الطلعة
+    PREP: 35,                   // تجهيز بعد كل طلعة سليمة
+    REPAIR: 45,                 // تصليح إذا انعطبت
+    NEW_JET: 120, NEW_JET_WAIT: 60,
+    JET_HP: 2,                  // الإصابة الأولى تعطبها فترجع، والثانية تسقطها
+    CHASE: 2.5,                 // ثواني تقدر تصيدها بعد ما ترمي أو تنعطب
   },
   LAUNCH_SPEED_FACTOR: 0.75,    // تطوير منصة الإطلاق يقلل الوقت بين الإطلاقات
 
@@ -98,7 +115,9 @@ export const GAME_RULES = {
 
   RADAR: {
     RANGE: [115, 190, 270],     // كم حسب المستوى
-    OPTICAL_RANGE: 40,          // إذا انضربت كل الرادارات
+    SECOND_BONUS: 1.25,         // رادارين شغالين يزيدون المدى 25%
+    JET_FACTOR: 1.5,            // الطيارة كبيرة وتنكشف أبدر
+    OPTICAL_RANGE: 60,          // إذا انضربت كل الرادارات
     DRONE_FACTOR: 0.6,          // المسيّرة تنكشف متأخر
   },
 
