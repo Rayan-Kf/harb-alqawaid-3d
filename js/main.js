@@ -73,7 +73,7 @@ class Game {
       kick: () => { if (this.mode === 'host' && this.session?.peer) { const n = this.setupScreen.peerName(); this.session.kick(); this.waitForPlayer(`طلّعت ${esc(n)} من الغرفة`); } },
       meChanged: () => this.sendMe(),
       colorsChanged: () => this.applyColors(),
-      autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
+      roomChanged: () => this.sendRoom(),
     });
     this.applyColors();
     this.setupScreen.show();
@@ -199,6 +199,8 @@ class Game {
     this.setupScreen.setRoom({ state: 'waiting', friendReady: false, text });
   }
 
+  sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.minutes }); }
+
   // اسمي ولون علمي للي معي في الغرفة
   sendMe() { if (this.session?.peer) this.session.send('me', { name: this.setupScreen.name, color: this.setupScreen.color }); }
 
@@ -216,7 +218,7 @@ class Game {
     const sess = this.session;
     this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role, friendReady: false, text: '' });
     this.sendMe();
-    if (sess.role === 'host') sess.send('room', { autoDefense: this.setupScreen.autoValue() });
+    if (sess.role === 'host') this.sendRoom();
     this.audio.buildDone();
   }
 
@@ -241,7 +243,7 @@ class Game {
         this.setupScreen.setRoom({ state: 'error', text: 'هالغرفة فيها لاعبين' });
         break;
       case 'room':
-        if (this.mode === 'guest') this.setupScreen.setAutoLocked(m.autoDefense);
+        if (this.mode === 'guest') this.setupScreen.setRoomRules(m);
         break;
       case 'setup':
         if (this.mode === 'host') { this.guestSetup = m.cfg; this.setupScreen.setFriendReady(true); this.tryStartOnline(); }
@@ -261,7 +263,7 @@ class Game {
         this.setupScreen.setFriendReady(!!m.on);
         break;
       case 'start':
-        if (this.mode === 'guest') { S.autoDefense = m.autoDefense; this.beginOnline(); }
+        if (this.mode === 'guest') { S.autoDefense = m.autoDefense; S.setMinutes(m.minutes); this.beginOnline(); }
         break;
       case 'snap':
         // اللي رجع للغرفة يتجاهل بقايا الجولة اللي خلصت
@@ -286,11 +288,12 @@ class Game {
     if (!this.hostCfg || !this.guestSetup) return;
     const S = this.state;
     S.autoDefense = this.setupScreen.autoValue();
+    S.setMinutes(this.setupScreen.minutes);
     let r = this.net.dispatch('player', { type: 'SETUP', platforms: this.hostCfg.platforms, general: this.hostCfg.general });
     if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
     if (!r.ok) { this.setupScreen.setRoom({ state: 'connected', text: r.reason }); return; }
     this.hostCfg = null; this.guestSetup = null;
-    this.session.send('start', { autoDefense: S.autoDefense });
+    this.session.send('start', { autoDefense: S.autoDefense, minutes: S.matchSeconds / 60 });
     this.beginOnline();
   }
 
@@ -338,6 +341,7 @@ class Game {
     this.applyQuality(cfg.quality);
     const S = this.state;
     S.autoDefense = cfg.autoDefense;
+    S.setMinutes(cfg.minutes);
     this.difficulty = cfg.difficulty;
     const r = this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });
     if (!r.ok) { this.hud.report(r.reason, 'bad'); return; }
