@@ -300,7 +300,7 @@ begin
       p.daily := p.daily || jsonb_build_object(k, least(10000, coalesce((p.daily ->> k)::int, 0) + add));
     end loop;
     for m in select * from app.missions(p.daily_on) loop
-      if (p.daily ->> m.counts)::int >= m.goal and not (m.id = any (p.daily_paid)) then
+      if (app.live() ->> 'missions')::boolean and (p.daily ->> m.counts)::int >= m.goal and not (m.id = any (p.daily_paid)) then
         cash := cash + m.reward; p.daily_paid := p.daily_paid || m.id; done := done || jsonb_build_object('id', m.id, 'reward', m.reward);
       end if;
     end loop;
@@ -321,7 +321,7 @@ begin
   if not found then return jsonb_build_object('error', 'no_account'); end if;
   select * into it from app.items where id = p_item;
   if not found then return jsonb_build_object('error', 'no_item'); end if;
-  if (it.kind = 'tent' and not (app.live() ->> 'tents')::boolean) or (it.id = 'wall4' and not (app.live() ->> 'walls')::boolean) then return jsonb_build_object('error', 'closed'); end if;
+  if not (app.live() ->> 'store')::boolean or (it.kind = 'tent' and not (app.live() ->> 'tents')::boolean) or (it.id = 'wall4' and not (app.live() ->> 'walls')::boolean) then return jsonb_build_object('error', 'closed'); end if;
   if it.id = any (p.items) then return jsonb_build_object('error', 'have_item'); end if;
   if p.coins < it.price then return jsonb_build_object('error', 'no_coins'); end if;
   update app.players set coins = coins - it.price, items = items || it.id, base = base || jsonb_build_object(it.kind, it.id) where id = p.id returning * into p;
@@ -392,7 +392,7 @@ $$;
 alter table app.players add column admin boolean not null default false;
 create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
 alter table app.switches enable row level security;
-insert into app.switches (name) values ('walls'), ('tents');
+insert into app.switches (name) values ('walls'), ('tents'), ('store'), ('missions'), ('stats'), ('board'), ('upgrade');
 insert into app.items (id, kind, price) values ('wall4','wall',20000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000), ('tent4','tent',30000);
 create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
 create function public.game_switches(p_key text default null) returns jsonb
