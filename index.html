@@ -50,7 +50,7 @@
     <section id="base-panel" class="panel">
       <div class="row-title">قاعدتي <small>اضغط على خانة فاضية أو ركام عشان تبني</small></div>
       <div id="slots"></div>
-      <div class="row-title">الخيام <small>تقدر تحصّن 3 خيام، والتحصين ما ينشاف</small></div>
+      <div class="row-title">الخيام <small>تقدر تحصّن خيمتين، والتحصين ما ينشاف</small></div>
       <div id="tents"></div>
     </section>
 
@@ -86,16 +86,32 @@
     </div>
   </div>
 
+  <!-- خلفية القوائم: رسمة ثابتة شفافة لأسلحة اللعبة -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="art-jet" viewBox="0 0 200 270"><path d="M100 0L107 30 111 72 117 104 192 178 192 198 124 188 123 216 158 246 158 261 113 254 109 268 91 268 87 254 42 261 42 246 77 216 76 188 8 198 8 178 83 104 89 72 93 30Z"/><g fill="none" stroke="#2c3722" stroke-width="1.6"><path d="M100 40c6 8 7 26 5 40h-10c-2-14-1-32 5-40zM88 104v150M112 104v150M100 200v64M124 122l54 54M76 122l-54 54M150 186v-22M50 186v-22"/></g></symbol>
+    <symbol id="art-missile" viewBox="0 0 60 290"><path d="M30 0C40 22 44 42 44 66V206L59 238V264L44 254V274H16V254L1 264V238L16 206V66C16 42 20 22 30 0Z"/><path fill="none" stroke="#2c3722" stroke-width="2" d="M17 66h26M16 84h28M16 190h28M30 206v66"/></symbol>
+    <symbol id="art-drone" viewBox="0 0 200 150"><path d="M100 0C108 12 111 28 113 42L197 122V138L122 130 116 146H84L78 130 3 138V122L87 42C89 28 92 12 100 0Z"/><path fill="none" stroke="#2c3722" stroke-width="2" d="M86 60h28M84 112h32M100 128v18"/></symbol>
+  </defs></svg>
+  <div id="menu-bg" aria-hidden="true">
+    <i class="rings"></i>
+    <div class="shot s1"><b></b><svg><use href="#art-missile"/></svg></div>
+    <div class="shot s2"><b></b><svg><use href="#art-missile"/></svg></div>
+    <div class="shot s3"><b></b><svg><use href="#art-missile"/></svg></div>
+    <svg class="jet"><use href="#art-jet"/></svg>
+    <svg class="drone d1"><use href="#art-drone"/></svg><svg class="drone d2"><use href="#art-drone"/></svg>
+  </div>
+
   <!-- الصفحة الرئيسية -->
   <div id="home" data-view="play" data-account="none">
     <header id="home-top">
       <nav id="home-nav" aria-label="القائمة الرئيسية">
         <button data-view="play">الرئيسية</button>
         <button data-view="friends">الأصدقاء<i id="nav-count" class="hidden"></i></button>
+        <button data-view="flag">علمي</button>
         <button data-view="account">حسابي</button>
         <button data-view="settings">الإعدادات</button>
       </nav>
-      <button id="me-chip" data-go="account"><i id="me-flag"></i><b id="me-name"></b></button>
+      <button id="me-chip" data-go="account"><canvas id="me-flag" width="90" height="53"></canvas><b id="me-name"></b></button>
     </header>
     <div id="home-body">
       <section class="view" data-is="play">
@@ -129,14 +145,32 @@
             <div class="line"><input id="rename-input" maxlength="16" autocomplete="off" spellcheck="false" /><button id="rename-save" class="btn primary">احفظ الاسم</button></div>
             <p id="rename-error" class="error" role="alert"></p><p id="rename-ok" class="ok" role="status"></p>
           </form>
-          <h3 id="account-flag-label">لون علمك</h3>
-          <div id="account-flag" class="flags" role="radiogroup" aria-labelledby="account-flag-label"></div>
           <h3>رمز حسابك</h3>
           <p class="note">حسابك محفوظ في هالجهاز بس. احفظ الرمز عندك عشان ترجع له لو غيّرت جهازك أو مسحت بيانات المتصفح. لا تعطيه أحد.</p>
           <div class="line"><code id="account-code"></code><button id="code-show" class="btn">إظهار</button><button id="code-copy" class="btn">نسخ</button></div>
           <div class="danger-row"><button id="account-out" class="btn">خروج من الحساب</button><button id="account-delete" class="btn">حذف الحساب</button></div>
           <p id="danger-error" class="error" role="alert"></p>
         </div>
+      </section>
+      <section id="flag-page" class="view sheet" data-is="flag">
+        <h2>علمي</h2>
+        <p class="note">يرفرف على قاعدتك في كل جيم، ويشوفه خصمك.</p>
+        <canvas aria-label="لوحة رسم العلم"></canvas>
+        <p class="full error hidden">العلم امتلى. تراجع عن خط أو امسح الكل</p>
+        <div class="line tools">
+          <div class="seg"><button data-tool="pen">قلم</button><button data-tool="text">كتابة</button></div>
+          <div class="seg"><button data-size="0">صغير</button><button data-size="1">وسط</button><button data-size="2">كبير</button></div>
+          <button class="btn undo">تراجع</button><button class="btn wipe">امسح الكل</button>
+        </div>
+        <form class="text-form hidden"><div class="line"><input maxlength="16" autocomplete="off" aria-label="الكتابة على العلم" placeholder="اكتب، وبعدها اسحبها لمكانها" /><button class="btn primary">حطها على العلم</button></div></form>
+        <h3 id="ink-label">لون القلم</h3>
+        <div class="flags inks" role="radiogroup" aria-labelledby="ink-label"></div>
+        <h3 id="account-flag-label">لون العلم</h3>
+        <div id="account-flag" class="flags" role="radiogroup" aria-labelledby="account-flag-label"></div>
+        <h3><label for="win-text">رسالة الفوز</label></h3>
+        <p class="note">إذا فزت على لاعب، تطلع له هالرسالة وتحتها اسمك.</p>
+        <input id="win-text" maxlength="80" autocomplete="off" placeholder="مثال: جولة حلوة، حظ أوفر المرة الجاية" />
+        <p id="look-saved" class="ok" role="status"></p>
       </section>
       <section class="view sheet" data-is="settings">
         <h2>الإعدادات</h2>
@@ -195,7 +229,7 @@
       </div>
       <div class="setup-me">
         <span id="setup-name-row"><label for="setup-name">اسمك</label><input id="setup-name" maxlength="16" autocomplete="off" spellcheck="false" /></span>
-        <span id="flag-label">لون علمك</span><div id="setup-flag" role="radiogroup" aria-labelledby="flag-label"></div>
+        <span id="flag-label">لونك</span><div id="setup-flag" role="radiogroup" aria-labelledby="flag-label"></div>
       </div>
       <div class="setup-grid">
         <div class="setup-col">
@@ -264,6 +298,7 @@
     <div class="result-card">
       <h1 id="result-title"></h1>
       <p id="result-reason"></p>
+      <figure id="result-words" class="hidden"><blockquote></blockquote><figcaption></figcaption></figure>
       <div id="result-stats"></div>
       <p id="result-note" class="hidden"></p>
       <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">خروج من الغرفة</button></div>

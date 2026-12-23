@@ -205,6 +205,20 @@ begin
   return jsonb_build_object('ok', found);
 end $$;
 
+-- شكل اللاعب: العلم المرسوم (نقاط JSON) ورسالة الفوز. ما يرجع إلا لصاحبه
+alter table app.players add column flag text, add column win text;
+create function public.game_save_look(p_key text, p_flag text, p_win text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(char_length(p_flag), 0) > 24000 or coalesce(char_length(p_win), 0) > 80 then return jsonb_build_object('error', 'too_big'); end if;
+  update app.players set flag = p_flag, win = p_win where key_hash = app.hash_key(p_key);
+  return case when found then jsonb_build_object('ok', true) else jsonb_build_object('error', 'no_account') end;
+end $$;
+create function public.game_look(p_key text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select jsonb_build_object('flag', flag, 'win', win) from app.players where key_hash = app.hash_key(p_key)), jsonb_build_object('error', 'no_account'))
+$$;
+
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'game\_%' loop

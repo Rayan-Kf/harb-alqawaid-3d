@@ -100,6 +100,9 @@ export class Account {
 
   async remove() { const r = await this.call('delete_me', {}); if (!r.error) this.forget(); return r; }
   rename(name) { return this.act('update_me', { p_name: name }); }
+  // العلم المرسوم ورسالة الفوز: ينحفظون في الجهاز، ونسخة في الحساب عشان يرجعون معك لو غيّرت جهازك
+  saveLook(flag, win) { return this.call('save_look', { p_flag: JSON.stringify(flag), p_win: win }); }
+  look() { return this.call('look', {}); }
   setColor(color) { if (this.me && this.me.color !== color) this.act('update_me', { p_color: color }); }
   search(q) { return this.call('search', { p_query: q }); }
   addFriend(id) { return this.act('friend_add', { p_id: id }); }
