@@ -8,12 +8,13 @@ import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TEN
 import { setTextureQuality, materials } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
-import { makePlatform, makeTent, makeRuins, makeScaffold, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
+import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
+import { platformSite, airfieldSite } from './build.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
-import { drawFlag } from './flag.js';
+import { drawFlag, loadFonts } from './flag.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
@@ -58,7 +59,7 @@ class Game {
 
     this.clock = new THREE.Clock();
     this.t = 0;
-    this.lastReports = {};
+    this.lastReports = {}; this._weld = new THREE.Vector3();
     this.newMatch();
     this.hud = new HUD(this);
     this.hud.setCamMode('free');
@@ -187,6 +188,7 @@ class Game {
     if (this.itcVis) for (const v of this.itcVis.values()) this.scene.remove(v.mesh);
     if (this.warnVis) for (const v of this.warnVis.values()) this.scene.remove(v);
     if (this.airVis) for (const side of ['player', 'enemy']) this.scene.remove(this.airVis[side].root);
+    for (const side of ['player', 'enemy']) { this.airVis?.[side]?.site?.dispose(); this.slotVis?.[side]?.forEach((v) => v.site?.dispose()); }
     this.airVis = {};
     for (const side of ['player', 'enemy']) { const root = new THREE.Group(), p = airPos(side); root.position.set(p.x, 0, p.z); this.scene.add(root); this.airVis[side] = { root, key: '', model: null, was: '', turn: 1 }; }
     this.director.airfield = false;
@@ -198,7 +200,7 @@ class Game {
         const root = new THREE.Group(); const p = slotPos(side, i);
         root.position.set(p.x, 0.7, p.z); root.rotation.y = Y_ROT[side];
         this.scene.add(root);
-        return { root, key: '', model: null, scaffold: null, aim: 0 };
+        return { root, key: '', model: null, site: null, aim: 0 };
       });
       this.tentVis[side] = TENT_LOCAL.map((_, i) => {
         const root = new THREE.Group(); const p = tentPos(side, i);
@@ -294,9 +296,10 @@ class Game {
   applyColors() {
     const U = this.setupScreen;
     if (!U) return;
+    loadFonts(U.flag, U.foe()?.flag)?.then(() => { this.applyColors(); U.renderPlayers(); this.home?.drawMe(); });
     ['player', 'enemy'].forEach((side, i) => {
       const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
-      this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.mode === 'online' ? U.peer?.flag : null, color));
+      this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.foe()?.flag, color));
       materials().team[side].color.setHex(hex);
     });
   }
@@ -668,6 +671,9 @@ class Game {
     const menu = ['home', 'setup', 'match'].some((id) => !$(id).classList.contains('hidden'));
     $('menu-bg').classList.toggle('hidden', !menu);
     this.warm = (this.warm || 0) + 1;
+    // نجهّز شكل البناء ورا القوائم، عشان أول بناء في الجولة ما يعلّق
+    if (this.warm === 1 && menu) { this.sample = [platformSite('AIR_DEFENSE', makePlatform('AIR_DEFENSE', TEAM.player)), airfieldSite(makeAirfield(TEAM.player), 'player', 1)]; for (const x of this.sample) { x.group.traverse((o) => { o.frustumCulled = false; }); this.scene.add(x.group); } }
+    if (this.warm === 4) for (const x of this.sample || []) this.scene.remove(x.group);
     if (menu && this.warm > 3) { this.logicStep(dt); return; }
     this.adaptRatio(raw);
     if (this.paused) { this.camera.updateMatrixWorld(); if (this.post) this.post.render(0, this.t); else this.renderer.render(this.scene, this.camera); this.renderSatellite(); return; }
@@ -856,9 +862,10 @@ class Game {
     const key = `${a.status}:${a.uid}`;
     if (vis.key !== key) {
       vis.key = key;
-      vis.root.clear(); vis.model = null;
+      vis.root.clear(); vis.model = null; vis.site?.dispose(); vis.site = null;
       this.effects.setEmitter(ekey, null); this.effects.setEmitter(ekey + '2', null);
       if (a.status !== 'none') { vis.model = makeAirfield(TEAM[side]); vis.root.add(vis.model.group); }
+      if (a.status === 'building') { vis.site = airfieldSite(vis.model, side, side === 'player' ? 1 : -1); vis.parked = false; }
       if (a.status === 'ruins') {
         burnAirfield(vis.model);
         this.effects.setEmitter(ekey, { x: -48, y: 2, z: pos.z + Math.sign(pos.z) * 13 }, 1);
@@ -870,12 +877,9 @@ class Game {
     if (!vis.model || a.status === 'ruins') return;
     const m = vis.model.parts;
     if (a.status === 'building') {
-      const k = Math.max(0.04, 1 - a.buildLeft / R.AIR.BUILD);
-      m.hangar.scale.y = k; m.tower.scale.y = k; m.jet.visible = false; vis.parked = false;
-      m.lamp.visible = Math.floor(this.t * 3) % 2 === 0;
+      vis.site.update(1 - a.buildLeft / R.AIR.BUILD, dt); this.weld(vis, dt);
       return;
     }
-    m.hangar.scale.y = m.tower.scale.y = 1;
     if (a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4);
     m.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
     vis.parked = a.jet === 'ready' || a.jet === 'prep' || a.jet === 'repair';
@@ -889,6 +893,14 @@ class Game {
     m.jet.userData.bomb.visible = a.jet === 'ready';
   }
 
+  // شرر لحام عند القطعة اللي توها ركبت
+  weld(vis, dt) {
+    vis.weld = (vis.weld ?? 0.5) - dt;
+    if (vis.weld > 0 || !vis.site.busy) return;
+    vis.weld = vis.weld < -0.45 ? 0.5 + Math.random() * 1.2 : vis.weld;
+    this.effects.weld(vis.site.group.localToWorld(this._weld.copy(vis.site.spot)));
+  }
+
   syncSlot(side, i, s, dt) {
     const vis = this.slotVis[side][i];
     const key = `${s.status}:${s.type}:${s.uid}`;
@@ -896,19 +908,15 @@ class Game {
     if (vis.key !== key) {
       vis.key = key;
       vis.root.clear();
-      vis.model = null; vis.scaffold = null;
+      vis.model = null; vis.site?.dispose(); vis.site = null;
       if (s.status === 'active') { vis.model = makePlatform(s.type, TEAM[side]); vis.root.add(vis.model.group); }
-      else if (s.status === 'building') { vis.scaffold = makeScaffold(); vis.root.add(vis.scaffold.group); }
+      else if (s.status === 'building') { vis.site = platformSite(s.type, makePlatform(s.type, TEAM[side])); vis.root.add(vis.site.group); }
       else if (s.status === 'ruins') vis.root.add(makeRuins(1, s.type, TEAM[side]));
       if (s.status === 'ruins') this.effects.setEmitter(ekey, { ...slotPos(side, i), y: 1 }, 1);
       else this.effects.setEmitter(ekey, null);
     }
     if (s.status === 'active' && s.hp < R.PLATFORM_HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { ...slotPos(side, i), y: 2 }, 0.4);
-    if (vis.scaffold) {
-      const k = 1 - s.buildLeft / R.BUILD_SECONDS;
-      vis.scaffold.inner.scale.y = Math.max(0.05, k);
-      vis.scaffold.lamp.visible = Math.floor(this.t * 3) % 2 === 0;
-    }
+    if (vis.site) { vis.site.update(1 - s.buildLeft / R.BUILD_SECONDS, dt); this.weld(vis, dt); }
     const m = vis.model;
     if (!m) return;
     const S = this.state;
@@ -1104,7 +1112,7 @@ class Game {
         case 'air_damaged': H.report('🔥 أصبت مطار العدو وتضرر', 'good'); break;
         case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
         case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
-        case 'general': H.report('🎯 أصبت القائد!', 'good'); break;
+        case 'general': H.report(`🎯 أصبت خيمة ${esc(this.setupScreen.foeTitle())}!`, 'good'); break;
         case 'ruins': H.report('الهدف كان مدمّر من قبل', 'info'); break;
       }
     } else {
@@ -1113,9 +1121,9 @@ class Game {
         case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
         case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
         case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
-        case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله القائد مو فيها`, 'bad'); break;
+        case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله مو خيمتك`, 'bad'); break;
         case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
-        case 'general': H.report('☠ انضرب القائد!', 'bad'); break;
+        case 'general': H.report('☠ انضربت خيمتك!', 'bad'); break;
       }
     }
   }
@@ -1136,7 +1144,7 @@ class Game {
     setTimeout(() => { if (won) this.audio.victory(); else this.audio.defeat(); }, 900);
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
-      ? (won ? `ضربت خيمة قائد العدو (${TENT_NAMES[e.tent]})` : `العدو ضرب خيمة قائدك (${TENT_NAMES[e.tent]})`)
+      ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
       : e.reason === 'surrender' ? (won ? 'العدو استسلم' : 'استسلمت')
       : e.reason === 'disconnect' ? (won ? `${this.setupScreen.peerName()} طلع من الجولة` : 'انقطع اتصالك بالجولة')
       : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`

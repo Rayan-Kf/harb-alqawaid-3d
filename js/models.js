@@ -56,6 +56,9 @@ export class Builder {
         for (const g of list) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
         out.setAttribute(name, new THREE.BufferAttribute(arr, size));
       }
+      // حدود كل قطعة ومركزها، عشان نقدر نركّبها وحدة وحدة وقت البناء
+      let start = 0;
+      out.userData.parts = list.map((g) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()), count = g.attributes.position.count; start += count; return { start: start - count, count, c: [c.x, c.y, c.z] }; });
       return [mat, out];
     });
     return this.done;
@@ -247,7 +250,8 @@ export function makeAirDefense(team) {
   return { group: g, parts: { turret, elev, tubes, lamp: l }, kind: 'AIR_DEFENSE' };
 }
 
-export function makePlatform(type, team) {
+export function makePlatform(type, team) { return Object.assign(platform(type, team), { team: TEAM_KEY(team) }); }
+function platform(type, team) {
   switch (type) {
     case 'MISSILE_LAUNCHER': return makeMissileLauncher(team);
     case 'DRONE_PAD': return makeDronePad(team);
@@ -300,23 +304,6 @@ export function makeRuins(scale = 1, type = null, team = 0) {
   }
   g.add(b.build());
   return g;
-}
-
-export function makeScaffold() {
-  const M = materials(), g = new THREE.Group();
-  const inner = piece('scaf', (b) => {
-    for (const x of [-3.2, 0, 3.2]) for (const z of [-4.5, 0, 4.5]) { if (!x && !z) continue; b.cyl(0.07, 0.07, 5.2, M.steel, x, 2.6, z, { seg: 8 }); }
-    for (const y of [1.7, 3.4, 5.1]) { for (const z of [-4.5, 4.5]) b.cyl(0.055, 0.055, 6.4, M.scaffold, 0, y, z, { axis: 'x', seg: 6 }); for (const x of [-3.2, 3.2]) { b.cyl(0.055, 0.055, 9, M.scaffold, x, y, 0, { axis: 'z', seg: 6 }); b.box(0.9, 0.07, 9, M.crate, x, y - 0.1, 0); } }
-    for (const x of [-3.2, 3.2]) for (const s of [-1, 1]) b.cyl(0.04, 0.04, 5.6, M.scaffold, x, 2.55, s * 2.25, { rx: 0.72 * s, seg: 5 });
-  });
-  g.add(inner);
-  g.add(piece('scaf-b', (b) => {
-    b.box(1.0, 0.42, 9, M.dark, 0, 0.9, 0); b.box(2.8, 0.2, 6, M.paintDark, 0, 1.25, 1); b.box(1.6, 1.1, 1.6, M.crate, 4.8, 0.55, -2); b.box(1.2, 0.8, 1.2, M.crate, 4.7, 0.4, 0.2, { ry: 0.4 });
-    for (let i = 0; i < 4; i++) b.cyl(0.09, 0.09, 4, M.steel, -4.7 + i * 0.2, 0.1, 1, { axis: 'z', seg: 6 });
-    for (const z of [-3.5, 3]) for (const s of [-1, 1]) b.box(0.4, 0.7, 0.5, M.scaffold, s * 0.8, 0.35, z);
-  }));
-  const l = lamp(0xffb020, 3.2, 5.4, 4.5, 0.22); g.add(l);
-  return { group: g, inner, lamp: l };
 }
 
 function flame(len, r, color, power) {
@@ -375,7 +362,17 @@ export function makeAirfield(team) {
   const k = TEAM_KEY(team), M = materials(), P = M.paint[k], out = k === 'player' ? 1 : -1, g = new THREE.Group();
   const rw = new THREE.Mesh(new THREE.BoxGeometry(124, 0.5, 11.6), [M.concrete, M.concrete, cache.rwMat || (cache.rwMat = new THREE.MeshStandardMaterial({ map: runwayTex(), roughness: 0.95 })), M.concrete, M.concrete, M.concrete]);
   rw.position.y = 0.06; rw.receiveShadow = true; g.add(rw);
-  g.add(piece('af-base-' + k, (b) => {
+  // نفس المدرج مقسوم بلاطات، يطلع وقت البناء بس
+  const tiles = piece('af-tiles', (b) => {
+    const N = 16, w = 124 / N;
+    for (let i = 0; i < N; i++) {
+      const x = -62 + (i + 0.5) * w, top = new THREE.PlaneGeometry(w, 11.6).rotateX(-Math.PI / 2), uv = top.attributes.uv;
+      for (let q = 0; q < uv.count; q++) uv.setX(q, (i + uv.getX(q)) / N);
+      b.box(w, 0.46, 11.6, M.concrete, x, 0.06, 0, { r: 0 }); b.add(top, cache.rwMat, { x, y: 0.31, keepUV: true });
+    }
+  });
+  tiles.visible = false; g.add(tiles);
+  const base = piece('af-base-' + k, (b) => {
     b.box(46, 0.4, 13, M.concrete, -38, 0.04, out * 12.2, { r: 0, uv: 1 / 12 });
     // خزانات وقود وعربة ذخيرة وصناديق
     for (let i = 0; i < 3; i++) { b.cyl(1.5, 1.5, 4.4, M.white, 2 + i * 3.6, 1.9, out * 13, { axis: 'z', seg: 20 }); for (const z of [-1.4, 1.4]) b.box(2.6, 0.7, 0.3, M.paintDark, 2 + i * 3.6, 0.5, out * 13 + z); }
@@ -384,7 +381,8 @@ export function makeAirfield(team) {
     for (let i = 0; i < 7; i++) b.box(1.5, 0.8, 1, M.crate, -28 + (i % 3) * 1.7, 0.65 + Math.floor(i / 3) * 0.82, out * 15.5);
     for (let i = 0; i <= 12; i++) for (const s of [-1, 1]) { b.cyl(0.12, 0.16, 0.5, M.dark, -60 + i * 10, 0.55, s * 5.9, { seg: 6 }); b.cyl(0.1, 0.1, 0.14, M.lens, -60 + i * 10, 0.86, s * 5.9, { seg: 6 }); }
     b.cyl(0.07, 0.1, 6, M.steel, 22, 3, out * 9, { seg: 6 }); b.cyl(0.55, 0.22, 2.6, M.red, 23.4, 5.7, out * 9, { axis: 'x', seg: 10, open: true });
-  }));
+  });
+  g.add(base);
   const hangar = piece('af-hangar-' + k, (b) => {
     const N = 11, r = 7.4;
     for (let i = 0; i < N; i++) { const a = ((i + 0.5) / N) * Math.PI; b.box((Math.PI * r) / N + 0.12, 0.26, 12.4, P, Math.cos(a) * r, Math.sin(a) * r * 0.92, 0, { rz: a + Math.PI / 2, r: 0.04 }); }
@@ -396,7 +394,7 @@ export function makeAirfield(team) {
   hangar.position.set(-48, 0.2, out * 13.2); g.add(hangar);
   const tower = new THREE.Group(); tower.position.set(-14, 0.2, out * 12);
   tower.add(piece('af-tower-' + k, (b) => {
-    b.box(3.6, 9, 3.6, P, 0, 4.5, 0); b.box(4.8, 0.4, 4.8, M.concrete, 0, 9.1, 0); b.box(4.2, 1.9, 4.2, M.glass, 0, 10.2, 0, { r: 0.05 });
+    for (let i = 0; i < 6; i++) b.box(3.6, 1.5, 3.6, P, 0, 0.75 + i * 1.5, 0, { r: 0 }); b.box(4.8, 0.4, 4.8, M.concrete, 0, 9.1, 0); b.box(4.2, 1.9, 4.2, M.glass, 0, 10.2, 0, { r: 0.05 });
     for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(0.22, 2, 0.22, M.paintDark, x * 2.1, 10.2, z * 2.1);
     b.box(5, 0.35, 5, P, 0, 11.4, 0); b.cyl(0.05, 0.07, 3.4, M.dark, 1.2, 13.2, 1.2, { seg: 5 }); b.box(1.1, 2.1, 0.1, M.dark, 0, 1.05, -out * 1.84);
     for (let i = 0; i < 3; i++) b.box(1.4, 0.7, 0.08, M.glass, 0, 3.6 + i * 1.9, -out * 1.84);
@@ -404,7 +402,7 @@ export function makeAirfield(team) {
   }));
   const l = lamp(0xff3030, 0, 11.9, 0, 0.26); tower.add(l); g.add(tower);
   const jet = makeJet(team); jet.position.set(-48, 1.62, 0); jet.userData.glow.visible = false; g.add(jet);
-  return { group: g, parts: { hangar, tower, lamp: l, jet } };
+  return { group: g, parts: { hangar, tower, lamp: l, jet, runway: rw, tiles, base } };
 }
 
 export function burnAirfield(a) {

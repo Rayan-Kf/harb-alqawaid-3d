@@ -56,7 +56,7 @@ export class Home {
 
     $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
     $('search-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(this.searchTimer); this.search(); };
-    this.editor = new FlagEditor($('flag-page'), { get: () => ({ flag: act.look().flag, color: act.look().savedColor() }), change: () => this.lookChanged() });
+    this.editor = new FlagEditor($('flag-page'), { get: () => ({ flag: act.look().flag, color: act.look().savedColor() }), change: () => this.lookChanged(), pickBg: (c) => { act.look().flag.bg = c; act.look().renderFlags(); this.lookChanged(); } });
     $('win-text').value = act.look().win;
     $('win-text').oninput = () => { act.look().win = cleanLine($('win-text').value, MAX_WIN); this.lookChanged(); };
     document.fonts?.load("700 40px Changa", 'علم A').then(() => { this.render(); act.look().online.colorsChanged(); }).catch(() => {});

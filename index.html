@@ -160,18 +160,28 @@
       <section id="flag-page" class="view sheet" data-is="flag">
         <h2>علمي</h2>
         <p class="note">يرفرف على قاعدتك في كل جيم، ويشوفه خصمك.</p>
-        <canvas aria-label="لوحة رسم العلم"></canvas>
+        <canvas class="flag-canvas" aria-label="لوحة رسم العلم"></canvas>
         <p class="full error hidden">العلم امتلى. تراجع عن خط أو امسح الكل</p>
-        <div class="line tools">
-          <div class="seg"><button data-tool="pen">قلم</button><button data-tool="text">كتابة</button></div>
-          <div class="seg"><button data-size="0">صغير</button><button data-size="1">وسط</button><button data-size="2">كبير</button></div>
-          <button class="btn undo">تراجع</button><button class="btn wipe">امسح الكل</button>
+        <div class="seg tool-row"><button data-tool="pen">قلم</button><button data-tool="text">كتابة</button><button data-tool="move">تعديل</button><button data-tool="erase">ممحاة</button></div>
+        <form class="text-form hidden"><div class="line"><input maxlength="16" autocomplete="off" aria-label="الكتابة على العلم" placeholder="اكتب هنا" /><button class="btn primary">حطها على العلم</button></div></form>
+        <p class="move-hint note hidden">اضغط أي رسمة أو كتابة على العلم عشان تحركها وتعدلها</p>
+        <input class="words hidden" maxlength="16" autocomplete="off" aria-label="عدّل الكتابة" />
+        <div class="fonts hidden" aria-label="نوع الخط"></div>
+        <div class="seg lines"><button data-line="solid">خط متصل</button><button data-line="dash">خط منقّط</button></div>
+        <label class="slide size-row"><span>الحجم</span><input type="range" class="range size" /></label>
+        <div class="item-tools hidden">
+          <label class="slide"><span>العرض</span><input type="range" class="range wide" /></label>
+          <label class="slide"><span>الميلان</span><input type="range" class="range tilt" /></label>
         </div>
-        <form class="text-form hidden"><div class="line"><input maxlength="16" autocomplete="off" aria-label="الكتابة على العلم" placeholder="اكتب، وبعدها اسحبها لمكانها" /><button class="btn primary">حطها على العلم</button></div></form>
-        <h3 id="ink-label">لون القلم</h3>
+        <div class="line edit-row"><button class="btn drop hidden">احذف المختار</button><button class="btn undo">تراجع</button><button class="btn wipe">امسح الكل</button></div>
+        <h3 id="ink-label">لون القلم والكتابة</h3>
         <div class="flags inks" role="radiogroup" aria-labelledby="ink-label"></div>
+        <div class="wheel hidden">
+          <div><canvas aria-label="دائرة الألوان"></canvas><i></i></div>
+          <label class="slide"><span>غامق</span><input type="range" class="range light" min="0" max="100" aria-label="من الغامق إلى الفاتح" /><span>فاتح</span></label>
+        </div>
         <h3 id="account-flag-label">لون العلم</h3>
-        <div id="account-flag" class="flags" role="radiogroup" aria-labelledby="account-flag-label"></div>
+        <div class="flags bg-more" role="radiogroup" aria-labelledby="account-flag-label"><div id="account-flag"></div></div>
         <h3><label for="win-text">رسالة الفوز</label></h3>
         <p class="note">إذا فزت على لاعب، تطلع له هالرسالة وتحتها اسمك.</p>
         <input id="win-text" maxlength="80" autocomplete="off" placeholder="مثال: جولة حلوة، حظ أوفر المرة الجاية" />
@@ -252,7 +262,7 @@
         <div class="setup-col">
           <h4>منصاتك الأربع <small>أقصى شي منصتين من نفس النوع</small></h4>
           <div id="setup-slots"></div>
-          <h4>خيمة القائد <small>خصمك ما يعرف وينه</small></h4>
+          <h4><span id="my-tent">خيمتك</span> <small>خصمك ما يعرف وينه</small></h4>
           <div id="setup-tents"></div>
         </div>
         <div class="setup-col">

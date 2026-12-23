@@ -192,7 +192,7 @@ export class GameState {
       counts[t] = (counts[t] || 0) + 1;
       if (counts[t] > R.MAX_PER_TYPE) return { ok: false, reason: 'أقصى شي منصتين من نفس النوع' };
     }
-    if (!(general >= 0 && general < R.TENTS)) return { ok: false, reason: 'اختر خيمة القائد' };
+    if (!(general >= 0 && general < R.TENTS)) return { ok: false, reason: 'اختر خيمتك' };
     s.general = general;
     platforms.forEach((t, i) => this.placePlatform(side, i, t));
     s.ready = true;

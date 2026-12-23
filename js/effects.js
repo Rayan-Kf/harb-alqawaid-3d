@@ -154,6 +154,10 @@ export class Effects {
     slot.l.position.set(pos.x, pos.y + 3, pos.z);
     slot.life = slot.max = life; slot.power = power;
   }
+  weld(pos) {
+    this.fire.emit({ x: pos.x, y: pos.y, z: pos.z, life: 0.07, size: 1.1, color: [5, 7, 10], alpha: 0.9 });
+    if (Math.random() < this.q) for (let i = 0; i < 2; i++) this.fire.emit({ x: pos.x, y: pos.y, z: pos.z, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, life: 0.35 + Math.random() * 0.4, size: 0.16, color: [6, 3.4, 1.1], colorEnd: [2, 0.4, 0.1], grav: 11, drag: 0.4 });
+  }
   mark(pos, size) {
     const m = this.scorch[this.scI++ % this.scorch.length];
     const inBase = Math.abs(pos.x) < 49 && Math.abs(Math.abs(pos.z) - 130) < 33;
