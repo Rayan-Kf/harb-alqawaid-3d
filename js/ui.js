@@ -677,6 +677,7 @@ export class SetupScreen {
       clearTimeout(this.nameTimer); this.nameTimer = setTimeout(() => this.online.meChanged(), 300);
     };
     $('setup-auto').checked = store.get('7rb.auto') !== 'off';
+    this.randomAuto = store.get('7rb.randomAuto') !== 'off'; // اختياره في اللعب العشوائي
     this.minutes = this.savedMinutes();
     const mins = $('setup-minutes');
     mins.min = R.MIN_MINUTES; mins.max = R.MAX_MINUTES;
@@ -761,7 +762,12 @@ export class SetupScreen {
     const online = this.mode === 'online';
     const random = this.mode === 'random';
     $('setup-title').textContent = online ? 'مع صديق' : random ? 'لعب عشوائي' : 'ضد البوت';
-    $('random-hint').classList.toggle('hidden', !random); $('rules-wrap').classList.toggle('hidden', random);
+    $('random-wrap').classList.toggle('hidden', !random);
+    $('random-auto').replaceChildren(...[[true, 'دفاع آلي', 'يصد لحاله، وتصد معه'], [false, 'بدون دفاع آلي', 'كل واحد يصد بنفسه']].map(([v, name, sub]) => {
+      const b = h('button', v === this.randomAuto ? 'on' : '', `${name}<small>${sub}</small>`); b.setAttribute('aria-pressed', v === this.randomAuto);
+      b.onclick = () => { this.randomAuto = v; store.set('7rb.randomAuto', v ? 'on' : 'off'); this.render(); };
+      return b;
+    })); $('rules-wrap').classList.toggle('hidden', random);
     $('online-panel').classList.toggle('hidden', !online);
     $('diff-wrap').classList.toggle('hidden', this.mode !== 'bot');
     this.renderRoom();
@@ -881,7 +887,7 @@ export class SetupScreen {
   // العشوائي: قواعده ثابتة للكل، وما تغيّر إعداداتك المحفوظة
   playMinutes() { return this.random ? R.DEFAULT_MINUTES : this.minutes; }
   setRoomRules(m) { if (this.random) return; $('setup-auto').checked = !!m.autoDefense; this.minutes = cleanMinutes(m.minutes); this.render(); }
-  autoValue() { return this.random || $('setup-auto').checked; }
+  autoValue() { return this.random ? this.randomAuto : $('setup-auto').checked; }
 
   validate() {
     const c = {};
@@ -905,7 +911,7 @@ export class SetupScreen {
     if (err) { $('setup-error').textContent = err; this.audio.deny(); return; }
     if (this.mode === 'online' && this.room.state !== 'connected') { $('setup-error').textContent = 'لازم صديقك يدخل الغرفة أول'; this.audio.deny(); return; }
     this.audio.unlock();
-    const autoDef = $('setup-auto').checked;
+    const autoDef = this.mode === 'random' ? this.randomAuto : $('setup-auto').checked;
     store.set('7rb.difficulty', this.difficulty);
     store.set('7rb.quality', this.quality);
     if (this.mode !== 'random' && !(this.mode === 'online' && (this.random || this.room.role === 'guest'))) store.set('7rb.auto', autoDef ? 'on' : 'off');
