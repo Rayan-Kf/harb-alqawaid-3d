@@ -1,8 +1,9 @@
-// أصوات مولّدة بالكود: صدى وادي، وتأخير حسب المسافة، واتجاه يمين ويسار.
+// أصوات مولّدة بالكود: صدى وادي، وتأخير حسب المسافة، واتجاه يمين ويسار. ما فيه صوت خلفية، عشان الأسلحة تبان.
 export class TacticalAudio {
   constructor() {
     this.ctx = null;
-    this.vol = { master: 0.8, sfx: 0.9, music: 0.35 };
+    this.volume = 0.8;          // من 0 إلى 1، يتحكم فيه اللاعب
+    this.voices = new Map();    // صوت مستمر لكل سلاح قريب
     this.muted = false;
     this.lastSiren = -99; this.lastPing = -99; this.pan = 0;
   }
@@ -13,12 +14,11 @@ export class TacticalAudio {
     if (!AC) return;
     this.ctx = new AC();
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol.master;
+    this.master = c.createGain(); this.master.gain.value = this.level();
     this.comp = c.createDynamicsCompressor();
     this.comp.threshold.value = -14; this.comp.ratio.value = 4;
     this.master.connect(this.comp); this.comp.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
-    this.musicBus = c.createGain(); this.musicBus.gain.value = this.vol.music; this.musicBus.connect(this.master);
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
     // صدى الجبال
     const len = Math.floor(c.sampleRate * 3.2), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += ((Math.random() * 2 - 1) - lp) * (0.35 - t * 0.28); d[i] = lp * Math.pow(1 - t, 2.6) * (1 + (i > len * 0.13 && i < len * 0.17 ? 1.3 : 0)); } }
@@ -31,40 +31,39 @@ export class TacticalAudio {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  setVolume(ch, v) {
-    this.vol[ch] = v;
-    if (!this.ctx || (ch === 'master' && this.muted)) return;
-    const node = ch === 'master' ? this.master : ch === 'sfx' ? this.sfx : this.musicBus;
-    node.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  level() { return this.muted ? 0 : this.volume * 1.2; }
+  setVolume(v) {
+    this.volume = v;
+    if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.03);
   }
 
   setMuted(on) {
     this.muted = on;
-    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : this.vol.master, this.ctx.currentTime, 0.02);
+    if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.02);
   }
 
   setPaused(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
 
   now() { return this.ctx ? this.ctx.currentTime : 0; }
 
-  noiseBurst({ dur = 1, freq = 800, freqEnd = 200, q = 0.7, gain = 0.6, type = 'lowpass', attack = 0.005, out } = {}) {
+  noiseBurst({ dur = 1, freq = 800, freqEnd = 200, q = 0.7, gain = 0.6, type = 'lowpass', attack = 0.005, hold = 0, out } = {}) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
     const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t + dur);
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); if (hold) g.gain.exponentialRampToValueAtTime(gain * 0.6, t + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(out || this.sfx);
     src.start(t, Math.random()); src.stop(t + dur + 0.05);
   }
 
-  tone({ freq = 440, freqEnd, dur = 0.2, type = 'sine', gain = 0.3, attack = 0.005, delay = 0, out } = {}) {
+  tone({ freq = 440, freqEnd, dur = 0.2, type = 'sine', gain = 0.3, attack = 0.005, hold = 0, delay = 0, out } = {}) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime + delay;
     const o = c.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(freq, t);
     if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); if (hold) g.gain.exponentialRampToValueAtTime(gain * 0.6, t + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(out || this.sfx);
     o.start(t); o.stop(t + dur + 0.05);
   }
@@ -109,62 +108,94 @@ export class TacticalAudio {
     const g = c.createGain(); g.gain.setValueAtTime(gain * 0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9);
     src.connect(sh); sh.connect(g); g.connect(out); src.start(t, Math.random()); src.stop(t + dur);
   }
+  // إطلاق الصاروخ: فرقعة اشتعال، ثم هدير ثقيل يطلع ويبعد
   launchMissile(dist = 0.2) {
-    const out = this.place(dist, 0.7); if (!out) return;
-    this.noiseBurst({ dur: 0.35, freq: 3000, freqEnd: 200, gain: 0.9, attack: 0.002, out });
-    this.tone({ freq: 70, freqEnd: 30, dur: 2.8, gain: 0.8, attack: 0.03, out });
-    this.roar(out, 4.6, 0.95, 950);
+    const out = this.place(dist, 0.8); if (!out) return;
+    this.noiseBurst({ dur: 0.12, freq: 7000, freqEnd: 1200, type: 'highpass', gain: 1.1, attack: 0.001, out });
+    this.noiseBurst({ dur: 0.5, freq: 2600, freqEnd: 140, gain: 1.5, attack: 0.002, out });
+    this.tone({ freq: 88, freqEnd: 26, dur: 4.6, gain: 0.9, attack: 0.02, hold: 1.4, out });
+    this.roar(out, 5.2, 1.1, 1000);
+    this.noiseBurst({ dur: 5.6, freq: 1500, freqEnd: 420, type: 'bandpass', q: 0.8, gain: 1, attack: 0.3, hold: 1.8, out });
   }
-  // إقلاع الطيارة: محرك نفاث يعلى ثم يبعد
+  // إقلاع الطيارة: توربين يعلى، ثم الحارق الخلفي
   launchJet(dist = 0.2) {
-    const out = this.place(dist, 0.6); if (!out) return;
-    this.tone({ freq: 380, freqEnd: 1500, dur: 2.4, type: 'sawtooth', gain: 0.045, attack: 0.8, out });
-    this.noiseBurst({ dur: 4.6, freq: 700, freqEnd: 2400, type: 'bandpass', q: 0.6, gain: 0.6, attack: 1.4, out });
-    this.tone({ freq: 48, freqEnd: 82, dur: 4.2, gain: 0.6, attack: 1.2, out });
+    const out = this.place(dist, 0.7); if (!out) return;
+    for (const m of [1, 1.5]) this.tone({ freq: 340 * m, freqEnd: 1650 * m, dur: 2.8, type: 'sawtooth', gain: 0.07, attack: 0.9, hold: 0.9, out });
+    this.noiseBurst({ dur: 6, freq: 600, freqEnd: 2600, type: 'bandpass', q: 0.5, gain: 1.1, attack: 1, hold: 2, out });
+    this.tone({ freq: 46, freqEnd: 92, dur: 5.5, gain: 0.8, attack: 1, hold: 2, out });
+    setTimeout(() => { if (this.ctx) this.roar(out, 4.2, 1.3, 800); }, 1300);
   }
   // مرور منخفض فوق الهدف
   jetPass(dist = 0.3) {
-    const out = this.place(dist, 0.8); if (!out) return;
-    this.noiseBurst({ dur: 2.2, freq: 3600, freqEnd: 320, type: 'bandpass', q: 0.5, gain: 1, attack: 0.35, out });
-    this.tone({ freq: 1250, freqEnd: 420, dur: 1.7, type: 'sawtooth', gain: 0.05, attack: 0.3, out });
-    this.tone({ freq: 95, freqEnd: 40, dur: 2.4, gain: 0.7, attack: 0.3, out });
+    const out = this.place(dist, 0.9); if (!out) return;
+    this.noiseBurst({ dur: 2.6, freq: 4200, freqEnd: 260, type: 'bandpass', q: 0.45, gain: 1.7, attack: 0.3, hold: 0.7, out });
+    this.tone({ freq: 1400, freqEnd: 380, dur: 1.9, type: 'sawtooth', gain: 0.09, attack: 0.3, out });
+    this.tone({ freq: 110, freqEnd: 36, dur: 2.8, gain: 1.1, attack: 0.25, out });
   }
+  // إطلاق المسيّرة: دفعة صغيرة، ثم محرك مروحة يشتغل ويرتفع
   launchDrone(dist = 0.2) {
-    const out = this.place(dist, 0.35); if (!out) return;
-    this.roar(out, 0.9, 0.5, 1500);
-    this.tone({ freq: 62, freqEnd: 118, dur: 1.8, type: 'sawtooth', gain: 0.16, attack: 0.15, out });
+    const out = this.place(dist, 0.4); if (!out) return;
+    this.noiseBurst({ dur: 0.1, freq: 5000, freqEnd: 900, type: 'highpass', gain: 0.6, attack: 0.001, out });
+    this.roar(out, 1.1, 1.2, 1700);
+    for (const [m, g] of [[1, 0.3], [1.02, 0.24], [2, 0.14]]) this.tone({ freq: 58 * m, freqEnd: 142 * m, dur: 3.6, type: 'sawtooth', gain: g * 1.9, attack: 0.25, hold: 1.5, out });
   }
+  // صاروخ الدفاع: صفعة حادة وصفير سريع، يختلف عن الصاروخ الثقيل
   launchInterceptor(dist = 0.3) {
-    const out = this.place(dist, 0.8); if (!out) return;
-    this.noiseBurst({ dur: 0.14, freq: 6000, freqEnd: 500, gain: 1, attack: 0.001, out });
-    this.tone({ freq: 120, freqEnd: 40, dur: 0.5, gain: 0.6, out });
-    this.roar(out, 1.9, 0.75, 2600);
+    const out = this.place(dist, 0.9); if (!out) return;
+    this.noiseBurst({ dur: 0.1, freq: 9000, freqEnd: 2200, type: 'highpass', gain: 1.4, attack: 0.001, out });
+    this.noiseBurst({ dur: 0.22, freq: 5200, freqEnd: 300, gain: 1.4, attack: 0.001, out });
+    this.tone({ freq: 150, freqEnd: 42, dur: 0.55, gain: 1, out });
+    this.roar(out, 1.8, 1.2, 2900);
+    this.noiseBurst({ dur: 2, freq: 2200, freqEnd: 5200, type: 'bandpass', q: 4, gain: 1.6, attack: 0.05, hold: 0.7, out });
   }
-  // طنين محرك المسيّرة وهي تطير، يعلى كل ما قربت من الكاميرا
-  setDrones(level) {
+
+  // ---------- صوت السلاح وهو يقرب ----------
+  makeVoice(kind) {
+    const c = this.ctx, v = { kind, src: [], pitch: [] };
+    v.filter = c.createBiquadFilter(); v.filter.type = 'lowpass'; v.filter.frequency.value = 300;
+    v.gain = c.createGain(); v.gain.gain.value = 0;
+    v.filter.connect(v.gain);
+    let last = v.gain;
+    if (c.createStereoPanner) { v.pan = c.createStereoPanner(); v.gain.connect(v.pan); last = v.pan; }
+    last.connect(this.sfx);
+    const send = c.createGain(); send.gain.value = 0.18; last.connect(send); send.connect(this.rev); v.out = [last, send];
+    const osc = (type, freq, gain) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = gain; o.connect(g); g.connect(v.filter); o.start(); v.src.push(o); v.pitch.push([o.frequency, freq]); };
+    const hiss = (freq, q, gain, type = 'bandpass') => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain; s.connect(f); f.connect(g); g.connect(v.filter); s.start(c.currentTime, Math.random()); v.src.push(s); v.pitch.push([f.frequency, freq]); };
+    if (kind === 'DRONE') { osc('sawtooth', 92, 0.42); osc('sawtooth', 93.6, 0.36); osc('sawtooth', 185, 0.2); osc('square', 46, 0.16); }
+    else if (kind === 'MISSILE') { hiss(520, 0.7, 1.3); hiss(1700, 7, 1.5); osc('sine', 62, 0.55); osc('triangle', 940, 0.05); }
+    else if (kind === 'JET') { hiss(900, 0.5, 1.5); hiss(2600, 3, 0.7); osc('sine', 74, 0.6); osc('sawtooth', 1180, 0.05); }
+    else { osc('sine', 1500, 0.4); osc('triangle', 1508, 0.16); hiss(1500, 5, 0.6); } // صفير القنبلة
+    return v;
+  }
+
+  dropVoice(id) {
+    const v = this.voices.get(id), t = this.ctx.currentTime;
+    this.voices.delete(id);
+    v.gain.gain.cancelScheduledValues(t); v.gain.gain.setTargetAtTime(0, t, 0.05);
+    v.src.forEach((s) => s.stop(t + 0.4));
+    setTimeout(() => v.out.forEach((n) => n.disconnect()), 700);
+  }
+
+  // list: كل سلاح قريب { id, kind, near من 0 إلى 1, speed سرعة اقترابه, pan }
+  approach(list) {
     if (!this.ctx) return;
-    const c = this.ctx;
-    if (!this.dr) {
-      if (level <= 0.02) return;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 1.2;
-      const g = c.createGain(); g.gain.value = 0;
-      for (const [fr, v] of [[92, 0.5], [93.4, 0.4], [184.6, 0.25], [46, 0.35]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const a = c.createGain(); a.gain.value = v; o.connect(a); a.connect(f); o.start(); }
-      const chop = c.createGain(); chop.gain.value = 0.7; const l = c.createOscillator(); l.type = 'square'; l.frequency.value = 23; const lg = c.createGain(); lg.gain.value = 0.3; l.connect(lg); lg.connect(chop.gain); l.start();
-      f.connect(chop); chop.connect(g); g.connect(this.sfx); this.dr = { g, f };
+    const LOUD = { MISSILE: 0.75, DRONE: 0.42, JET: 0.8, BOMB: 0.5 }, t = this.ctx.currentTime;
+    const top = list.filter((w) => w.near > 0.02).sort((a, b) => b.near - a.near).slice(0, 6);
+    const keep = new Set(top.map((w) => w.id));
+    for (const id of [...this.voices.keys()]) if (!keep.has(id)) this.dropVoice(id);
+    for (const w of top) {
+      let v = this.voices.get(w.id);
+      if (!v) { v = this.makeVoice(w.kind); this.voices.set(w.id, v); }
+      const k = w.near;
+      v.gain.gain.setTargetAtTime(k ** 1.8 * LOUD[w.kind], t, 0.07);
+      v.filter.frequency.setTargetAtTime(280 + k * k * 9000, t, 0.07);
+      // كل ما أسرع باتجاهك ارتفعت النغمة، وإذا عدّاك تنزل
+      const bend = Math.max(0.72, Math.min(1.35, 1 + w.speed / 220)) * (w.kind === 'BOMB' ? 1.15 - k * 0.45 : 0.92 + k * 0.16);
+      for (const [param, base] of v.pitch) param.setTargetAtTime(base * bend, t, 0.08);
+      if (v.pan) v.pan.pan.setTargetAtTime(w.pan, t, 0.08);
     }
-    this.dr.g.gain.setTargetAtTime(Math.max(0, level) ** 2 * 0.2, c.currentTime, 0.2);
-    this.dr.f.frequency.setTargetAtTime(350 + Math.max(0, level) * 1500, c.currentTime, 0.2);
   }
-  // هواء الصحراء
-  startWind() {
-    if (!this.ctx || this.wind) return;
-    const c = this.ctx, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.8;
-    const g = c.createGain(); g.gain.value = 0.05;
-    const l = c.createOscillator(); l.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = 0.028; l.connect(lg); lg.connect(g.gain); l.start();
-    const l2 = c.createOscillator(); l2.frequency.value = 0.13; const l2g = c.createGain(); l2g.gain.value = 150; l2.connect(l2g); l2g.connect(f.frequency); l2.start();
-    s.connect(f); f.connect(g); g.connect(this.sfx); s.start(); this.wind = true;
-  }
+
   siren() {
     if (!this.ctx || this.now() - this.lastSiren < 6) return;
     this.lastSiren = this.now();
@@ -188,40 +219,4 @@ export class TacticalAudio {
   testChime() { [523, 659, 784, 1046].forEach((f, i) => this.tone({ freq: f, dur: 0.3, type: 'triangle', gain: 0.2, delay: i * 0.12 })); }
   victory() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.tone({ freq: f, dur: 0.35, type: 'triangle', gain: 0.18, delay: i * 0.16 })); }
   defeat() { [392, 349, 311, 262].forEach((f, i) => this.tone({ freq: f, dur: 0.5, type: 'sawtooth', gain: 0.1, delay: i * 0.3 })); }
-
-  // موسيقى خلفية بسيطة فيها توتر (مؤقتة)
-  startMusic() {
-    this.startWind();
-    if (!this.ctx || this.music) return;
-    const c = this.ctx;
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 3;
-    const g = c.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(0.22, c.currentTime, 2);
-    f.connect(g); g.connect(this.musicBus);
-    const oscs = [55, 55.4, 82.4, 110.2].map((fr, i) => { const o = c.createOscillator(); o.type = i < 2 ? 'sawtooth' : 'triangle'; o.frequency.value = fr; o.connect(f); o.start(); return o; });
-    const lfo = c.createOscillator(); lfo.frequency.value = 0.07; const lg = c.createGain(); lg.gain.value = 160; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-    const pulse = c.createGain(); pulse.gain.value = 0; pulse.connect(this.musicBus);
-    this.music = { f, g, oscs, lfo, pulse, intense: false, nextBeat: 0 };
-  }
-  intensifyMusic() {
-    if (!this.music || this.music.intense) return;
-    this.music.intense = true;
-    this.music.f.frequency.setTargetAtTime(900, this.ctx.currentTime, 3);
-    this.music.g.gain.setTargetAtTime(0.3, this.ctx.currentTime, 3);
-  }
-  tickMusic() {
-    const m = this.music;
-    if (!m || !m.intense) return;
-    const t = this.now();
-    if (t >= m.nextBeat) {
-      m.nextBeat = t + 0.5;
-      this.tone({ freq: 55, freqEnd: 40, dur: 0.25, type: 'sine', gain: 0.35, out: this.musicBus });
-    }
-  }
-  stopMusic() {
-    if (!this.music) return;
-    const m = this.music; const t = this.ctx.currentTime;
-    m.g.gain.setTargetAtTime(0.0001, t, 0.6);
-    setTimeout(() => { m.oscs.forEach((o) => o.stop()); m.lfo.stop(); }, 3000);
-    this.music = null;
-  }
 }
