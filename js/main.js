@@ -67,7 +67,7 @@ class Game {
       leave: () => this.leaveRoom(),
       autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
     });
-    this.setupScreen.show(R.SETUP_SECONDS);
+    this.setupScreen.show();
     uiScale.init(); this.resize();
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
@@ -180,7 +180,6 @@ class Game {
   onPeerJoined() {
     const sess = this.session;
     this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role });
-    this.setupScreen.startTimer();
     if (sess.role === 'host') sess.send('room', { autoDefense: this.setupScreen.autoValue() });
     this.audio.buildDone();
   }
@@ -878,7 +877,7 @@ class Game {
           this.mode = 'bot';
           this.newMatch();
           this.setupScreen.setRoom({ state: 'idle' });
-          this.setupScreen.show(R.SETUP_SECONDS);
+          this.setupScreen.show();
         },
       });
     }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);
