@@ -219,6 +219,87 @@ language sql stable security definer set search_path = '' as $$
   select coalesce((select jsonb_build_object('flag', flag, 'win', win) from app.players where key_hash = app.hash_key(p_key)), jsonb_build_object('error', 'no_account'))
 $$;
 
+-- النقاط والرتب، وطابور اللعب العشوائي
+alter table app.players add column points int not null default 0, add column wins int not null default 0,
+  add column losses int not null default 0, add column last_result timestamptz;
+create table app.queue (
+  player_id uuid primary key references app.players(id) on delete cascade,
+  room text, host boolean, since timestamptz not null default now(), seen timestamptz not null default now()
+);
+alter table app.queue enable row level security;
+
+create or replace function public.game_sync(p_key text, p_status text default 'home') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.me(p_key);
+begin
+  if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  update app.players set last_seen = now(), status = case when p_status in ('home','room','battle','away') then p_status else 'home' end where id = me;
+  delete from app.invites where created_at < now() - interval '2 minutes' and (from_id = me or to_id = me);
+  return jsonb_build_object(
+    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) from app.players where id = me),
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'points', p.points,
+        'status', case when p.last_seen > now() - interval '40 seconds' and p.status <> 'away' then p.status else 'offline' end) order by p.name)
+      from app.friends f join app.players p on p.id = case when f.a = me then f.b else f.a end
+      where f.accepted and (f.a = me or f.b = me)), '[]'::jsonb),
+    'requests', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by f.created_at)
+      from app.friends f join app.players p on p.id = f.a where f.b = me and not f.accepted), '[]'::jsonb),
+    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by f.created_at)
+      from app.friends f join app.players p on p.id = f.b where f.a = me and not f.accepted), '[]'::jsonb),
+    'invites', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'room', i.room, 'at', i.created_at) order by i.created_at desc)
+      from app.invites i join app.players p on p.id = i.from_id where i.to_id = me and not i.declined), '[]'::jsonb),
+    'invited', coalesce((select jsonb_agg(jsonb_build_object('id', i.to_id, 'room', i.room, 'declined', i.declined)) from app.invites i where i.from_id = me), '[]'::jsonb));
+end $$;
+
+-- نتيجة جولة. لاعب حقيقي أو بوت نخبة: نقاط كاملة. بوت ميداني أو روبوت العشوائي: النص. تدريب: بدون
+create function public.game_result(p_key text, p_mode text, p_outcome text, p_seconds int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p app.players%rowtype; gain int;
+begin
+  select * into p from app.players where key_hash = app.hash_key(p_key) for update;
+  if not found then return jsonb_build_object('error', 'no_account'); end if;
+  gain := case p_outcome when 'win' then 100 when 'draw' then 50 when 'loss' then 20 else 0 end;
+  gain := case when p_mode in ('human', 'elite') then gain when p_mode in ('field', 'robot') then gain / 2 else 0 end;
+  if coalesce(p_seconds, 0) < 30 or p.last_result > now() - interval '30 seconds' then gain := 0; end if;
+  update app.players set points = points + gain, last_result = case when gain > 0 then now() else last_result end,
+    wins = wins + (case when gain > 0 and p_outcome = 'win' then 1 else 0 end),
+    losses = losses + (case when gain > 0 and p_outcome = 'loss' then 1 else 0 end) where id = p.id;
+  return jsonb_build_object('ok', true, 'before', p.points, 'gain', gain);
+end $$;
+
+-- يناديها اللي يبحث كل ثانية ونص: يا يدخل الطابور، يا ينربط بلاعب ينتظر
+create function public.game_match(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.me(p_key); q app.queue%rowtype; foe uuid; r text;
+begin
+  if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  perform pg_advisory_xact_lock(7202);
+  delete from app.queue where seen < now() - interval '8 seconds';
+  select * into q from app.queue where player_id = me;
+  if q.room is not null then
+    delete from app.queue where player_id = me;
+    return jsonb_build_object('room', q.room, 'host', q.host);
+  end if;
+  select player_id into foe from app.queue where player_id <> me and room is null order by since limit 1;
+  if foe is not null then
+    r := 'm' || replace(gen_random_uuid()::text, '-', '');
+    update app.queue set room = r, host = true, seen = now() where player_id = foe;
+    delete from app.queue where player_id = me;
+    return jsonb_build_object('room', r, 'host', false);
+  end if;
+  insert into app.queue (player_id) values (me) on conflict (player_id) do update set seen = now();
+  return jsonb_build_object('waiting', true);
+end $$;
+
+-- طلع من البحث. ولو انربط بلاعب في نفس اللحظة يرجع له رقم الغرفة
+create function public.game_match_leave(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare q app.queue%rowtype;
+begin
+  perform pg_advisory_xact_lock(7202);
+  delete from app.queue where player_id = app.me(p_key) returning * into q;
+  return case when q.room is not null then jsonb_build_object('room', q.room, 'host', q.host) else jsonb_build_object('ok', true) end;
+end $$;
+
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'game\_%' loop
