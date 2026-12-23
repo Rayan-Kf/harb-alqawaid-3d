@@ -368,7 +368,7 @@ export class HUD {
       }
       const d = Math.round(dist2D(p.pos, baseCenter('player')));
       const name = info >= 1 ? KIND_SHORT[p.kind] : 'مجهول ؟';
-      const tgt = info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
+      const tgt = p.leaveAt ? ' راجعة' : info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
       const text = `<b>●</b> ${name}${tgt} · ${d} كم`;
       if (row.label.innerHTML !== text) row.label.innerHTML = text;
       row.el.classList.toggle('engaged', p.engaged > 0);

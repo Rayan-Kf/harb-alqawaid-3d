@@ -279,11 +279,15 @@ export class GameState {
     return { ok: true, proj: p };
   }
 
-  // الطيارة تعتبر تهديد لين ترمي أو تنعطب، وبعدها ثواني بسيطة للي يبي يصيدها
+  // الطيارة تبقى هدف حتى وهي راجعة، لين تطلع من مدى رادار الخصم أو توصل قاعدتها
   isThreat(p) {
     if (p.state !== 'flying' || p.kind === 'BOMB') return false;
-    return p.kind !== 'JET' || !p.leaveAt || p.t * p.dur < p.leaveAt + R.AIR.CHASE;
+    const def = other(p.owner);
+    return p.kind !== 'JET' || !p.leaveAt || (this.jetOut(p) && dist2D(p.pos, baseCenter(def)) <= this.radarRange(def));
   }
+
+  // برا قاعدتها؟
+  jetOut(p) { return (p.pos.z - BASE_Z[p.owner]) * DIR[p.owner] >= R.RADAR.JET_LEAVES; }
 
   updateJet(p, visualOnly) {
     const s = p.t * p.dur, a = this.sides[p.owner].air;
@@ -593,12 +597,14 @@ export class GameState {
         const def = other(p.owner);
         let range = this.radarRange(def);
         if (p.kind === 'DRONE') range *= R.RADAR.DRONE_FACTOR;
-        const seen = dist2D(p.pos, baseCenter(def)) <= range && (p.kind !== 'JET' || (p.pos.z - BASE_Z[p.owner]) * DIR[p.owner] >= R.RADAR.JET_LEAVES);
+        const seen = dist2D(p.pos, baseCenter(def)) <= range && (p.kind !== 'JET' || this.jetOut(p));
         if (seen) {
           p.detected = true; p.detectedAt = this.time;
           this.emit('detected', { proj: p, side: def });
         }
       }
+      // وهي راجعة تطلع من مدى الدفاع، فما عاد ينفع يطلق عليها
+      if (p.kind === 'JET' && p.leaveAt && p.inReach && dist2D(p.pos, baseCenter(other(p.owner))) > this.jetRange(other(p.owner))) p.inReach = false;
       if (p.kind === 'JET' && p.detected && !p.inReach && dist2D(p.pos, baseCenter(other(p.owner))) <= this.jetRange(other(p.owner))) { p.inReach = true; p.detectedAt = this.time; }
     }
     for (const itc of this.interceptors) {
@@ -765,10 +771,11 @@ export class GameState {
 
   autoEngage(side) {
     const threats = this.projectiles
-      .filter((p) => p.owner !== side && this.isThreat(p) && p.detected && p.engaged === 0 && (p.kind === 'JET' ? p.inReach && !p.leaveAt : p.t < 0.95))
+      .filter((p) => p.owner !== side && this.isThreat(p) && p.detected && p.engaged === 0 && (p.kind === 'JET' ? p.inReach && !p.backShot : p.t < 0.95))
       .sort((a, b) => a.detectedAt - b.detectedAt || a.id - b.id);
     for (const p of threats) {
       if (!this.fireInterceptor(side, p)) break;
+      if (p.leaveAt) { p.backShot = true; continue; } // الآلي يجرّب عليها مرة وحدة وهي راجعة، والباقي عليك
       // عقيدة الدفاع الحقيقية: صاروخين على البالستي إذا فيه ذخيرة كافية
       if (p.kind !== 'DRONE') {
         const spare = this.activeOf(side, TYPES.AIR_DEFENSE).reduce((n, b) => n + b.ready, 0);

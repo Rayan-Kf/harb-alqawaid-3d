@@ -67,12 +67,12 @@ export class StrategicBotAI {
       }
       if (p.engaged > 0 || S.time < m.decideAt) continue;
       let engage;
-      if (p.kind === 'JET' && p.leaveAt) engage = this.difficulty === 'elite' && ready >= 4; // يصيدها وهي هاربة إذا عنده فايض
+      if (p.kind === 'JET' && p.leaveAt) engage = this.difficulty !== 'training' && ready >= (this.difficulty === 'elite' ? 3 : 4); // يصيدها وهي راجعة إذا عنده فايض
       else if (p.kind !== 'DRONE') engage = true;
       else engage = m.fooled || ready - missilesIncoming >= 2;
       if (engage) {
         this.act({ type: 'INTERCEPT', targetId: p.id });
-        if (p.kind !== 'DRONE' && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN) this.act({ type: 'INTERCEPT', targetId: p.id });
+        if (p.kind !== 'DRONE' && !p.leaveAt && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN) this.act({ type: 'INTERCEPT', targetId: p.id });
       }
       // لو أخطأ أو ما قرر، يرجع يفكر بعد شوي
       m.decideAt = S.time + this.rand(...this.p.reaction) * 0.8 + 0.4;
