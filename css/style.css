@@ -240,7 +240,7 @@ button { font-family: inherit; }
 .setup-card { zoom: var(--ui); width: min(900px, calc(94vw / var(--ui))); max-height: calc(94vh / var(--ui)); }
 .ui-size { display: inline-flex; align-items: center; gap: 5px; align-self: center; direction: ltr; text-shadow: none; }
 .ui-size .btn { width: 28px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
-.ui-size .ui-val, .ui-size .vol-val { min-width: 38px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ui-size .ui-val, .vol-val { min-width: 38px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ui-size-wrap { display: inline-flex; align-items: center; gap: 8px; }
 .setup-misc { flex-wrap: wrap; gap: 10px; }
 
@@ -359,3 +359,12 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #room-players .btn { margin-inline-start: auto; min-height: 32px; flex: none; }
 #room-players .empty { color: var(--muted); background: none; border: 1px dashed var(--line-strong); }
 @media (max-width: 700px) { .online-panel.in-room { grid-template-columns: 1fr; } #room-players { grid-column: 1; grid-row: auto; margin-top: 10px; } }
+/* شريط مستوى الصوت */
+.vol { display: inline-flex; align-items: center; gap: 10px; direction: ltr; flex: 1; min-width: 0; max-width: 220px; }
+.vol-row { flex: 1 1 100%; } .menu-size { gap: 14px; }
+.vol-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 80px; height: 40px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+.vol-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--v, 80%), rgba(255, 255, 255, .2) var(--v, 80%)); }
+.vol-range::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); } .vol-range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #f3f5f4; }
+.vol-range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #f3f5f4; }
+.vol-range:focus-visible { outline: 2px solid #fff; outline-offset: -6px; border-radius: 8px; }
