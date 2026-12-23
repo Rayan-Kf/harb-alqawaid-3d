@@ -134,7 +134,7 @@ begin
   if me is null then return jsonb_build_object('error', 'no_account'); end if;
   if char_length(q) < 2 then return jsonb_build_object('players', '[]'::jsonb); end if;
   return jsonb_build_object('players', coalesce((select jsonb_agg(x.j) from (
-    select jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'relation',
+    select jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid, 'relation',
       (select case when f.accepted then 'friend' when f.a = me then 'sent' else 'incoming' end from app.friends f
         where (f.a = me and f.b = p.id) or (f.a = p.id and f.b = me))) j
     from app.players p where p.id <> me and strpos(p.name_key, q) > 0
@@ -205,7 +205,7 @@ begin
   return jsonb_build_object('ok', found);
 end $$;
 
--- شكل اللاعب: العلم المرسوم (نقاط JSON) ورسالة الفوز. ما يرجع إلا لصاحبه
+-- شكل اللاعب: العلم المرسوم (نقاط JSON) ورسالة الفوز. العلم ينشاف عند الكل (game_flags)، ورسالة الفوز ما ترجع إلا لصاحبها
 alter table app.players add column flag text, add column win text;
 create function public.game_save_look(p_key text, p_flag text, p_win text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -239,15 +239,15 @@ begin
   return jsonb_build_object(
     'switches', app.live(),
     'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) || jsonb_build_object('admin', admin) from app.players where id = me),
-    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'points', p.points,
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid, 'points', p.points,
         'status', case when p.last_seen > now() - interval '40 seconds' and p.status <> 'away' then p.status else 'offline' end) order by p.name)
       from app.friends f join app.players p on p.id = case when f.a = me then f.b else f.a end
       where f.accepted and (f.a = me or f.b = me)), '[]'::jsonb),
-    'requests', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by f.created_at)
+    'requests', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid) order by f.created_at)
       from app.friends f join app.players p on p.id = f.a where f.b = me and not f.accepted), '[]'::jsonb),
-    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by f.created_at)
+    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid) order by f.created_at)
       from app.friends f join app.players p on p.id = f.b where f.a = me and not f.accepted), '[]'::jsonb),
-    'invites', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'room', i.room, 'at', i.created_at) order by i.created_at desc)
+    'invites', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid, 'room', i.room, 'at', i.created_at) order by i.created_at desc)
       from app.invites i join app.players p on p.id = i.from_id where i.to_id = me and not i.declined), '[]'::jsonb),
     'invited', coalesce((select jsonb_agg(jsonb_build_object('id', i.to_id, 'room', i.room, 'declined', i.declined)) from app.invites i where i.from_id = me), '[]'::jsonb));
 end $$;
@@ -373,15 +373,19 @@ begin
   return case when q.room is not null then jsonb_build_object('room', q.room, 'host', q.host) else jsonb_build_object('ok', true) end;
 end $$;
 
--- ترتيب كل اللاعبين بالنقاط: أول 100، ومكاني لو كنت بعدهم. ما فيه إلا الاسم والنقاط
+-- بصمة قصيرة للعلم، ترسلها القوائم بدال الرسمة
+alter table app.players add column fid text generated always as (left(md5(flag), 16)) stored;
+create index players_fid on app.players (fid);
+
+-- ترتيب كل اللاعبين بالنقاط: أول 100، ومكاني لو كنت بعدهم. الاسم والنقاط والعلم
 create function public.game_top(p_key text default null) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with me as (select app.me(p_key) as id),
-  r as (select p.id, p.name, p.points, row_number() over (order by p.points desc, p.wins desc, p.created_at, p.id) as place from app.players p)
+  r as (select p.id, p.name, p.points, p.color, p.fid, row_number() over (order by p.points desc, p.wins desc, p.created_at, p.id) as place from app.players p)
   select jsonb_build_object(
     'total', (select count(*) from r),
-    'top', coalesce((select jsonb_agg(jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', r.id is not distinct from me.id) order by r.place) from r, me where r.place <= 100), '[]'::jsonb),
-    'mine', (select jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', true) from r, me where r.id = me.id));
+    'top', coalesce((select jsonb_agg(jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'color', r.color, 'flag', r.fid, 'me', r.id is not distinct from me.id) order by r.place) from r, me where r.place <= 100), '[]'::jsonb),
+    'mine', (select jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'color', r.color, 'flag', r.fid, 'me', true) from r, me where r.id = me.id));
 $$;
 
 -- مفاتيح الأدمن، والأسوار والخيام الجديدة. الأدمن يتحدد من هنا بس: update app.players set admin = true where name = '…'
@@ -400,6 +404,12 @@ begin
   update app.switches set live = coalesce(p_on, live), changed = now() where name = p_name;
   return case when found then app.live() else jsonb_build_object('error', 'not_found') end;
 end $$;
+
+-- الأعلام نفسها: تنجاب مرة وحدة بالبصمة، والمتصفح يحتفظ فيها
+create function public.game_flags(p_ids text[], p_key text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(x.fid, x.flag), '{}'::jsonb) from (select distinct on (p.fid) p.fid, p.flag from app.players p where p.fid = any (p_ids[1:12])) x
+$$;
 
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
