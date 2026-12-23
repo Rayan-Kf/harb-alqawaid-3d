@@ -18,6 +18,7 @@ export class OnlineSession {
     this.peer = false;
     this.lastSeen = 0;
     this.closed = false;
+    this.gone = new Set(); // أجهزة طلعت أو طلّعها صاحب الغرفة، فنتجاهل بقايا رسائلها
     this.id = Math.random().toString(36).slice(2, 10);
   }
 
@@ -36,11 +37,12 @@ export class OnlineSession {
   }
 
   receive(m) {
-    if (!m || m.from === this.role || this.closed) return;
+    if (!m || m.from === this.role || this.closed || this.gone.has(m.sid)) return;
     // نرتبط بأول طرف ثاني يرد علينا، وأي جهاز ثالث نتجاهله
     if (this.peerId && m.sid !== this.peerId) { if (m.t === 'hello') this.send('full', { to: m.sid }); return; }
     if (m.t === 'full' && m.to === this.id) { this.onMessage('full', m); return; }
     if (!this.peerId) {
+      if (m.t === 'bye') return;
       this.peerId = m.sid;
       this.peer = true;
       if (m.t === 'hello') this.send('hello');
@@ -48,7 +50,7 @@ export class OnlineSession {
     }
     this.lastSeen = performance.now();
     if (m.t === 'ping' || m.t === 'hello') return;
-    if (m.t === 'bye') { this.lose(); return; }
+    if (m.t === 'bye') { this.gone.add(m.sid); this.lose(); return; }
     this.onMessage(m.t, m);
   }
 
@@ -61,6 +63,16 @@ export class OnlineSession {
     if (!this.peer) return;
     this.peer = false;
     this.onLost();
+  }
+
+  // صاحب الغرفة: الغرفة تفضى وتنتظر لاعب ثاني بنفس الكود
+  reopen() { this.peerId = null; this.peer = false; }
+
+  kick() {
+    if (!this.peerId) return;
+    this.send('kick', { to: this.peerId });
+    this.gone.add(this.peerId);
+    this.reopen();
   }
 
   close() {

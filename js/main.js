@@ -70,6 +70,7 @@ class Game {
         if (this.mode === 'host') this.hostCfg = null;
         this.session.send('ready', { on: false });
       },
+      kick: () => { if (this.mode === 'host' && this.session?.peer) { const n = this.setupScreen.peerName(); this.session.kick(); this.waitForPlayer(`طلّعت ${esc(n)} من الغرفة`); } },
       meChanged: () => this.sendMe(),
       colorsChanged: () => this.applyColors(),
       autoChanged: (v) => this.session && this.session.send('room', { autoDefense: v }),
@@ -190,6 +191,14 @@ class Game {
     this.hostCfg = null; this.guestSetup = null;
   }
 
+  // الغرفة مفتوحة وصاحبها لحاله
+  waitForPlayer(text) {
+    this.hostCfg = null; this.guestSetup = null;
+    this.newMatch();
+    this.setupScreen.waiting = false;
+    this.setupScreen.setRoom({ state: 'waiting', friendReady: false, text });
+  }
+
   // اسمي ولون علمي للي معي في الغرفة
   sendMe() { if (this.session?.peer) this.session.send('me', { name: this.setupScreen.name, color: this.setupScreen.color }); }
 
@@ -205,7 +214,7 @@ class Game {
 
   onPeerJoined() {
     const sess = this.session;
-    this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role, friendReady: false });
+    this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role, friendReady: false, text: '' });
     this.sendMe();
     if (sess.role === 'host') sess.send('room', { autoDefense: this.setupScreen.autoValue() });
     this.audio.buildDone();
@@ -214,8 +223,9 @@ class Game {
   onPeerLost() {
     const S = this.state;
     if (S.phase === 'setup' && !this.onlineStarted) {
+      if (this.mode === 'host') { this.session.reopen(); this.waitForPlayer(`${esc(this.setupScreen.peerName())} طلع من الغرفة`); return; }
       this.leaveRoom(); this.newMatch();
-      this.setupScreen.setRoom({ state: 'error', text: `${this.setupScreen.peerName()} طلع من الغرفة أو انقطع اتصاله` });
+      this.setupScreen.setRoom({ state: 'error', text: `${esc(this.setupScreen.peerName())} طلع من الغرفة أو انقطع اتصاله` });
       return;
     }
     if (this.ended) { friendLeftResult(this.setupScreen.peerName()); return; }
@@ -235,6 +245,13 @@ class Game {
         break;
       case 'setup':
         if (this.mode === 'host') { this.guestSetup = m.cfg; this.setupScreen.setFriendReady(true); this.tryStartOnline(); }
+        break;
+      case 'kick':
+        if (this.mode !== 'guest' || m.to !== this.session.id) break;
+        this.session.gone.add(m.sid);
+        this.leaveRoom();
+        this.hud.report('صاحب الغرفة طلّعك منها', 'warn');
+        if (S.phase === 'setup') { this.newMatch(); this.setupScreen.setRoom({ state: 'error', text: 'صاحب الغرفة طلّعك منها' }); }
         break;
       case 'me':
         this.setupScreen.setPeer(m);
