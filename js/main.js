@@ -13,6 +13,8 @@ import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
+import { Account, errorText } from './account.js';
+import { Home } from './home.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,14 +76,56 @@ class Game {
       meChanged: () => this.sendMe(),
       colorsChanged: () => this.applyColors(),
       roomChanged: () => this.sendRoom(),
+      back: () => this.goHome(),
+      colorPicked: (c) => this.account?.setColor(c),
+      qualityChanged: (q) => this.applyQuality(q),
+      roomRendered: () => this.home?.renderRoomFriends(),
     });
     this.applyColors();
-    this.setupScreen.show();
+    this.account = new Account({ status: () => (this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => this.home?.render() });
+    this.home = new Home(this.account, {
+      play: (mode) => this.openSetup(mode),
+      invite: (f) => this.inviteFriend(f),
+      join: (i) => { this.openSetup('online'); this.joinRoom(i.room); },
+      canJoin: () => this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
+      room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
+      name: (n) => this.setupScreen.setAccountName(n),
+      color: (c) => this.setupScreen.pickColor(c),
+      chime: () => this.audio.buildDone(),
+    });
+    this.goHome();
     uiScale.init(); this.resize();
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
     this.renderer.setAnimationLoop(() => this.frame());
     this.startBackgroundTicker();
+  }
+
+  // ---------- التنقل بين الصفحات ----------
+  goHome() {
+    this.setupScreen.hide(); $('hud').classList.add('hidden');
+    this.director.menu = true;
+    this.home.show();
+  }
+
+  openSetup(mode) {
+    this.leaveRoom();
+    if (mode === 'bot') this.mode = 'bot';
+    this.home.hide(); $('hud').classList.add('hidden');
+    this.setupScreen.open(mode);
+  }
+
+  // إذا ما عندي غرفة تنتظر، نفتح وحدة ونرسل كودها لصديقي
+  async inviteFriend(f) {
+    if (this.setupScreen.room.state !== 'waiting' || !this.session) {
+      this.openSetup('online');
+      this.audio.unlock();
+      await this.hostRoom();
+      if (this.setupScreen.room.state !== 'waiting') return null; // الخطأ مكتوب في الغرفة
+    }
+    const r = await this.account.invite(f.id, this.session.code);
+    if (r.error && this.session && !this.session.peer) this.setupScreen.setRoom({ text: errorText(r.error) });
+    return r;
   }
 
   // ---------- دورة الجولة ----------
@@ -186,6 +230,7 @@ class Game {
   }
 
   leaveRoom() {
+    this.account?.clearInvites();
     if (this.session) this.session.close();
     this.session = null;
     this.hostCfg = null; this.guestSetup = null;
@@ -217,6 +262,7 @@ class Game {
   onPeerJoined() {
     const sess = this.session;
     this.setupScreen.setRoom({ state: 'connected', code: sess.code, role: sess.role, friendReady: false, text: '' });
+    this.account.clearInvites();
     this.sendMe();
     if (sess.role === 'host') this.sendRoom();
     this.audio.buildDone();
@@ -316,6 +362,7 @@ class Game {
   backToRoom() {
     const { code, role } = this.session;
     this.newMatch();
+    this.director.menu = true;
     this.setupScreen.setRoom({ state: 'connected', code, role });
     this.setupScreen.show();
   }
@@ -1052,7 +1099,7 @@ class Game {
       this.mode = 'bot';
       this.newMatch();
       this.setupScreen.setRoom({ state: 'idle' });
-      this.setupScreen.show();
+      this.goHome();
     };
     setTimeout(() => {
       $('hud').classList.add('hidden');
@@ -1065,8 +1112,9 @@ class Game {
           ['ضربات العدو', foe.stats.hits], ['فلوس كسبتها', Math.round(me.stats.earned)], ['مدة الجولة', `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}`],
         ],
         friendHere: this.session?.peer, friend: this.setupScreen.peerName(),
-        onAgain: () => (this.session?.peer ? this.backToRoom() : leave()),
-        onLeave: this.mode === 'bot' ? null : leave,
+        online: this.mode !== 'bot',
+        onAgain: () => { if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.director.menu = true; this.openSetup('bot'); } else leave(); },
+        onLeave: leave,
       });
     }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);
   }
