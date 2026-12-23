@@ -1,6 +1,6 @@
 // منطق اللعبة كامل، بدون رسم. يشتغل في المتصفح وفي Node للاختبار.
 import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
-import { slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X } from './layout.js';
+import { slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X, BASE_Z, DIR } from './layout.js';
 
 export function makeRng(seed = 12345) {
   let a = seed >>> 0;
@@ -114,7 +114,7 @@ export class GameState {
     if (n === 0) return R.RADAR.OPTICAL_RANGE;
     return R.RADAR.RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.SECOND_BONUS : 1);
   }
-  // من كم كم تنكشف طيارة الخصم
+  // من كم كم يقدر الدفاع يصيد طيارة الخصم. الرادار يشوفها قبل بكثير
   jetRange(side) {
     const n = this.activeOf(side, TYPES.RADAR).length;
     return n === 0 ? R.RADAR.OPTICAL_RANGE : R.RADAR.JET_RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.JET_SECOND : 1);
@@ -440,6 +440,7 @@ export class GameState {
     const p = this.projectiles.find((q) => q.id === targetId);
     if (!p || p.owner === side || !this.isThreat(p)) return { ok: false, reason: 'الهدف مو موجود' };
     if (!p.detected) return { ok: false, reason: 'الهدف مو ظاهر على الرادار' };
+    if (p.kind === 'JET' && !p.inReach) return { ok: false, reason: 'الطيارة بعيدة عن الدفاع. استنّها تقرب' };
     if (p.kind !== 'JET' && p.t > 0.97) return { ok: false, reason: 'متأخر' };
     return this.fireInterceptor(side, p) ? { ok: true } : { ok: false, reason: 'ما فيه صواريخ اعتراض جاهزة' };
   }
@@ -592,12 +593,13 @@ export class GameState {
         const def = other(p.owner);
         let range = this.radarRange(def);
         if (p.kind === 'DRONE') range *= R.RADAR.DRONE_FACTOR;
-        if (p.kind === 'JET') range = this.jetRange(def);
-        if (dist2D(p.pos, baseCenter(def)) <= range) {
+        const seen = p.kind === 'JET' && this.activeOf(def, TYPES.RADAR).length > 0 ? (p.pos.z - BASE_Z[p.owner]) * DIR[p.owner] >= R.RADAR.JET_LEAVES : dist2D(p.pos, baseCenter(def)) <= range;
+        if (seen) {
           p.detected = true; p.detectedAt = this.time;
           this.emit('detected', { proj: p, side: def });
         }
       }
+      if (p.kind === 'JET' && p.detected && !p.inReach && dist2D(p.pos, baseCenter(other(p.owner))) <= this.jetRange(other(p.owner))) { p.inReach = true; p.detectedAt = this.time; }
     }
     for (const itc of this.interceptors) {
       if (itc.done) continue;
@@ -763,7 +765,7 @@ export class GameState {
 
   autoEngage(side) {
     const threats = this.projectiles
-      .filter((p) => p.owner !== side && this.isThreat(p) && p.detected && p.engaged === 0 && (p.kind === 'JET' ? !p.leaveAt : p.t < 0.95))
+      .filter((p) => p.owner !== side && this.isThreat(p) && p.detected && p.engaged === 0 && (p.kind === 'JET' ? p.inReach && !p.leaveAt : p.t < 0.95))
       .sort((a, b) => a.detectedAt - b.detectedAt || a.id - b.id);
     for (const p of threats) {
       if (!this.fireInterceptor(side, p)) break;
