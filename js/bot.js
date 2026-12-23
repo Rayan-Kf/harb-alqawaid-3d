@@ -127,21 +127,20 @@ export class StrategicBotAI {
 
   rebuildOrBuild() {
     const S = this.state, me = this.me();
-    if (me.money < R.COSTS.BUILD) return false;
     const st = STYLES[this.style];
-    const free = me.slots.filter((s) => s.status === 'empty' || (s.status === 'ruins' && !s.rebuilt));
-    if (free.length === 0) return false;
+    // الركام أول لأن إعادة بنائه أرخص
+    const free = me.slots.filter((s) => s.status === 'empty' || (s.status === 'ruins' && !s.rebuilt)).sort((a, b) => S.buildPrice(a) - S.buildPrice(b));
+    if (free.length === 0 || me.money < S.buildPrice(free[0])) return false;
     // أول شي يرجّع الأساسيات: دفاع ورادار ومنصة إطلاق
     const essentials = [AD, RD, ML];
     for (const t of essentials) {
       if (S.countType(this.side, t) === 0) return this.act({ type: 'BUILD', slot: free[0].index, platform: t }).ok;
     }
-    if (me.money < R.COSTS.BUILD + this.reserve() * 0.5) return false;
+    if (me.money < S.buildPrice(free[0]) + this.reserve() * 0.5) return false;
     const late = S.time > 120 ? [ML, DP, ML, DP] : [];
     for (const t of [...late, ...st.build]) {
       if (S.countType(this.side, t) < R.MAX_PER_TYPE) {
-        const slot = free.find((s) => s.status === 'empty') || free[0];
-        return this.act({ type: 'BUILD', slot: slot.index, platform: t }).ok;
+        return this.act({ type: 'BUILD', slot: free[0].index, platform: t }).ok;
       }
     }
     return false;

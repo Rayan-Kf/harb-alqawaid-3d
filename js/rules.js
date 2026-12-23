@@ -69,6 +69,7 @@ export const GAME_RULES = {
 
   COSTS: {
     BUILD: 120,
+    REBUILD: 80,                // إعادة بناء الركام أرخص من منصة جديدة
     EXPAND: 150,
     FORTIFY: [40, 60],          // مستوى 1، مستوى 2
     RADAR: [0, 85, 135],        // سعر الوصول لكل مستوى
@@ -88,8 +89,8 @@ export const GAME_RULES = {
   },
   // المطار الحربي: خلف القاعدة، ما ياخذ خانة، وفيه طيارة وحدة
   AIR: {
-    OPEN_AT: 120,               // ما ينفتح إلا بعد دقيقتين
-    PRICE: 200, BUILD: 60, REBUILD: 120, HP: 3, BOUNTY: 40, MORALE: 6,
+    OPEN_AT: 60,                // ما ينفتح إلا بعد أول دقيقة
+    PRICE: 200, BUILD: 30, REBUILD: 120, HP: 3, BOUNTY: 40, MORALE: 6,
     SORTIE: 50,                 // سعر الطلعة
     PREP: 35,                   // تجهيز بعد كل طلعة سليمة
     REPAIR: 45,                 // تصليح إذا انعطبت

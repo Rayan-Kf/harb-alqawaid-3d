@@ -116,6 +116,7 @@ export class GameState {
   magCapacity(side, kind) { return R.MAGAZINE[kind].capacity[this.sides[side].mags[kind].level]; }
   refillPrice(side, kind) { return R.MAGAZINE[kind].refill[this.sides[side].mags[kind].level]; }
   incomeRate() { return this.time >= R.DOUBLE_INCOME_AT ? R.ECONOMY.INCOME_DOUBLE : R.ECONOMY.INCOME; }
+  buildPrice(slot) { return slot.status === 'ruins' ? R.COSTS.REBUILD : R.COSTS.BUILD; }
   fortifiedCount(side) { return this.sides[side].tents.filter((t) => t.level > 0).length; }
   timeLeft() { return Math.max(0, R.MATCH_SECONDS - this.time); }
 
@@ -223,7 +224,7 @@ export class GameState {
   // ---------- المطار ----------
   act_AIRFIELD(side) {
     const a = this.sides[side].air;
-    if (this.time < R.AIR.OPEN_AT) return { ok: false, reason: 'المطار ينفتح بعد أول دقيقتين' };
+    if (this.time < R.AIR.OPEN_AT) return { ok: false, reason: 'المطار ينفتح بعد أول دقيقة' };
     if (a.status !== 'none' && a.status !== 'ruins') return { ok: false, reason: 'عندك مطار' };
     const price = a.status === 'ruins' ? R.AIR.REBUILD : R.AIR.PRICE;
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
@@ -329,7 +330,8 @@ export class GameState {
     if (isRebuild && sl.rebuilt) return { ok: false, reason: 'هالخانة انبنت مرة من قبل' };
     if (sl.status !== 'empty' && !isRebuild) return { ok: false, reason: 'الخانة مشغولة' };
     if (this.countType(side, type) >= R.MAX_PER_TYPE) return { ok: false, reason: 'أقصى شي منصتين من نفس النوع' };
-    if (!this.spend(side, R.COSTS.BUILD)) return { ok: false, reason: `تحتاج ${R.COSTS.BUILD}⚡` };
+    const price = this.buildPrice(sl);
+    if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     if (isRebuild) sl.rebuilt = true;
     sl.type = type; sl.status = 'building'; sl.buildLeft = R.BUILD_SECONDS; sl.cooldown = 0; sl.uid = this.nextId++; sl.hp = R.PLATFORM_HP;
     this.emit('build_start', { side, slot, ptype: type });
