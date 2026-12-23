@@ -5,7 +5,8 @@ import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTr
 import { celebrate } from './promo.js';
 import { Shop } from './shop.js';
 import { Admin } from './admin.js';
-import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
+import { Flags } from './flags.js';
+import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -19,6 +20,7 @@ export class Home {
     this.account = account; this.act = act;
     this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
     this.admin = new Admin(account, act.audio, act.testEnd, act.lab);
+    this.flags = new Flags((...a) => account.call(...a), () => { this.render(); this.renderBoard(); });
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
@@ -151,8 +153,7 @@ export class Home {
   }
 
   row(p, status, ...buttons) {
-    const li = el('li'), flag = el('i'), who = el('div'), name = el('b', '', p.name);
-    flag.style.background = hex(p.color);
+    const li = el('li'), flag = this.flags.badge(p), who = el('div'), name = el('b', '', p.name);
     if (p.points != null) name.append(insignia(p.points));
     who.append(name);
     if (status) who.append(el('span', p.status && p.status !== 'offline' ? 'on' : '', status));
@@ -172,7 +173,7 @@ export class Home {
   boardRow(p) {
     const li = el('li', p.me ? 'me' : ''), who = el('span', 'who'); li.dataset.place = p.place;
     who.append(el('small', '', rankName(p.points)), el('b', '', p.name));
-    li.append(el('i', 'place', p.place), epaulette(rankIndex(p.points)), who, el('span', 'pts', p.points.toLocaleString('en-US')));
+    li.append(el('i', 'place', p.place), this.flags.badge(p), epaulette(rankIndex(p.points)), who, el('span', 'pts', p.points.toLocaleString('en-US')));
     return li;
   }
   renderBoard() {
@@ -255,6 +256,7 @@ export class Home {
   renderInvite() {
     const i = this.act.canJoin() ? this.account.invites[0] : null;
     if (i && (!this.shown || this.shown.id !== i.id || this.shown.at !== i.at)) { $('invite-text').textContent = `${i.name} يدعوك تلعب معه`; this.act.chime(); }
+    if (i) $('invite-flag').replaceChildren(this.flags.badge(i));
     this.shown = i || null;
     $('invite').classList.toggle('hidden', !i);
     document.title = i ? `${i.name} يدعوك | حرب القواعد 3D` : 'حرب القواعد 3D';
