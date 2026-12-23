@@ -65,6 +65,8 @@ details { margin-top: 22px; } summary { cursor: pointer; min-height: 32px; color
 .btn.sure { background: #a83225; border-color: #ff9a8c; }
 #home .seg button { min-height: 44px; }
 #home .vol { max-width: 320px; }
+#home .shake-row { min-height: 44px; width: fit-content; } .toggle input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+#home .toggle input { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; flex: none; }
 #home .fs-btn { width: auto; height: auto; padding: 0 18px !important; }
 @media (display-mode: standalone) { .fs-title { display: none; } }
 

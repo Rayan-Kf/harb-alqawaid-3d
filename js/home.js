@@ -39,6 +39,9 @@ export class Home {
       return r;
     }); };
 
+    $('set-shake').checked = store.get('7rb.shake') !== 'off'; act.shake($('set-shake').checked);
+    $('set-shake').onchange = () => { const on = $('set-shake').checked; store.set('7rb.shake', on ? 'on' : 'off'); act.shake(on); };
+
     $('rename-form').onsubmit = (e) => { e.preventDefault(); this.submit($('rename-form'), $('rename-error'), async () => {
       const r = await account.rename($('rename-input').value);
       if (!r.error) { $('rename-input').value = account.me.name; this.showRename(); $('rename-ok').textContent = 'تغيّر اسمك'; setTimeout(() => { $('rename-ok').textContent = ''; }, 2500); }
