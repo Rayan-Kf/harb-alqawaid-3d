@@ -53,7 +53,7 @@ export class StrategicBotAI {
   // ---------- الدفاع اليدوي ----------
   defend() {
     const S = this.state;
-    const threats = S.threatsFor(this.side);
+    const threats = S.threatsFor(this.side).filter((p) => p.kind !== 'JET' || p.inReach); // البعيدة يشوفها وما يقدر عليها
     const info = S.radarInfo(this.side);
     const ready = S.activeOf(this.side, AD).reduce((n, b) => n + b.ready, 0);
     const missilesIncoming = threats.filter((t) => t.kind === 'MISSILE' && t.engaged === 0).length;

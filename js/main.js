@@ -1043,7 +1043,7 @@ class Game {
       case 'detected':
         if (e.side === 'player') {
           this.audio.radarPing();
-          if (!this.rateLimited('detect', 7)) { this.audio.siren(); H.report('⚠ رصد تهديد قادم!', 'bad'); }
+          if (!this.rateLimited('detect', 7)) { this.audio.siren(); H.report(e.proj.kind === 'JET' && this.state.radarInfo('player') >= 1 ? '⚠ طيارة حربية طلعت من قاعدة العدو!' : '⚠ رصد تهديد قادم!', 'bad'); }
         }
         break;
       case 'intercept_launch': {
