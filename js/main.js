@@ -136,8 +136,7 @@ class Game {
   train(after) {
     this.openSetup('bot'); this.newMatch(); this.random = null; this.difficulty = 'training';
     this.audio.unlock(); this.applyQuality(this.setupScreen.quality);
-    this.setupScreen.hide(); this.training = new Training(this, after); this.training.begin();
-    this.applyColors(); this.menuButton('إيقاف مؤقت'); $('hud').classList.remove('hidden'); this.director.playIntro(2.5);
+    this.training = new Training(this, after); this.training.begin(); this.applyColors(); this.menuButton('إيقاف مؤقت');
   }
   endTraining(mode) { this.training = null; this.setMenu(false); this.closeSatellite(); this.newMatch(); if (mode) this.openSetup(mode); else this.goHome(); }
 
@@ -689,7 +688,7 @@ class Game {
     if (this.warm === 1 && menu) { this.sample = [platformSite('AIR_DEFENSE', makePlatform('AIR_DEFENSE', TEAM.player)), airfieldSite(makeAirfield(TEAM.player), 'player', 1)]; for (const x of this.sample) { x.group.traverse((o) => { o.frustumCulled = false; }); this.scene.add(x.group); } }
     if (this.warm === 4) for (const x of this.sample || []) this.scene.remove(x.group);
     if (menu && this.warm > 5 && this.coverOld && !this.painting) this.paintCovers();
-    if (menu && this.warm > 3) { this.logicStep(dt); return; }
+    if (menu && this.warm > 3) { this.logicStep(dt); this.training?.update(); return; }
     this.adaptRatio(raw);
     if (this.paused) { this.camera.updateMatrixWorld(); if (this.post) this.post.render(0, this.t); else this.renderer.render(this.scene, this.camera); this.renderSatellite(); return; }
     this.logicStep(dt);
@@ -719,7 +718,7 @@ class Game {
   logicStep(dt) {
     const S = this.state;
     this.lastLogic = performance.now();
-    let left = dt * (this.speed || 1); // speed للاختبار بس
+    let left = dt * (this.speed ?? 1); // 0 = واقف (التدريب)
     if (this.mode === 'guest') S.predict(dt);
     else {
       while (left > 1e-6) {
