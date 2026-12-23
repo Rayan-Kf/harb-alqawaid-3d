@@ -396,6 +396,8 @@ class Game {
     });
     $('sat-close').onclick = () => this.closeSatellite();
     $('sat-cancel').onclick = () => this.closeSatellite();
+    // الضغط برا مربع الخريطة يسكّرها
+    $('satellite').onclick = (e) => { if (e.target === $('satellite')) this.closeSatellite(); };
     $('btn-pause').onclick = () => this.setMenu(true);
     $('btn-resume').onclick = () => this.setMenu(false);
     $('btn-surrender').onclick = () => {
@@ -425,10 +427,10 @@ class Game {
     const el = document.createElement('div');
     el.className = 'mk' + (target.kind === 'tent' ? ' tentmk' : '');
     el.innerHTML = '<span></span>';
-    // ضغطة أولى: تحديد الهدف (أصفر). ضغطة ثانية على نفس الهدف: إطلاق (أحمر) والخريطة تتسكر لحالها
+    // ضغطة أولى: تحديد الهدف (أصفر). ضغطة ثانية على نفس الهدف: إطلاق، والخريطة تتسكر على طول
     el.onclick = () => {
       const sat = this.sat;
-      if (!sat || sat.firing) return;
+      if (!sat) return;
       if (!this.state.validTarget('player', target)) { this.audio.deny(); return; }
       if (sat.selected !== target) {
         sat.selected = target;
@@ -437,13 +439,7 @@ class Game {
         $('sat-target').innerHTML = `الهدف: <b>${this.targetName('enemy', target)}</b> · اضغط عليه مرة ثانية للإطلاق`;
         return;
       }
-      const r = this.act({ type: 'LAUNCH', kind: sat.kind, target });
-      if (!r.ok) return;
-      sat.firing = true;
-      el.classList.remove('armed');
-      el.classList.add('fired');
-      $('sat-target').innerHTML = `<b>تم الإطلاق</b> على ${this.targetName('enemy', target)}`;
-      setTimeout(() => { if (this.sat === sat) this.closeSatellite(); }, 550);
+      if (this.act({ type: 'LAUNCH', kind: sat.kind, target }).ok) this.closeSatellite();
     };
     box.appendChild(el);
     return { el, target, label: el.querySelector('span') };
@@ -499,7 +495,7 @@ class Game {
       m.el.classList.toggle('hidden', !show);
       m.el.classList.toggle('dead', dead);
       if (m.label.textContent !== label) m.label.textContent = label;
-      if (dead && sat.selected === m.target && !sat.firing) { sat.selected = null; m.el.classList.remove('armed'); $('sat-target').textContent = 'الهدف تدمّر، اختر هدف ثاني'; }
+      if (dead && sat.selected === m.target) { sat.selected = null; m.el.classList.remove('armed'); $('sat-target').textContent = 'الهدف تدمّر، اختر هدف ثاني'; }
     }
     const clock = new Date();
     $('sat-clock').textContent = `${clock.toISOString().slice(11, 19)} UTC · ALT 412KM`;
