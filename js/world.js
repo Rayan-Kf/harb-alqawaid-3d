@@ -269,7 +269,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 13.5, -34); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
-    group: root,
+    group: root, flags,
     setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
     update(t) {
       for (const f of flags) {
