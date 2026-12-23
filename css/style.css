@@ -348,3 +348,14 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .flag:disabled { cursor: not-allowed; } .flag.taken { opacity: .35; }
 .flag.taken::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; background: #fff; transform: rotate(45deg); }
 @media (max-width: 700px) { #setup-name { flex: 1; min-width: 0; margin: 0; } #flag-label { width: 100%; } }
+/* اللاعبين في الغرفة، يسار الكود */
+.online-panel.in-room { display: grid; grid-template-columns: 1fr minmax(0, 380px); gap: 0 16px; align-items: start; }
+.in-room .room-status { margin-top: 4px; } .in-room #room-leave { justify-self: start; }
+#room-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-column: 2; grid-row: 1 / span 2; }
+#room-players li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: rgba(255, 255, 255, .06); font-size: 15px; }
+#room-players i { width: 14px; height: 14px; border-radius: 4px; background: #555; flex: none; border: 1px solid rgba(255, 255, 255, .3); }
+#room-players b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#room-players span { color: var(--muted); font-size: 12px; white-space: nowrap; } #room-players span.ok { color: var(--accent); }
+#room-players .btn { margin-inline-start: auto; min-height: 32px; flex: none; }
+#room-players .empty { color: var(--muted); background: none; border: 1px dashed var(--line-strong); }
+@media (max-width: 700px) { .online-panel.in-room { grid-template-columns: 1fr; } #room-players { grid-column: 1; grid-row: auto; margin-top: 10px; } }
