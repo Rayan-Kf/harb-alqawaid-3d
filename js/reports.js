@@ -1,0 +1,36 @@
+// أخبار الضربات: وش أصبت ووش أصابك.
+// e: حدث الضربة من state.js (النتيجة ونوع المنصة ورقم الخانة أو الخيمة)
+// H: الواجهة اللي تكتب الخبر، وaudio: صوت الفلوس إذا كسبت، وU: شاشة التجهيز عشان لقب الخصم.
+// طلعت من main.js لأن الملف كبر، والكلام نفسه ما تغيّر.
+// أنواع الخبر: good أخضر (ضربتك نجحت)، وbad أحمر (انضربت)، وwarn برتقالي (صمدت)، وinfo عادي.
+// ضربة خيمتك أنت لها مشهدها من داخل الخيمة، فما توصل هنا.
+import { GAME_RULES as R, TYPE_INFO } from './rules.js';
+import { esc, TENT_NAMES } from './ui.js';
+
+export function reportImpact(e, H, audio, U) {
+  const mine = e.proj.owner === 'player';
+  const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';
+  const pn = e.ptype ? TYPE_INFO[e.ptype].name : '';
+  if (mine) {
+    switch (e.result) {
+      case 'platform': H.report(`💥 إصابة مباشرة! دمّرت ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); audio.cash(); break;
+      case 'platform_damaged': H.report(`🔥 أصبت ${pn} للعدو وتضررت`, 'good'); break;
+      case 'air': H.report(`💥 دمّرت مطار العدو${e.jetLost ? ' والطيارة اللي فيه' : ''} (+${R.AIR.BOUNTY}⚡)`, 'good'); audio.cash(); break;
+      case 'air_damaged': H.report('🔥 أصبت مطار العدو وتضرر', 'good'); break;
+      case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
+      case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
+      case 'general': H.report(`🎯 أصبت خيمة ${esc(U.foeTitle())}!`, 'good'); break;
+      case 'ruins': H.report('الهدف كان مدمّر من قبل', 'info'); break;
+    }
+  } else {
+    switch (e.result) {
+      case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+      case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+      case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
+      case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
+      case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله مو خيمتك`, 'bad'); break;
+      case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
+      case 'general': H.report('☠ انضربت خيمتك!', 'bad'); break;
+    }
+  }
+}
