@@ -2,6 +2,7 @@
 import { KINDS, ITEMS, itemOf, cleanLook, onSale, isLive } from './base.js';
 import { COIN, money, renderMissions } from './missions.js';
 import { errorText } from './account.js';
+import { mode } from './admin.js';
 
 const $ = (id) => document.getElementById(id);
 const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -16,25 +17,26 @@ export class Shop {
   }
 
   get me() { return this.account.state === 'ready' ? this.account.me : null; }
-  get worn() { return cleanLook(this.me?.base); }
+  get worn() { return cleanLook((mode.live && mode.look) || this.me?.base); }
   get chosen() { return this.pick || this.worn[this.kind]; }
-  owns(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
+  owns(id) { return mode.live || this.bought(id); }
+  bought(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
 
   render() {
-    const mode = `${isLive('walls')}${isLive('tents')}`; if (this.mode !== mode) { this.mode = mode; this.seen = ''; this.thumbs.clear(); if (this.kind === 'tent' && !isLive('tents')) this.kind = 'floor'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = b.dataset.kind === 'tent' && !isLive('tents'); }
-    const coins = this.me?.coins || 0; $('coins').textContent = money(coins); renderMissions($('missions-list'), this.me?.missions);
+    const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (this.kind === 'tent' && !isLive('tents')) this.kind = 'floor'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = b.dataset.kind === 'tent' && !isLive('tents'); }
+    const coins = this.me?.coins || 0; $('coins').textContent = mode.live ? '∞' : money(coins); renderMissions($('missions-list'), this.me?.missions);
     this.open = $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); if (!this.open) return;
     for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.kind === this.kind);
     const id = this.chosen, it = itemOf(id), on = this.worn[this.kind] === id, own = this.owns(id), short = it.price - coins, go = $('shop-go');
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);
     go.innerHTML = this.busy ? 'لحظة…' : on ? 'مركّبة على قاعدتك' : !this.me ? 'سوّ حساب واجمع عملات' : own ? 'ركّبها' : short > 0 ? `باقي لك ${money(short)} ${COIN}` : this.sure ? `متأكد؟ تدفع ${money(it.price)} ${COIN}` : `اشترها بـ ${money(it.price)} ${COIN}`;
-    const list = ITEMS.filter((i) => i.kind === this.kind && onSale(i)), sign = `${mode}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
+    const list = ITEMS.filter((i) => i.kind === this.kind && onSale(i)), sign = `${seen}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
     if (this.sign !== sign) {
       this.sign = sign;
       $('shop-list').replaceChildren(...list.map((i) => {
         const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; b.dataset.id = i.id; b.className = 'item'; b.setAttribute('aria-pressed', i.id === id); pic.width = 320; pic.height = 200;
-        const tag = document.createElement('span'), w = this.worn[this.kind] === i.id; tag.innerHTML = w ? 'مركّبة' : this.owns(i.id) ? 'عندك' : `${COIN}${money(i.price)}`; tag.className = w ? 'on' : this.owns(i.id) ? 'own' : 'cost';
+        const tag = document.createElement('span'), w = this.worn[this.kind] === i.id; tag.innerHTML = w ? 'مركّبة' : this.bought(i.id) ? 'عندك' : mode.live ? 'مفتوحة' : `${COIN}${money(i.price)}`; tag.className = w ? 'on' : this.owns(i.id) ? 'own' : 'cost';
         const n = document.createElement('b'); n.textContent = i.name; b.append(pic, n, tag); const t = this.thumbs.get(i.id); if (t) pic.getContext('2d').drawImage(t, 0, 0, 320, 200);
         b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; this.act.audio.click(); this.render(); }; return b;
       }));
@@ -58,6 +60,7 @@ export class Shop {
 
   async submit() {
     const id = this.chosen; if (this.busy) return;
+    if (mode.live) { mode.wear({ ...this.worn, [this.kind]: id }); this.pick = null; this.act.wore(); this.act.audio.buildDone(); this.render(); return; } // استعارة، والحساب ما ينلمس
     if (!this.me) { this.act.go('account'); return; }
     if (!this.owns(id) && !this.sure) { this.sure = true; this.render(); return; }
     this.busy = true; this.sure = false; this.render();
