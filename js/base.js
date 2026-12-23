@@ -41,7 +41,9 @@ export const itemOf = (id) => BY.get(id);
 export const cleanLook = (l) => Object.fromEntries(KINDS.map(([k]) => [k, BY.get(l?.[k])?.kind === k ? l[k] : `${k}0`]));
 // مفاتيح الأدمن: السيرفر يرسلها، وتنحفظ عشان ما يتغير الشكل أول ما تفتح اللعبة
 let live = { walls: true, tents: true }; try { live = { ...live, ...JSON.parse(localStorage.getItem('7rb.switches') || '{}') }; } catch { /* بدون تخزين */ }
-export const isLive = (k) => live[k] !== false;
+// الأدمن يشوف المقفول وهو يجرّب ضد البوت، والباقين ما يتغير عندهم شي
+let open = () => false; export const unlock = (f) => { open = f; };
+export const isLive = (k) => open() || live[k] !== false;
 export function setLive(s) { if (!s || typeof s !== 'object') return; live = { walls: s.walls !== false, tents: s.tents !== false }; try { localStorage.setItem('7rb.switches', JSON.stringify(live)); } catch { /* بدون تخزين */ } }
 // القطعة معروضة في المتجر؟
 export const onSale = (i) => (i.kind !== 'tent' || isLive('tents')) && (i.id !== 'wall4' || isLive('walls'));
