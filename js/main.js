@@ -95,6 +95,7 @@ class Game {
       room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
+      shake: (on) => { this.director.shakeOn = on; },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -992,7 +993,7 @@ class Game {
         const dir = { x: p.to.x - p.from.x, z: p.to.z - p.from.z };
         const l = Math.hypot(dir.x, dir.z) || 1;
         this.effects.launchBurst(p.from, p.kind === 'JET' ? { x: 1, z: 0 } : { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
-        if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake(0.7);
+        if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake('launch');
         const d = this.audioDist(p.from) * (p.owner === 'player' ? 0.45 : 0.9);
         if (p.kind === 'MISSILE') this.audio.launchMissile(d); else if (p.kind === 'JET') this.audio.launchJet(d); else this.audio.launchDrone(d);
         if (p.owner === 'player') {
@@ -1096,7 +1097,7 @@ class Game {
     this.effects.explosion({ x: pos.x, y: 1, z: pos.z }, big);
     const d = this.audioDist(pos);
     this.audio.explosion(d, big);
-    if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind === 'BOMB' ? 2.8 : p.kind === 'MISSILE' ? 2.2 : 1.2);
+    if (e.side === 'player' && e.result !== 'late') this.director.shake(p.kind);
     if (this.post && d < 0.5) this.post.hit = Math.min(1.5, (0.5 - d) * 3 * big);
     if (e.result === 'platform' || e.result === 'general' || e.result === 'air') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
     if (e.result === 'late') return;
