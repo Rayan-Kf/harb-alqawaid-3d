@@ -593,7 +593,7 @@ export class GameState {
         const def = other(p.owner);
         let range = this.radarRange(def);
         if (p.kind === 'DRONE') range *= R.RADAR.DRONE_FACTOR;
-        const seen = p.kind === 'JET' && this.activeOf(def, TYPES.RADAR).length > 0 ? (p.pos.z - BASE_Z[p.owner]) * DIR[p.owner] >= R.RADAR.JET_LEAVES : dist2D(p.pos, baseCenter(def)) <= range;
+        const seen = dist2D(p.pos, baseCenter(def)) <= range && (p.kind !== 'JET' || (p.pos.z - BASE_Z[p.owner]) * DIR[p.owner] >= R.RADAR.JET_LEAVES);
         if (seen) {
           p.detected = true; p.detectedAt = this.time;
           this.emit('detected', { proj: p, side: def });
