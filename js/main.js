@@ -23,6 +23,8 @@ import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
 import { drawFlag, loadFonts, flagHex, flagBg } from './flag.js';
 import { testEnd, canTest } from './admin.js';
+import { openLab, bindLab } from './lab.js';
+import { hear } from './hear.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
@@ -106,7 +108,7 @@ class Game {
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
-      testEnd: (won) => testEnd(this, won),
+      lab: () => openLab(this), testEnd: (won) => testEnd(this, won),
       shop: { snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
@@ -192,6 +194,7 @@ class Game {
 
   // ---------- دورة الجولة ----------
   newMatch() {
+    this.lab?.stop();
     this.onlineStarted = false; this.lastScene?.(); this.lastScene = null;
     this.state = new GameState({ seed: Math.floor(Math.random() * 1e9) });
     this.net = new NetworkSyncManager(this.state);
@@ -315,7 +318,7 @@ class Game {
   sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points, base: this.myLook() }); } }
 
   // شكل قاعدتي اللي مركّبه من المتجر
-  myLook() { return cleanLook(this.account?.me?.base); }
+  myLook() { return this.lab?.look || cleanLook(this.account?.me?.base); }
   myHex() { const U = this.setupScreen; return flagHex(flagBg(U.flag, U.color)); }
 
   // العلم وخطوط الأسلحة بلون كل لاعب
@@ -328,7 +331,7 @@ class Game {
       const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
       this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.foe()?.flag, color));
       materials().team[side].color.setHex(hex);
-      this.looks[i].apply(i ? U.foeBase() : this.myLook(), i ? flagHex(flagBg(U.foe()?.flag, color)) : this.myHex());
+      this.looks[i].apply(i ? this.lab?.foeLook || U.foeBase() : this.myLook(), i ? flagHex(flagBg(U.foe()?.flag, color)) : this.myHex());
     });
   }
 
@@ -425,7 +428,7 @@ class Game {
     const bot = this.mode === 'bot';
     $('paused').classList.toggle('hidden', !on);
     $('pause-title').textContent = bot ? 'اللعبة متوقفة' : 'القائمة';
-    if (on) { $('admin-end').hidden = !this.home.admin.allowed || !canTest(this); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
+    if (on) { const boss = this.home.admin.allowed; $('hide-icons').hidden = !boss; $('admin-end').hidden = !boss || !canTest(this); $('lab-turn').hidden = !!this.lab; $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
     if (this.paused || (on && bot)) { this.paused = on; this.audio.setPaused(on); }
   }
 
@@ -480,7 +483,7 @@ class Game {
     this.menuButton('إيقاف مؤقت');
     $('hud').classList.remove('hidden');
     this.director.playIntro(4);
-    this.countdown(['3', '2', '1', 'ابدأ!'], () => {
+    this.countdown(this.lab ? ['ابدأ!'] : ['3', '2', '1', 'ابدأ!'], () => {
       S.startBattle();
       this.hud.report(`المعركة بدأت ضد ${this.random ? `الروبوت ${this.setupScreen.peerName()}` : `بوت ${R.BOT[cfg.difficulty].name}`}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
     });
@@ -585,7 +588,7 @@ class Game {
       if (this.state.phase !== 'battle') return;
       $('confirm').classList.remove('hidden');
     };
-    $('confirm-no').onclick = () => $('confirm').classList.add('hidden');
+    bindLab(this); $('confirm-no').onclick = () => $('confirm').classList.add('hidden');
     $('confirm-yes').onclick = () => { $('confirm').classList.add('hidden'); this.setMenu(false); this.act({ type: 'SURRENDER' }); };
   }
 
@@ -747,7 +750,7 @@ class Game {
     else {
       while (left > 1e-6) {
         const step = Math.min(0.05, left); left -= step;
-        if (S.phase === 'battle') { if (this.bot && this.mode === 'bot') this.bot.update(step); S.update(step); }
+        if (S.phase === 'battle') { if (this.lab) this.lab.step(step); else if (this.bot && this.mode === 'bot') this.bot.update(step); S.update(step); }
         else if (S.phase === 'over') S.update(step);
       }
     }
@@ -784,25 +787,7 @@ class Game {
     this.effects.setScale(window.innerHeight * this.ratio);
   }
 
-  // الأسلحة اللي تنسمع: سلاح العدو كل ما قرب من هدفه عندك، وأي سلاح قريب من الكاميرا
-  nearby(dt) {
-    const S = this.state, HEAR = { MISSILE: 115, DRONE: 80, JET: 150, BOMB: 45 }, c = this.camera.position, old = this.heard || new Map(), out = [];
-    this.heard = new Map();
-    if (S.phase !== 'battle' || dt <= 0) return out;
-    for (const p of S.projectiles) {
-      if (p.state !== 'flying') continue;
-      const cam = Math.hypot(p.pos.x - c.x, p.pos.y - c.y, p.pos.z - c.z);
-      const goal = p.owner === 'enemy' ? Math.hypot(p.pos.x - p.to.x, p.pos.y - p.to.y, p.pos.z - p.to.z) : 1e9;
-      const byBase = 1 - goal / HEAR[p.kind], byCam = (1 - cam / 95) * 0.9, d = byBase >= byCam ? goal : cam;
-      const was = old.get(p.id), speed = was && was.base === (byBase >= byCam) ? (was.d - d) / dt : 0;
-      this.heard.set(p.id, { d, base: byBase >= byCam });
-      const near = Math.max(byBase, byCam);
-      if (near <= 0) continue;
-      this.audioDist(p.pos);
-      out.push({ id: p.id, kind: p.kind, near: Math.min(1, near), speed, pan: this.audio.pan });
-    }
-    return out;
-  }
+  nearby(dt) { return hear(this, dt); }
 
   audioDist(pos) {
     // اتجاه الصوت يمين أو يسار حسب الكاميرا
@@ -1011,7 +996,10 @@ class Game {
         vis.tent.group.visible = false;
         if (!vis.ruins) { vis.ruins = makeRuins(0.8, null, TEAM[side], this.looks[side === 'player' ? 0 : 1].ruin()); vis.root.add(vis.ruins); }
         this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 1 }, 0.8);
-      } else if (t.damaged) this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 3 }, 0.35);
+      } else {
+        vis.tent.group.visible = true; if (vis.ruins) { vis.root.remove(vis.ruins); vis.ruins = null; } // رجعت (ميدان التجربة)
+        this.effects.setEmitter(ekey, t.damaged ? { ...tentPos(side, i), y: 3 } : null, 0.35);
+      }
     }
     if (side === 'player' && !vis.star && this.state.sides.player.ready && this.state.sides.player.general === i) {
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xf2c14e, emissiveIntensity: 0.8 }));
@@ -1200,7 +1188,7 @@ class Game {
       if (S !== this.state) return;
       $('hud').classList.add('hidden'); this.lastScene?.fade();
       if (this.training) { this.training.end(won); return; }
-      showResult({
+      $('result-revive').hidden = !this.lab; showResult({
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
         reason: `${reason}.${vs}`,

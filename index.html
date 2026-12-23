@@ -26,7 +26,7 @@
       <div class="morale" title="المعنويات">
         <span class="ours">نحن <b id="morale-ours-v">100%</b></span>
         <span class="theirs">العدو <b id="morale-theirs-v">100%</b></span>
-        <button id="btn-pause" title="إيقاف مؤقت" aria-label="إيقاف مؤقت"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-menu" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg></button>
+        <button id="btn-lab" title="لوحة التجربة" aria-label="لوحة التجربة" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.500 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9"/></svg></button><button id="btn-pause" title="إيقاف مؤقت" aria-label="إيقاف مؤقت"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-menu" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg></button>
       </div>
     </header>
 
@@ -256,6 +256,9 @@
         <h2>الأدمن</h2>
         <p class="note">أي شي تغيّره هنا يوصل لكل اللاعبين خلال ثواني. والمشتريات ما تضيع: إذا قفلت وشغّلت، ترجع لكل واحد قطعته.</p>
         <div id="admin-list"></div>
+        <h3>ميدان التجربة</h3>
+        <p class="note">جولة ضد البوت وأنت المتحكم: خله يرسل عليك أي سلاح، وكل شي مجاني، ورجّع أي شي تدمّر، وجرّب كل الأشكال والخرايط. ما تنحسب فيها نقاط ولا عملات.</p>
+        <button id="lab-open" class="btn primary">ادخل ميدان التجربة</button>
         <h3>شف النهاية على طول</h3>
         <p class="note">تبدأ جولة ضد البوت وتنهيها على طول، عشان تشوف المشهد والنتيجة. ما تنحسب فيها نقاط ولا عملات. وتلقى نفس الزرين في قائمة الإيقاف داخل جولات البوت.</p>
         <div class="line"><button class="btn" data-end="win">انتصار فوري</button><button class="btn danger" data-end="lose">هزيمة فورية</button></div>
@@ -358,6 +361,8 @@
     </div>
   </div>
 
+  <section id="lab" hidden aria-label="لوحة التجربة"><header><b>لوحة التجربة</b><button id="lab-close" class="btn small">إخفاء</button></header><div id="lab-tabs" class="chips"></div><div id="lab-body"></div></section>
+  <p id="bare-hint">اضغط الشاشة وترجع الأيقونات</p>
   <div id="paused" class="screen hidden">
     <div class="confirm-card">
       <h3 id="pause-title">اللعبة متوقفة</h3>
@@ -368,7 +373,8 @@
       <button id="btn-feed" class="btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12.5h5"/><path class="off-line" d="M3 3l18 18"/></svg><span>إخفاء الرسائل</span></button>
       <button class="btn fs-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>شاشة كاملة</span></button>
       <div class="menu-size">حجم القوائم <span class="ui-size"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></div>
-      <div id="admin-end" class="admin-end" hidden><div class="line"><button class="btn small" data-end="win">انتصار فوري</button><button class="btn danger small" data-end="lose">هزيمة فورية</button></div></div>
+      <button id="hide-icons" class="btn" hidden>إخفاء الأيقونات</button>
+      <div id="admin-end" class="admin-end" hidden><div class="line"><button class="btn small" data-end="win">انتصار فوري</button><button class="btn danger small" data-end="lose">هزيمة فورية</button></div><button id="lab-turn" class="btn small">حوّلها لجولة تجربة</button></div>
       <button id="btn-surrender" class="btn danger">استسلام</button>
     </div>
   </div>
@@ -404,7 +410,7 @@
       <div id="result-coins" class="hidden"></div>
       <div id="result-stats"></div>
       <p id="result-note" class="hidden"></p>
-      <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">العودة إلى القائمة الرئيسية</button></div>
+      <div class="result-actions"><button id="result-revive" class="btn primary big" hidden>رجّع القاعدتين وكمّل</button><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">العودة إلى القائمة الرئيسية</button></div>
     </div>
   </div>
 

@@ -402,3 +402,20 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .coach-scene #hud.port .panel { opacity: .07; }
 #coach.tight p:not(.c-hint) { display: none; }
 #coach p { white-space: pre-line; }
+
+/* ---------- ميدان التجربة (الأدمن بس) ---------- */
+[hidden] { display: none !important; }
+#btn-lab { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: rgba(242, 193, 78, .16); color: #f2c14e; cursor: pointer; font-size: 19px; }
+#lab { position: fixed; z-index: 42; top: 66px; left: 50%; width: min(410px, calc(100vw - 16px)); margin-left: calc(min(410px, 100vw - 16px) / -2); max-height: min(56vh, 470px); display: flex; flex-direction: column; background: rgba(13, 18, 14, .95); border: 1px solid #f2c14e88; border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+#lab header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; } #lab header b { color: #f2c14e; }
+#lab-body { overflow-y: auto; padding: 4px 12px 14px; overscroll-behavior: contain; } #lab-tabs { padding: 0 12px 10px; border-bottom: 1px solid rgba(255, 255, 255, .1); } #lab .btn.small { min-height: 36px; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; } #lab #lab-tabs .chip { flex: 1 1 0; min-width: 0; padding-inline: 2px; font-size: 13px; white-space: nowrap; }
+#lab .chip { height: auto; flex-shrink: 0; min-height: 42px; line-height: 1.35; padding: 6px 13px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; background: #1a221b; color: #e9ece4; font: 600 14px var(--font); cursor: pointer; }
+#lab .chip[aria-pressed="true"] { background: #35571f; border-color: #8fd16a; color: #fff; } #lab .chip.go { background: #2f4433; border-color: rgba(255, 255, 255, .28); flex: 1 1 88px; } #lab .chip.hot { background: #7d2a20; border-color: #d1604f; }
+#lab .chip.flag { flex: 1 1 150px; text-align: start; } .chip small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: #b9c2b2; } .chip:focus-visible, #lab select:focus-visible, #btn-lab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lab-row { margin-top: 12px; } .lab-row h4 { margin: 0 0 6px; font-size: 14px; color: #cfd6c8; } .lab-note { margin: 10px 0 0; font-size: 13px; color: #b9c2b2; } .lab-kind { min-width: 92px; font-size: 14px; }
+#lab select { flex: 1; min-height: 42px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px; background: #1a221b; color: #fff; font: 600 16px var(--font); }
+#bare-hint { position: fixed; z-index: 47; left: 50%; bottom: 12vh; transform: translateX(-50%); margin: 0; padding: 9px 16px; border-radius: 8px; background: rgba(0, 0, 0, .66); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.bare #hud, .bare #lab, .bare #vignette { visibility: hidden !important; } .bare #hud * { visibility: hidden !important; }
+.lab-open #hud.port .panel, .lab-open #hud.port #tabs { display: none !important; } body:has(#hud.port) #lab { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 50vh; }
+@media (max-height: 520px) { #lab { top: 60px; max-height: calc(100vh - 68px); width: 340px; margin-left: -170px; } }

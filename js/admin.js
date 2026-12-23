@@ -9,8 +9,9 @@ const SWITCHES = [
 ];
 
 export class Admin {
-  constructor(account, audio, test) {
+  constructor(account, audio, test, lab) {
     this.account = account; this.audio = audio; this.boxes = {};
+    $('lab-open').onclick = () => { if (this.allowed) lab(); };
     for (const b of document.querySelectorAll('[data-end]')) b.onclick = () => { if (this.allowed) test(b.dataset.end === 'win'); };
     $('admin-list').replaceChildren(...SWITCHES.map(([key, name, about]) => {
       const row = document.createElement('div'), label = document.createElement('label'), box = document.createElement('input'), knob = document.createElement('span'), title = document.createElement('b'), state = document.createElement('small'), note = document.createElement('p');
