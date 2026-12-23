@@ -105,8 +105,7 @@
       <div id="home-side">
         <button class="round" data-go="friends" aria-label="الأصدقاء" title="الأصدقاء"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2 19c0-3.6 3-5.6 7-5.6s7 2 7 5.6v.6H2zM16.4 11.4a3.1 3.1 0 1 0-1.2-6 5.4 5.4 0 0 1 0 5.8c.4.2.8.2 1.2.2zM17.8 19.6H22V19c0-3-2-4.8-5-5.2 1 1.2 1.4 3.2.8 5.8z"/></svg></button>
         <button id="bell" class="round" aria-label="الإشعارات" aria-expanded="false" title="الإشعارات"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a1.5 1.5 0 0 0-1.5 1.5v.7C7.6 5.4 6 7.8 6 11v4l-2 2.5v1h16v-1L18 15v-4c0-3.2-1.6-5.6-4.5-6.3V4A1.5 1.5 0 0 0 12 2.5zM9.7 20a2.4 2.4 0 0 0 4.6 0z"/></svg><i id="nav-count" class="hidden"></i></button>
-        <button class="purse" data-go="store" title="المتجر قريباً"><svg class="coin silver" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg><b>0</b><span>+</span></button>
-        <button class="purse" data-go="store" title="المتجر قريباً"><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg><b>0</b><span>+</span></button>
+        <button class="purse" data-go="base" title="عملاتك. اضغط وطوّر شكل قاعدتك"><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg><b id="coins">0</b><span>+</span></button>
         <button id="me-chip" data-go="account"><canvas id="me-flag" width="90" height="53"></canvas><span><b id="me-name"></b><small id="me-rank"></small></span></button>
       </div>
       <div id="alerts" class="hidden" role="region" aria-label="الإشعارات"></div>
@@ -127,17 +126,13 @@
           <button class="tile rank-tile" data-go="stats"><span id="tile-badge"></span><span class="tile-text"><small>رتبتك الحالية</small><b id="tile-rank"></b><i class="meter"><u id="tile-bar"></u></i><small id="tile-points"></small></span></button>
           <button class="tile" data-go="stats"><i class="art-stats"><svg viewBox="0 0 204 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="g" d="M8 100.5H198M8 75.5H198M8 50.5H198M8 25.5H198"/><g class="b"><rect x="18" y="78" width="19" height="22" rx="2"/><rect x="48" y="66" width="19" height="34" rx="2"/><rect x="78" y="70" width="19" height="30" rx="2"/><rect x="108" y="50" width="19" height="50" rx="2"/><rect x="138" y="38" width="19" height="62" rx="2"/><rect x="168" y="16" width="19" height="84" rx="2"/></g><path class="l" d="m27 66 30-14 30 4 30-20 30-10 30-18"/><g class="d"><circle cx="27" cy="66" r="3.2"/><circle cx="57" cy="52" r="3.2"/><circle cx="87" cy="56" r="3.2"/><circle cx="117" cy="36" r="3.2"/><circle cx="147" cy="26" r="3.2"/><circle cx="177" cy="8" r="4.5"/></g></svg></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
           <button class="tile" data-go="upgrade"><i class="art-plans"></i><span class="tile-text"><b>الترقية</b><small>طوّر قاعدتك وقدراتك</small></span><em class="soon">قريباً</em></button>
-          <button class="tile" data-go="store"><i class="art-store"></i><span class="tile-text"><b>المتجر</b><small>مظاهر وتعزيزات والمزيد</small></span><em class="soon">قريباً</em></button>
+          <button class="tile" data-go="store"><i class="art-store"></i><span class="tile-text"><b>المتجر</b><small>أشكال لقاعدتك بعملاتك</small></span></button>
         </div>
         <div class="tiles wide">
           <button class="tile board-tile" data-go="board"><span class="board-head"><b>ترتيب اللاعبين</b><small>شف الكل</small></span><ol id="board-mini" class="board"></ol></button>
-          <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>خل شكل قاعدتك أحلى ووسّع دفاعاتك</small></span><em class="soon">قريباً</em></button>
-          <div class="tile missions"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>المهام اليومية <em class="soon">قريباً</em></h2>
-            <ul>
-              <li><span>اربح مباراة وحدة</span><small>0/1</small><b><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg>+2,000</b></li>
-              <li><span>دمّر 3 منصات للعدو</span><small>0/3</small><b><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg>+1,000</b></li>
-              <li><span>اعترض 5 صواريخ أو مسيّرات</span><small>0/5</small><b><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg>+500</b></li>
-            </ul>
+          <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>خل شكل قاعدتك أرقى، ويشوفها خصمك</small></span></button>
+          <div class="tile missions"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>المهام اليومية</h2>
+            <ul id="missions-list"></ul>
           </div>
         </div>
       </section>
@@ -162,8 +157,15 @@
         <ol id="board-list" class="board"></ol>
       </section>
       <section class="view sheet" data-is="upgrade"><div class="later art-plans"></div><h2>الترقية <em class="soon">قريباً</em></h2><p>هنا بتطوّر أسلحتك ودفاعك وتفتح قدرات جديدة تبقى معك بين الجولات. ترقيات الجولة نفسها موجودة الحين داخل اللعب.</p></section>
-      <section class="view sheet" data-is="store"><div class="later art-store"></div><h2>المتجر <em class="soon">قريباً</em></h2><p>هنا بتكون المظاهر والتعزيزات، وتشتريها بالعملات اللي تكسبها من اللعب. العملات ما بدأت تنحسب للحين.</p></section>
-      <section class="view sheet" data-is="base"><div class="later art-base"></div><h2>تطوير القاعدة <em class="soon">قريباً</em></h2><p>هنا بتغيّر شكل قاعدتك وتخليها أحلى، وتضيف لها مباني ومنصات. والحين تقدر تصمم علمك اللي يرفرف عليها.</p><button class="btn primary" data-go="flag">صمم علمك</button></section>
+      <section class="view sheet broad" data-is="base">
+        <h2>قاعدتك</h2>
+        <p class="note">شكل بس، وما يعطيك أفضلية في اللعب. يشوفه خصمك في كل جولة، وتجمع العملات من الجولات والمهام اليومية.</p>
+        <div class="shop-top"><canvas id="shop-view" aria-label="شكل قاعدتك"></canvas><div class="shop-bar"><span><small id="shop-kind"></small><b id="shop-name"></b></span><button id="shop-go" class="btn"></button></div></div>
+        <p id="shop-error" class="error" role="alert"></p>
+        <div id="shop-tabs" class="seg"></div>
+        <div id="shop-list"></div>
+        <button class="btn" data-go="flag">صمم علمك</button>
+      </section>
       <nav id="set-nav" aria-label="الإعدادات">
         <h2>الإعدادات</h2>
         <button data-view="account">حسابي</button><button data-view="flag">علمي ورسالة الفوز</button><button data-view="graphics">الجرافيكس</button><button data-view="sound">الصوت</button><button data-view="screen">الشاشة والقوائم</button>
@@ -388,6 +390,7 @@
       <p id="result-reason"></p>
       <figure id="result-words" class="hidden"><blockquote></blockquote><figcaption></figcaption></figure>
       <div id="result-rank" class="hidden"><span class="badge-slot"></span><div><b></b><i><u></u></i><span></span></div></div>
+      <div id="result-coins" class="hidden"></div>
       <div id="result-stats"></div>
       <p id="result-note" class="hidden"></p>
       <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">العودة إلى القائمة الرئيسية</button></div>
