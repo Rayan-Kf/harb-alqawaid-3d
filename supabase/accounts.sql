@@ -224,6 +224,7 @@ alter table app.players add column points int not null default 0, add column win
   add column losses int not null default 0, add column last_result timestamptz;
 create table app.queue (
   player_id uuid primary key references app.players(id) on delete cascade,
+  auto boolean not null default true, -- يبي الجولة بدفاع آلي أو بدون. ما ينجمع إلا اللي اختاروا نفس الشي
   room text, host boolean, since timestamptz not null default now(), seen timestamptz not null default now()
 );
 alter table app.queue enable row level security;
@@ -267,7 +268,7 @@ begin
 end $$;
 
 -- يناديها اللي يبحث كل ثانية ونص: يا يدخل الطابور، يا ينربط بلاعب ينتظر
-create function public.game_match(p_key text) returns jsonb
+create function public.game_match(p_key text, p_auto boolean default true) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.me(p_key); q app.queue%rowtype; foe uuid; r text;
 begin
@@ -279,14 +280,14 @@ begin
     delete from app.queue where player_id = me;
     return jsonb_build_object('room', q.room, 'host', q.host);
   end if;
-  select player_id into foe from app.queue where player_id <> me and room is null order by since limit 1;
+  select player_id into foe from app.queue where player_id <> me and room is null and auto = coalesce(p_auto, true) order by since limit 1;
   if foe is not null then
     r := 'm' || replace(gen_random_uuid()::text, '-', '');
     update app.queue set room = r, host = true, seen = now() where player_id = foe;
     delete from app.queue where player_id = me;
     return jsonb_build_object('room', r, 'host', false);
   end if;
-  insert into app.queue (player_id) values (me) on conflict (player_id) do update set seen = now();
+  insert into app.queue (player_id, auto) values (me, coalesce(p_auto, true)) on conflict (player_id) do update set seen = now(), auto = excluded.auto;
   return jsonb_build_object('waiting', true);
 end $$;
 

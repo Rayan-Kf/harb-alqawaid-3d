@@ -32,7 +32,7 @@ export class Matchmaker {
     const turn = ++this.turn;
     this.cfg = cfg; this.on = true; this.found = false; this.t0 = performance.now();
     $('match').classList.remove('hidden', 'landed');
-    $('match-title').textContent = 'ندوّر لك على خصم';
+    $('match-title').textContent = 'ندوّر لك على خصم'; $('match-rule').textContent = cfg.autoDefense ? 'جولة بدفاع آلي' : 'جولة بدون دفاع آلي';
     for (const s of ['mine', 'foe']) { this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
     this.clock = setInterval(() => { if (!this.found) $('match-time').textContent = `${Math.floor((performance.now() - this.t0) / 1000)} ث`; }, 250);
     $('match-time').textContent = '0 ث'; $('match-cancel').classList.remove('hidden');
@@ -46,7 +46,7 @@ export class Matchmaker {
     while (this.live(turn)) {
       // آخر فرصة: لو انربطنا بلاعب في نفس لحظة الاستسلام ندخل معه
       const last = performance.now() - this.t0 > SEARCH || fails > 2;
-      const r = await this.account.call(last ? 'match_leave' : 'match', {});
+      const r = await this.account.call(last ? 'match_leave' : 'match', last ? {} : { p_auto: this.cfg.autoDefense });
       if (!this.live(turn)) { if (r.waiting) this.account.call('match_leave', {}); return; }
       if (r.room) { this.join(turn, r); return; }
       if (last) { this.robot(turn); return; }

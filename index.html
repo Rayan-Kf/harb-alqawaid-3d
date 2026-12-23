@@ -275,6 +275,7 @@
   <!-- البحث عن خصم عشوائي -->
   <div id="match" class="hidden" role="status">
     <h2 id="match-title"></h2>
+    <p id="match-rule"></p>
     <div class="versus">
       <div class="side"><div id="mine-reel" class="reel"></div><b id="mine-name"></b><span id="mine-rank"></span></div>
       <strong>VS</strong>
@@ -319,7 +320,11 @@
             <h4>الخصم</h4>
             <div id="setup-difficulty" class="seg"></div>
           </div>
-          <p id="random-hint" class="hint">الجولة 8 دقايق، والدفاع الآلي شغال للطرفين. إذا ما لقينا لاعب خلال 15 ثانية، تلعب ضد روبوت.</p>
+          <div id="random-wrap">
+            <h4>الدفاع الآلي</h4>
+            <div id="random-auto" class="seg"></div>
+            <p class="hint">ندوّر لك على لاعب اختار نفس اختيارك. الجولة 8 دقايق، وإذا ما لقينا أحد خلال 15 ثانية تلعب ضد روبوت.</p>
+          </div>
           <div id="rules-wrap">
           <h4>مدة الجولة</h4>
           <div class="vol minutes"><input type="range" id="setup-minutes" class="range" step="1" aria-label="مدة الجولة" /><b id="minutes-val"></b></div>
