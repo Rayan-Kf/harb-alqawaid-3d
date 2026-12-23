@@ -240,7 +240,7 @@ button { font-family: inherit; }
 .setup-card { zoom: var(--ui); width: min(900px, calc(94vw / var(--ui))); max-height: calc(94vh / var(--ui)); }
 .ui-size { display: inline-flex; align-items: center; gap: 5px; align-self: center; direction: ltr; text-shadow: none; }
 .ui-size .btn { width: 28px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
-.ui-size .ui-val { min-width: 38px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ui-size .ui-val, .ui-size .vol-val { min-width: 38px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ui-size-wrap { display: inline-flex; align-items: center; gap: 8px; }
 .setup-misc { flex-wrap: wrap; gap: 10px; }
 
