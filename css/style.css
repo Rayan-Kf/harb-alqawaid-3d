@@ -328,3 +328,7 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #paused .ui-size .btn { width: 44px; height: 40px; font-size: 20px; }
 @media (max-height: 500px) { #paused .confirm-card { width: min(560px, 94vw); display: grid; grid-template-columns: 1fr 1fr; padding: 14px 16px; } #paused h3, #paused p { grid-column: 1 / -1; } #paused p br { display: none; } #paused #phase-label { margin-inline-start: 14px; } }
 @media (display-mode: standalone) { #paused .confirm-card > .fs-btn { display: none; } }
+/* نهاية جولة الأونلاين والغرفة */
+.result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#result-note { color: var(--amber); margin: 0 0 14px; }
+#room-leave { margin-top: 10px; }
