@@ -20,6 +20,7 @@ import { drawFlag, loadFonts } from './flag.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
+import { Training, isNew } from './training.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,7 +91,7 @@ class Game {
     this.applyColors();
     this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => this.home?.render() });
     this.home = new Home(this.account, {
-      play: (mode) => this.openSetup(mode),
+      play: (mode) => (mode === 'train' ? this.train() : isNew() ? this.train(mode) : this.openSetup(mode)),
       invite: (f) => this.inviteFriend(f),
       join: (i) => { this.openSetup('online'); this.joinRoom(i.room); },
       canJoin: () => !this.match?.on && this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
@@ -130,6 +131,15 @@ class Game {
     this.home.hide(); $('hud').classList.add('hidden');
     this.setupScreen.open(mode);
   }
+
+  // التدريب. after: وش كان يبي يلعب، نكمل له بعد التدريب أو التخطي
+  train(after) {
+    this.openSetup('bot'); this.newMatch(); this.random = null; this.difficulty = 'training';
+    this.audio.unlock(); this.applyQuality(this.setupScreen.quality);
+    this.setupScreen.hide(); this.training = new Training(this, after); this.training.begin();
+    this.applyColors(); this.menuButton('إيقاف مؤقت'); $('hud').classList.remove('hidden'); this.director.playIntro(2.5);
+  }
+  endTraining(mode) { this.training = null; this.setMenu(false); this.closeSatellite(); this.newMatch(); if (mode) this.openSetup(mode); else this.goHome(); }
 
   // ---------- اللعب العشوائي ----------
   search(cfg) {
@@ -690,7 +700,7 @@ class Game {
     this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
     this.director.update(dt);
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
-    this.updateSatellite();
+    this.updateSatellite(); this.training?.update();
     this.audio.approach(this.nearby(dt));
     this.camera.updateMatrixWorld(); this.effects.setCamera(this.camera);
     if (this.post) this.post.render(dt, this.t); else this.renderer.render(this.scene, this.camera);
@@ -719,7 +729,7 @@ class Game {
       }
     }
     const events = S.drainEvents();
-    for (const e of events) this.onEvent(e);
+    for (const e of events) { this.onEvent(e); this.training?.event(e); }
     if (this.mode === 'host' && this.session && this.onlineStarted) {
       this.outbox.push(...eventsForGuest(events));
       this.snapTimer += dt;
@@ -1191,7 +1201,9 @@ class Game {
       this.goHome();
     };
     setTimeout(() => {
+      if (S !== this.state) return;
       $('hud').classList.add('hidden'); this.lastScene?.fade();
+      if (this.training) { this.training.end(won); return; }
       showResult({
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
