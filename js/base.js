@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Builder, makeMissile } from './models.js';
 import { makeHouse, ruinHouse } from './tents.js';
 import { OLD_WALLS } from './walls.js';
+import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
 export const KINDS = [['floor', 'الأرضية'], ['wall', 'السور'], ['tent', 'المقر'], ['paint', 'دهان العتاد'], ['light', 'الإضاءة'], ['mark', 'المعالم']];
@@ -44,7 +45,7 @@ let live = { walls: true, tents: true }; try { live = { ...live, ...JSON.parse(l
 // الأدمن يشوف المقفول وهو يجرّب ضد البوت، والباقين ما يتغير عندهم شي
 let open = () => false; export const unlock = (f) => { open = f; };
 export const isLive = (k) => open() || live[k] !== false;
-export function setLive(s) { if (!s || typeof s !== 'object') return; live = { walls: s.walls !== false, tents: s.tents !== false }; try { localStorage.setItem('7rb.switches', JSON.stringify(live)); } catch { /* بدون تخزين */ } }
+export function setLive(s) { if (!s || typeof s !== 'object') return; live = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v !== false])); try { localStorage.setItem('7rb.switches', JSON.stringify(live)); } catch { /* بدون تخزين */ } }
 // القطعة معروضة في المتجر؟
 export const onSale = (i) => (i.kind !== 'tent' || isLive('tents')) && (i.id !== 'wall4' || isLive('walls'));
 // اللي ينشاف في الساحة: المقفول يرجع لشكله الأول، والملكي يصير سور القلعة
@@ -248,7 +249,7 @@ export class BaseLook {
   constructor(ground, side) { this.ground = ground; this.side = side; this.now = {}; this.parts = {}; this.flames = []; this.team = std({ color: 0x2f74d8, roughness: 0.5 }); this.cloth = std({ color: 0x2f74d8, roughness: 0.85 }); this.drape = std({ color: 0x2f74d8, roughness: 0.85, side: THREE.DoubleSide }); this.roof = std({ color: 0x2f74d8, roughness: 0.45, metalness: 0.15 }); this.lamp = std({ color: 0x3a2a14, emissive: 0xffc070, emissiveIntensity: 2.2 }); this.neon = std({ color: 0x101010, emissive: 0x2f74d8, emissiveIntensity: 1.35 }); }
 
   apply(look, hex) {
-    look = seen(look); const fresh = isLive('walls'); if (this.fresh !== fresh) { this.fresh = fresh; delete this.now.wall; }
+    look = seen(look); setLook(this.side, look); const fresh = isLive('walls'); if (this.fresh !== fresh) { this.fresh = fresh; delete this.now.wall; }
     const c = new THREE.Color(hex), peak = Math.max(c.r, c.g, c.b); this.team.color.copy(c); this.cloth.color.copy(c); this.drape.color.copy(c); this.roof.color.copy(c).lerp(new THREE.Color(0x10131c), 0.35); if (peak < 0.12) c.setRGB(0.75, 0.82, 1); else c.multiplyScalar(Math.min(4, 1 / peak)); this.neon.emissive.copy(c);
     for (const [kind] of KINDS) {
       const id = look[kind]; if (this.now[kind] === id) continue; this.now[kind] = id;

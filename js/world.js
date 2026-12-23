@@ -320,9 +320,10 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   for (const x of [face, back]) { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
   back.wrapS = THREE.RepeatWrapping; back.repeat.x = -1; back.offset.x = 1;
   const faceMat = new THREE.MeshStandardMaterial({ map: face, roughness: 0.9 }), backMat = new THREE.MeshStandardMaterial({ map: back, roughness: 0.9, side: THREE.BackSide });
-  for (const x of [-12, 12]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 16, 8), M.steel); pole.position.set(x, 8, -34); pole.castShadow = true; g.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 13.5, -34); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
+  // برا البوابة والسور والنخل، عشان القماش يرفرف بدون ما يدخل في شي
+  for (const x of [-21.5, 21.5]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 14.6, 8), M.steel); pole.position.set(x, 7.3, -27); pole.castShadow = true; g.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 12.1, -27); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
     group: root, inner: g, towers, blocks, flagMat: faceMat, pads, floor, bags, flags,
