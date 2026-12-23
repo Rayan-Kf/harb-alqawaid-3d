@@ -16,7 +16,7 @@ export const CAMERA_MODES = [
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
 // القوة بالدرجات والمدة بالثواني
-const SHOCKS = { launch: [0.14, 0.35], DRONE: [0.3, 0.4], MISSILE: [0.85, 0.75], BOMB: [1.35, 1.1] };
+const SHOCKS = { launch: [0.14, 0.35], DRONE: [0.3, 0.4], MISSILE: [0.85, 0.75], BOMB: [1.35, 1.1], DOOM: [2.6, 1.7] };
 const PRESETS = {
   free: { pos: V(70, 70, 230), target: V(0, 0, 95) },
   mybase: { pos: V(0, 62, 205), target: V(0, 0, 128) },
@@ -108,6 +108,9 @@ export class CameraDirector {
     this.script = { kind: 'ending', t: 0, dur: 6, center: V(center.x, center.y, center.z) };
   }
 
+  // لقطة يديرها غيرنا: play(الكاميرا، الوقت، الخطوة) ولما يخلص يرجع false
+  playScene(play) { this.controls.enabled = false; this.script = { kind: 'scene', t: 0, dur: 1e9, play }; }
+
   // اللقطات السينمائية في الوضع 6
   cineEvent(kind, getPos, dur = 2.2) {
     if (this.mode !== 'cine' || !this.cinematicEnabled) return;
@@ -129,6 +132,8 @@ export class CameraDirector {
         this._look.copy(s.look.getPoint(e));
         cam.lookAt(this._look);
         if (k >= 1) { this.script = null; this.controls.enabled = this.mode !== 'follow' && this.mode !== 'cine'; this.controls.target.copy(PRESETS.free.target); }
+      } else if (s.kind === 'scene') {
+        if (!s.play(cam, s.t, dt) && this.script === s) this.script = null;
       } else if (s.kind === 'ending') {
         const a = 0.6 + s.t * 0.35;
         cam.position.set(s.center.x + Math.cos(a) * 34, s.center.y + 16 + Math.sin(s.t * 0.4) * 3, s.center.z + Math.sin(a) * 34);

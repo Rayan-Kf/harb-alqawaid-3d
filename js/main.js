@@ -10,6 +10,7 @@ import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
+import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
@@ -172,7 +173,7 @@ class Game {
 
   // ---------- دورة الجولة ----------
   newMatch() {
-    this.onlineStarted = false;
+    this.onlineStarted = false; this.lastScene?.(); this.lastScene = null;
     this.state = new GameState({ seed: Math.floor(Math.random() * 1e9) });
     this.net = new NetworkSyncManager(this.state);
     this.bot = null;
@@ -1092,6 +1093,7 @@ class Game {
 
   onImpact(e) {
     const p = e.proj, H = this.hud;
+    if (e.side === 'player' && e.result === 'general') return; // هالضربة لها مشهدها من داخل الخيمة
     const pos = p.to;
     const big = p.kind === 'BOMB' ? 1.6 : p.kind === 'MISSILE' ? 1.25 : 0.7;
     this.effects.explosion({ x: pos.x, y: 1, z: pos.z }, big);
@@ -1129,20 +1131,33 @@ class Game {
     }
   }
 
+  // أنا القائد: الضربة تنعاش من داخل الخيمة. والساحة برا هي نفسها الساحة الحقيقية
+  dieInTent(tp, i) {
+    const ekey = `player-tent-${i}`, vis = this.tentVis.player[i], out = (on) => { vis.tent.group.visible = false; if (vis.ruins) vis.ruins.visible = on; };
+    this.state.sides.player.tents[i].destroyed = true;
+    this.effects.clear(); $('hud').classList.add('hidden');
+    this.lastScene?.(); const U = this.setupScreen;
+    this.lastScene = tentDeath({
+      scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp,
+      flag: (canvas) => drawFlag(canvas, U.flag, U.savedColor()),
+      frame: () => { out(false); this.effects.emitters.delete(ekey); },
+      done: () => { out(true); this.effects.setEmitter(ekey, { ...tp, y: 1 }, 0.8); this.director.playEnding({ x: tp.x, y: 2, z: tp.z }); },
+    });
+  }
+
   onGameOver(e) {
     if (this.ended) return;
     this.ended = true;
     this.setMenu(false); $('confirm').classList.add('hidden');
     this.closeSatellite();
     const S = this.state;
-    const won = e.winner === 'player', draw = !e.winner;
+    const won = e.winner === 'player', draw = !e.winner, died = !won && e.reason === 'general';
     if (e.reason === 'general') {
       const loser = other(e.winner);
       const tp = tentPos(loser, e.tent);
-      this.effects.explosion({ x: tp.x, y: 1, z: tp.z }, 1.6);
-      this.director.playEnding({ x: tp.x, y: 2, z: tp.z });
+      if (won) { this.effects.explosion({ x: tp.x, y: 1, z: tp.z }, 1.6); this.director.playEnding({ x: tp.x, y: 2, z: tp.z }); } else this.dieInTent(tp, e.tent);
     } else this.director.playEnding({ x: 0, y: 5, z: won ? -130 : 130 });
-    setTimeout(() => { if (won) this.audio.victory(); else this.audio.defeat(); }, 900);
+    setTimeout(() => { if (won) this.audio.victory(); else this.audio.defeat(); }, died ? 7600 : 900);
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
       ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
@@ -1162,7 +1177,7 @@ class Game {
       this.goHome();
     };
     setTimeout(() => {
-      $('hud').classList.add('hidden');
+      $('hud').classList.add('hidden'); this.lastScene?.fade();
       showResult({
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
@@ -1178,7 +1193,7 @@ class Game {
         onLeave: leave,
       });
       gain.then((g) => { if (g && this.ended && showGain(g)) this.audio.victory(); });
-    }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);
+    }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : died ? DEATH_SECONDS * 1000 : 6200);
   }
 }
 

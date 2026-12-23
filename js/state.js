@@ -114,6 +114,11 @@ export class GameState {
     if (n === 0) return R.RADAR.OPTICAL_RANGE;
     return R.RADAR.RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.SECOND_BONUS : 1);
   }
+  // من كم كم تنكشف طيارة الخصم
+  jetRange(side) {
+    const n = this.activeOf(side, TYPES.RADAR).length;
+    return n === 0 ? R.RADAR.OPTICAL_RANGE : R.RADAR.JET_RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.JET_SECOND : 1);
+  }
   // وش يقدر يعرف هالطرف عن التهديد: 0 مجهول، 1 النوع، 2 النوع والهدف
   radarInfo(side) {
     if (this.activeOf(side, TYPES.RADAR).length === 0) return 0;
@@ -430,7 +435,7 @@ export class GameState {
     const mag = R.BATTERY.MISS_OFFSET[0] + this.rng() * (R.BATTERY.MISS_OFFSET[1] - R.BATTERY.MISS_OFFSET[0]);
     const itc = {
       id: this.nextId++, owner: side, targetId: p.id, from, pos: { ...from }, prev: { ...from },
-      t: 0, dur: R.BATTERY.INTERCEPTOR_FLIGHT, willHit,
+      t: 0, dur: p.kind === 'JET' ? Math.max(R.BATTERY.INTERCEPTOR_FLIGHT, dist2D(from, p.pos) / R.BATTERY.JET_CHASE_SPEED) : R.BATTERY.INTERCEPTOR_FLIGHT, willHit,
       offset: { x: Math.cos(ang) * mag, y: Math.abs(Math.sin(ang)) * mag * 0.6 + 2, z: Math.sin(ang) * mag * 0.4 },
       batteryIndex: bat.index, done: false,
     };
@@ -564,7 +569,7 @@ export class GameState {
         const def = other(p.owner);
         let range = this.radarRange(def);
         if (p.kind === 'DRONE') range *= R.RADAR.DRONE_FACTOR;
-        if (p.kind === 'JET') range *= R.RADAR.JET_FACTOR;
+        if (p.kind === 'JET') range = this.jetRange(def);
         if (dist2D(p.pos, baseCenter(def)) <= range) {
           p.detected = true; p.detectedAt = this.time;
           this.emit('detected', { proj: p, side: def });
