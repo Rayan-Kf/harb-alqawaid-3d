@@ -13,6 +13,7 @@ import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
+import { drawFlag } from './flag.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
@@ -90,6 +91,7 @@ class Game {
       canJoin: () => this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
       room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
       name: (n) => this.setupScreen.setAccountName(n),
+      look: () => this.setupScreen,
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -104,7 +106,6 @@ class Game {
   // ---------- التنقل بين الصفحات ----------
   goHome() {
     this.setupScreen.hide(); $('hud').classList.add('hidden');
-    this.director.menu = true;
     this.home.show();
   }
 
@@ -247,15 +248,16 @@ class Game {
   sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.minutes }); }
 
   // اسمي ولون علمي للي معي في الغرفة
-  sendMe() { if (this.session?.peer) this.session.send('me', { name: this.setupScreen.name, color: this.setupScreen.color }); }
+  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win }); } }
 
   // العلم وخطوط الأسلحة بلون كل لاعب
   applyColors() {
     const U = this.setupScreen;
     if (!U) return;
     ['player', 'enemy'].forEach((side, i) => {
-      const hex = U.colorHex(side === 'player' ? U.color : U.foeColor());
-      this.grounds[i].setColor(hex); materials().team[side].color.setHex(hex);
+      const color = side === 'player' ? U.color : U.foeColor(), hex = U.colorHex(color);
+      this.grounds[i].setFlag((canvas) => drawFlag(canvas, side === 'player' ? U.flag : U.mode === 'online' ? U.peer?.flag : null, color));
+      materials().team[side].color.setHex(hex);
     });
   }
 
@@ -362,7 +364,6 @@ class Game {
   backToRoom() {
     const { code, role } = this.session;
     this.newMatch();
-    this.director.menu = true;
     this.setupScreen.setRoom({ state: 'connected', code, role });
     this.setupScreen.show();
   }
@@ -620,8 +621,13 @@ class Game {
   frame() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     if (!this.paused) this.t += dt;
-    this.adaptRatio(raw);
     const S = this.state;
+    // القوائم تغطي الشاشة كلها، فما نرسم الساحة وراها. أول لقطات ترسمها مرة عشان تكون جاهزة
+    const menu = !$('home').classList.contains('hidden') || !$('setup').classList.contains('hidden');
+    $('menu-bg').classList.toggle('hidden', !menu);
+    this.warm = (this.warm || 0) + 1;
+    if (menu && this.warm > 3) { this.logicStep(dt); return; }
+    this.adaptRatio(raw);
     if (this.paused) { this.camera.updateMatrixWorld(); if (this.post) this.post.render(0, this.t); else this.renderer.render(this.scene, this.camera); this.renderSatellite(); return; }
     this.logicStep(dt);
     this.syncVisuals(dt);
@@ -1094,6 +1100,7 @@ class Game {
       : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`
         : `خلص الوقت والمعنويات متساوية (${Math.round(me.morale)}%)`;
     const vs = this.mode === 'bot' && this.bot ? ` أسلوب البوت: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
+    const foeCard = this.setupScreen.peer;
     const leave = () => {
       this.leaveRoom();
       this.mode = 'bot';
@@ -1107,13 +1114,14 @@ class Game {
         title: draw ? 'تعادل' : won ? 'انتصار' : 'هزيمة',
         cls: draw ? 'draw' : won ? 'win' : 'lose',
         reason: `${reason}.${vs}`,
+        words: !won && !draw && this.mode !== 'bot' && e.reason !== 'disconnect' && foeCard?.win ? { text: foeCard.win, name: this.setupScreen.peerName(), flag: foeCard.flag, color: foeCard.color } : null,
         stats: [
           ['ضرباتك اللي وصلت', me.stats.hits], ['اعتراضاتك', me.stats.intercepts], ['أطلقت', me.stats.launched],
           ['ضربات العدو', foe.stats.hits], ['فلوس كسبتها', Math.round(me.stats.earned)], ['مدة الجولة', `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}`],
         ],
         friendHere: this.session?.peer, friend: this.setupScreen.peerName(),
         online: this.mode !== 'bot',
-        onAgain: () => { if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.director.menu = true; this.openSetup('bot'); } else leave(); },
+        onAgain: () => { if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
         onLeave: leave,
       });
     }, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : 6200);

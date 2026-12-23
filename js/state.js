@@ -41,7 +41,7 @@ function newSide(name) {
       DRONE: { level: 0, ammo: R.MAGAZINE.START.DRONE, restockLeft: 0 },
     },
     stats: { launched: 0, hits: 0, intercepts: 0, interceptorsFired: 0, earned: 0, spent: 0 },
-    knowledge: { tents: [null, null, null, null, null] }, // وش يعرف هالطرف عن خيام خصمه
+    knowledge: { tents: Array(R.TENTS).fill(null) }, // وش يعرف هالطرف عن خيام خصمه
   };
 }
 
@@ -400,7 +400,7 @@ export class GameState {
     if (!t || t.destroyed) return { ok: false, reason: 'الخيمة غير موجودة' };
     if (t.damaged) return { ok: false, reason: 'الخيمة انضربت وما تنحصّن' };
     if (t.level >= 2) return { ok: false, reason: 'وصلت أعلى تحصين' };
-    if (t.level === 0 && this.fortifiedCount(side) >= R.MAX_FORTIFIED_TENTS) return { ok: false, reason: 'تقدر تحصّن 3 خيام بس' };
+    if (t.level === 0 && this.fortifiedCount(side) >= R.MAX_FORTIFIED_TENTS) return { ok: false, reason: 'تقدر تحصّن خيمتين بس' };
     const price = R.COSTS.FORTIFY[t.level];
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     t.level++; t.hp = t.maxHp = R.TENT_HP[t.level];
