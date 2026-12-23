@@ -2,6 +2,16 @@
 // السيرفر هو اللي يقرر مين الأدمن (عمود admin في جدول اللاعبين) ويتأكد في كل ضغطة، فإظهار الصفحة لحاله ما يعطي أحد صلاحية.
 import { errorText } from './account.js';
 
+// وضع الأدمن: في هالجهاز بس. وهو شغال كل جولة ضد البوت بلا حدود وما تنحسب، وكل أشكال المتجر مفتوحة.
+// ما يلمس الحساب أبداً: الشكل المستعار محفوظ هنا، فإذا انقفل يرجع كل شي مثل ما هو في السيرفر.
+const box = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* بدون تخزين */ } } };
+export const mode = {
+  boss: false, on: box.get('7rb.adminmode') === 'on', look: (() => { try { return JSON.parse(box.get('7rb.adminlook')); } catch { return null; } })(),
+  get live() { return this.boss && this.on; },
+  set(on) { this.on = on; box.set('7rb.adminmode', on ? 'on' : null); if (!on) this.wear(null); },
+  wear(look) { this.look = look; box.set('7rb.adminlook', look && JSON.stringify(look)); },
+};
+
 const $ = (id) => document.getElementById(id);
 const SWITCHES = [
   ['walls', 'الأسوار الجديدة', 'البوابات والأبراج والسور الملكي. إذا قفلتها ترجع الأسوار لشكلها الأول، والملكي يختفي من المتجر.'],
@@ -9,8 +19,10 @@ const SWITCHES = [
 ];
 
 export class Admin {
-  constructor(account, audio, test, lab) {
-    this.account = account; this.audio = audio; this.boxes = {};
+  constructor(account, audio, act) {
+    const { testEnd: test, lab } = act; this.act = act; this.account = account; this.audio = audio; this.boxes = {};
+    $('mode-on').onchange = () => { mode.set($('mode-on').checked); audio[mode.on ? 'buildDone' : 'click'](); act.modeChanged(); this.render(); };
+    $('mode-play').onclick = () => act.play('bot');
     $('lab-open').onclick = () => { if (this.allowed) lab(); };
     for (const b of document.querySelectorAll('[data-end]')) b.onclick = () => { if (this.allowed) test(b.dataset.end === 'win'); };
     $('admin-list').replaceChildren(...SWITCHES.map(([key, name, about]) => {
@@ -31,7 +43,7 @@ export class Admin {
   }
 
   render() {
-    const ok = this.allowed; for (const e of document.querySelectorAll('.admin-only')) e.hidden = !ok; if (!ok) return;
+    const ok = mode.boss = this.allowed; document.body.classList.toggle('admin-mode', mode.live); $('mode-on').checked = mode.on; $('mode-state').textContent = mode.on ? 'شغّال' : 'مقفل'; $('mode-state').classList.toggle('on', mode.on); $('mode-play').hidden = !mode.on; if (!!this.was !== mode.live) { this.was = mode.live; this.act.apply(); } for (const e of document.querySelectorAll('.admin-only')) e.hidden = !ok; if (!ok) return;
     for (const [key, { box, state }] of Object.entries(this.boxes)) {
       const mine = this.busy === key, on = mine ? this.want : this.account.switches?.[key] !== false;
       box.checked = on; box.disabled = !!this.busy; state.textContent = mine ? 'لحظة…' : on ? 'شغّالة عند الكل' : 'مقفلة عند الكل'; state.classList.toggle('on', on && !mine);

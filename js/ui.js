@@ -221,7 +221,7 @@ export class HUD {
     const S = this.S, me = S.sides.player, foe = S.sides.enemy;
 
     // الشريط العلوي
-    $('money').textContent = Math.floor(me.money);
+    $('money').textContent = this.g.lab?.on.free ? '∞' : Math.floor(me.money);
     const rate = S.incomeRate();
     $('income').textContent = `دخلك ${rate} كل ثانية`;
     const left = S.phase === 'battle' ? S.timeLeft() : S.matchSeconds;
