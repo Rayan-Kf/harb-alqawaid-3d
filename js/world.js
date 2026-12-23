@@ -1,11 +1,12 @@
-// العالم: سماء الغروب، الصحراء، الجبال، الصخور، والغبار.
+// العالم: سماء الغروب، الصحراء، الجبال، الصخور، والغبار. وuse() تبدّل الخريطة كاملة.
 import * as THREE from 'three';
 import { BASE_Z } from './layout.js';
 import { materials, groundTextures, shrubTex, slotPadTex } from './textures.js';
 import { Builder } from './models.js';
+import { buildCity, cityHeight, CITY_GROUND, NIGHT_SKY, NIGHT } from './city.js';
 
-export const SUN_DIR = new THREE.Vector3(-0.62, 0.5, 0.42).normalize();
-export const FOG_COLOR = 0xc7a684;
+const DAY = { sun: new THREE.Vector3(-0.62, 0.5, 0.42).normalize(), color: 0xffc48c, power: 4.4, exposure: 0.98, sat: 0.98, fog: 0xc7a684, near: 160, far: 1500, smoke: { amb: [0.34, 0.36, 0.42], lit: [1.35, 1.02, 0.72] }, dust: [[0.62, 0.47, 0.32], [0.70, 0.56, 0.41]] };
+export const SUN_DIR = DAY.sun.clone(); // يتغيّر مع الخريطة
 
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -31,7 +32,7 @@ function ridge(x, z) {
   return f;
 }
 
-export function terrainHeight(x, z) {
+function desertHeight(x, z) {
   const ax = Math.abs(x);
   const dunes = (fbm(x * 0.03, z * 0.03) - 0.5) * 4 + Math.sin(x * 0.05 + z * 0.02) * 0.6;
   // جبال بحواف حادة وأودية، مثل تعرية حقيقية
@@ -46,11 +47,16 @@ export function terrainHeight(x, z) {
   return (dunes * flat + mountain + farRidge) * edge;
 }
 
-const SKY_FN = `
+let heightNow = desertHeight;
+export const terrainHeight = (x, z) => heightNow(x, z);
+
+const SKY_TOOLS = `
   uniform vec3 sunDir; uniform float uTime; uniform float uDisc;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
   float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+`;
+const DAY_SKY = `
   vec3 sky(vec3 d){
     float h=max(d.y,0.0), mu=max(dot(d,sunDir),0.0);
     vec3 zen=vec3(.13,.22,.40), mid=vec3(.40,.45,.52), hor=vec3(.80,.60,.42);
@@ -69,12 +75,12 @@ const SKY_FN = `
     c=mix(c,vec3(.36,.25,.16),smoothstep(0.,-.09,d.y));
     return c; }`;
 
-function skyMaterial(disc) {
+function skyMaterial(disc, fn = DAY_SKY) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR.clone() }, uTime: { value: 0 }, uDisc: { value: disc } },
+    uniforms: { sunDir: { value: DAY.sun.clone() }, uTime: { value: 0 }, uDisc: { value: disc } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vDir; ${SKY_FN} void main(){ gl_FragColor = vec4(sky(normalize(vDir)),1.0);
+    fragmentShader: `varying vec3 vDir; ${SKY_TOOLS}${fn} void main(){ gl_FragColor = vec4(sky(normalize(vDir)),1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -82,7 +88,21 @@ function skyMaterial(disc) {
 }
 
 // تفاصيل الأرض حسب المكان الحقيقي: تموّج رمل، وطبقات صخر، وأثر سيارات
-function groundMaterial(tex) {
+const DESERT_GROUND = `
+        float slope=1.-wn.y;
+        gR=smoothstep(.13,.34,slope+(r1.r-.5)*.35+(s3.b-.5)*.12);
+        vec3 sand=vec3(.60,.415,.255)*(.62+s1.r*.45+s2.r*.32)*mix(.80,1.16,s3.b);
+        sand=mix(sand,vec3(.50,.29,.165),smoothstep(.55,.8,s3.b)*.35);
+        vec3 rk=mix(vec3(.23,.145,.095),vec3(.50,.335,.215),r1.g)*(.35+r1.r*.8+r2.r*.45);
+        rk=mix(rk,sand*.9,smoothstep(.75,.95,wn.y)*.5);
+        float px=vWP.x+sin(vWP.z*.04)*3., ru=0.;
+        if(abs(vWP.z)<112.){ float d=abs(abs(px)-1.25); ru=(1.-smoothstep(.22,.6,d))*(.6+s2.r*.5); sand*=mix(1.,.86,(1.-smoothstep(2.4,4.6,abs(px)))); }
+        sand*=1.-ru*.42;
+        diffuseColor.rgb*=mix(sand,rk,gR);
+        float fade=1.-smoothstep(60.,330.,length(vViewPosition));
+        gH=mix((s1.g*.10+s2.g*.035-ru*.16)*fade, (r1.r*2.6+r2.r*.6*fade), gR);
+`;
+function groundMaterial(tex, paint = DESERT_GROUND) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, envMapIntensity: 0.75 });
   mat.onBeforeCompile = (s) => {
     s.uniforms.tSand = { value: tex.sand }; s.uniforms.tRock = { value: tex.rock };
@@ -97,7 +117,7 @@ function groundMaterial(tex) {
       }
       void main() {`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; varying vec3 vWN; uniform sampler2D tSand; uniform sampler2D tRock; float gH; float gR;
+      varying vec3 vWP; varying vec3 vWN; uniform sampler2D tSand; uniform sampler2D tRock; float gH; float gR; float gRough;
       vec3 bumpN(vec3 p, vec3 N, float h){ vec3 sx=dFdx(p), sy=dFdy(p); vec2 dh=vec2(dFdx(h),dFdy(h)); vec3 a=cross(sy,N), b=cross(N,sx); float det=dot(sx,a); return normalize(abs(det)*N-sign(det)*(dh.x*a+dh.y*b)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
@@ -106,19 +126,10 @@ function groundMaterial(tex) {
         vec3 q=vWP+(texture2D(tRock,vWP.xz/90.).rgb-.5)*26.;
         vec3 r1=texture2D(tRock,q.zy/vec2(52.,64.)).rgb*w.x+texture2D(tRock,q.xz/50.).rgb*w.y+texture2D(tRock,q.xy/vec2(52.,64.)).rgb*w.z;
         vec3 r2=texture2D(tRock,vWP.zy/7.).rgb*w.x+texture2D(tRock,vWP.xz/7.).rgb*w.y+texture2D(tRock,vWP.xy/7.).rgb*w.z;
-        float slope=1.-wn.y;
-        gR=smoothstep(.13,.34,slope+(r1.r-.5)*.35+(s3.b-.5)*.12);
-        vec3 sand=vec3(.60,.415,.255)*(.62+s1.r*.45+s2.r*.32)*mix(.80,1.16,s3.b);
-        sand=mix(sand,vec3(.50,.29,.165),smoothstep(.55,.8,s3.b)*.35);
-        vec3 rk=mix(vec3(.23,.145,.095),vec3(.50,.335,.215),r1.g)*(.35+r1.r*.8+r2.r*.45);
-        rk=mix(rk,sand*.9,smoothstep(.75,.95,wn.y)*.5);
-        float px=vWP.x+sin(vWP.z*.04)*3., ru=0.;
-        if(abs(vWP.z)<112.){ float d=abs(abs(px)-1.25); ru=(1.-smoothstep(.22,.6,d))*(.6+s2.r*.5); sand*=mix(1.,.86,(1.-smoothstep(2.4,4.6,abs(px)))); }
-        sand*=1.-ru*.42;
-        diffuseColor.rgb*=mix(sand,rk,gR);
-        float fade=1.-smoothstep(60.,330.,length(vViewPosition));
-        gH=mix((s1.g*.10+s2.g*.035-ru*.16)*fade, (r1.r*2.6+r2.r*.6*fade), gR);
+        gRough=.96;
+${paint}
       }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(-vViewPosition,normal,gH);');
   };
   return mat;
@@ -126,18 +137,17 @@ function groundMaterial(tex) {
 
 export function buildWorld(scene, quality, renderer) {
   const low = quality === 'low';
+  const desert = new THREE.Group(); scene.add(desert);
   const skyMat = skyMaterial(1);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), skyMat);
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
-  scene.fog = new THREE.Fog(FOG_COLOR, 160, 1500);
+  scene.fog = new THREE.Fog(DAY.fog, DAY.near, DAY.far);
   // السماء نفسها تضيء المعادن والظلال
-  const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMaterial(0)));
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene, 0.02).texture;
-  pm.dispose();
+  const envOf = (fn) => { const envScene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMaterial(0, fn))); const t = pm.fromScene(envScene, 0.02).texture; pm.dispose(); return t; };
+  scene.environment = envOf(DAY_SKY);
 
-  const sun = new THREE.DirectionalLight(0xffc48c, 4.4);
+  const sun = new THREE.DirectionalLight(DAY.color, DAY.power);
   sun.position.copy(SUN_DIR).multiplyScalar(400);
   scene.add(sun, sun.target);
   sun.castShadow = !low;
@@ -149,21 +159,21 @@ export function buildWorld(scene, quality, renderer) {
   // ----- الأرض: مربعات أصغر في النص وأكبر عند الأطراف -----
   const nx = low ? 150 : 270, nz = low ? 170 : 310;
   const geo = new THREE.PlaneGeometry(2, 2, nx, nz); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+  const cityGeo = geo.clone(), pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
   const warp = (t, half) => Math.sign(t) * half * (0.42 * Math.abs(t) + 0.58 * Math.abs(t) ** 2.4);
   for (let i = 0; i < pos.count; i++) {
     const x = warp(pos.getX(i), 600), z = warp(pos.getZ(i), 620), v = 0.86 + fbm(x * 0.05, z * 0.05) * 0.28;
-    pos.setXYZ(i, x, terrainHeight(x, z), z);
+    pos.setXYZ(i, x, desertHeight(x, z), z);
     colors[i * 3] = v; colors[i * 3 + 1] = v; colors[i * 3 + 2] = v;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const gMat = groundMaterial(groundTextures());
+  const gTex = groundTextures(), gMat = groundMaterial(gTex);
   const ground = new THREE.Mesh(geo, gMat);
   ground.receiveShadow = true; ground.castShadow = !low; ground.name = 'ground';
-  scene.add(ground);
+  desert.add(ground);
   const far = new THREE.Mesh(new THREE.CircleGeometry(1850, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb78c60, roughness: 1 }));
-  far.position.y = -2.5; scene.add(far);
+  far.position.y = -2.5; desert.add(far);
 
   // ----- صخور بأشكال مختلفة -----
   const free = (x, z, m = 0) => !(Math.abs(x) < 72 + m && (Math.abs(z - 130) < 48 || Math.abs(z + 130) < 48)) && !(Math.abs(x) < 72 + m && Math.abs(Math.abs(z) - 190) < 30) && !(Math.abs(x) < 7 && Math.abs(z) < 125);
@@ -174,13 +184,14 @@ export function buildWorld(scene, quality, renderer) {
       const x = (hash(g, seed) - 0.5) * spread, z = (hash(g, seed + 1) - 0.5) * 560;
       if (!free(x, z)) continue;
       const s = size(hash(g, seed + 2));
-      p.set(x, terrainHeight(x, z) - s * sink, z);
+      p.set(x, desertHeight(x, z) - s * sink, z);
       q.setFromEuler(up ? new THREE.Euler(0, hash(g, seed + 3) * 6.3, 0) : new THREE.Euler(hash(g, seed + 3) * 0.7, hash(g, seed + 4) * 6.3, hash(g, seed + 5) * 0.7));
       sc.set(s * (0.8 + hash(g, seed + 6) * 0.6), s * (0.6 + hash(g, seed + 7) * 0.5), s);
       im.setMatrixAt(k++, m4.compose(p, q, sc));
     }
-    im.count = k; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); return im;
+    im.count = k; im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); desert.add(im); return im;
   };
+  let rockGeo;
   for (let v = 0; v < 3; v++) {
     const rg = new THREE.IcosahedronGeometry(1, low ? 2 : 4), rp = rg.attributes.position;
     for (let i = 0; i < rp.count; i++) {
@@ -190,7 +201,7 @@ export function buildWorld(scene, quality, renderer) {
       for (let f = 0; f < 5; f++) { const a = hash(f, v + 40) * 6.28, e = hash(f, v + 50) * 1.6 - 0.5, nxv = Math.cos(a) * Math.cos(e), nyv = Math.sin(e), nzv = Math.sin(a) * Math.cos(e), dt = (x * nxv + y * nyv + z * nzv); if (dt * d > 0.62) d = 0.62 / dt; }
       rp.setXYZ(i, x * d, y * d, z * d);
     }
-    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rp.count * 3).fill(1), 3)); rg.computeVertexNormals();
+    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rp.count * 3).fill(1), 3)); rg.computeVertexNormals(); rockGeo ||= rg;
     scatter(rg, gMat, low ? 50 : 130, 10 + v * 10, (h) => 0.35 + h ** 5 * 6.5, 330, 0.22);
   }
   // ----- شجيرات جافة -----
@@ -201,21 +212,46 @@ export function buildWorld(scene, quality, renderer) {
   const dustN = low ? 200 : 500, dGeo = new THREE.BufferGeometry(), dPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) { dPos[i * 3] = (Math.random() - 0.5) * 300; dPos[i * 3 + 1] = Math.random() * 26 + 1; dPos[i * 3 + 2] = (Math.random() - 0.5) * 420; }
   dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
-  scene.add(new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffdcb4, size: 0.13, transparent: true, opacity: 0.25, depthWrite: false })));
+  desert.add(new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffdcb4, size: 0.13, transparent: true, opacity: 0.25, depthWrite: false })));
 
+  // ----- الخرايط: كل وحدة تنبني أول مرة تنختار، وبعدها تنفتح وتتقفل بس -----
+  const kits = { desert: { mood: DAY, height: desertHeight, root: desert, sky: skyMat, env: scene.environment, fires: [], update(dt, t) {
+    const a = dGeo.attributes.position;
+    for (let i = 0; i < dustN; i++) {
+      let x = a.array[i * 3] + dt * (2.5 + Math.sin(i) * 0.8);
+      if (x > 150) x = -150;
+      a.array[i * 3] = x;
+      a.array[i * 3 + 1] += Math.sin(t * 0.7 + i) * dt * 0.3;
+    }
+    a.needsUpdate = true;
+  } } };
+  const make = { city() {
+    const height = cityHeight(fbm), gp = cityGeo.attributes.position, small = new THREE.IcosahedronGeometry(1, 1); { const a = small.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), d = 0.75 + hash(Math.round(x * 9), Math.round(y * 9 + z * 31)) * 0.45; a.setXYZ(i, x * d, y * d, z * d); } small.computeVertexNormals(); }
+    for (let i = 0; i < gp.count; i++) { const x = warp(gp.getX(i), 600), z = warp(gp.getZ(i), 620); gp.setXYZ(i, x, height(x, z), z); }
+    cityGeo.setAttribute('color', geo.attributes.color); cityGeo.computeVertexNormals();
+    const kit = buildCity({ quality, height, rubble: small }), g = new THREE.Mesh(cityGeo, groundMaterial(gTex, CITY_GROUND)); g.receiveShadow = true; kit.root.add(g);
+    const base = new THREE.Mesh(far.geometry, new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1 })); base.position.y = -2.5; kit.root.add(base);
+    // كشافات القواعد
+    const flood = []; for (const z of [130, -130]) for (const s of [-1, 1]) { const l = new THREE.SpotLight(0xffdcae, 175, 190, 0.98, 0.85, 1); l.position.set(s * 47, 21, z + Math.sign(z) * -12); l.target.position.set(s * -4, 0, z); kit.root.add(l, l.target); flood.push(l); }
+    kit.flood = flood; kit.aim = (p) => { for (const [i, l] of flood.slice(2).entries()) { if (p) l.target.position.set(p.x, p.y, p.z); else l.target.position.set(i ? -4 : 4, 0, -130); } };
+    scene.add(kit.root); return { ...kit, mood: NIGHT, height, sky: skyMaterial(1, NIGHT_SKY), env: envOf(NIGHT_SKY) };
+  } };
+  let now = 'desert';
   return {
-    sun, sky, ground,
-    update(dt, t) {
-      skyMat.uniforms.uTime.value = t;
-      const a = dGeo.attributes.position;
-      for (let i = 0; i < dustN; i++) {
-        let x = a.array[i * 3] + dt * (2.5 + Math.sin(i) * 0.8);
-        if (x > 150) x = -150;
-        a.array[i * 3] = x;
-        a.array[i * 3 + 1] += Math.sin(t * 0.7 + i) * dt * 0.3;
-      }
-      a.needsUpdate = true;
+    sun, sky, ground, get map() { return now; }, get mood() { return kits[now].mood; }, get fires() { return kits[now].fires; },
+    // يرجع true إذا تغيّرت الخريطة
+    use(id) {
+      if (id === now) return false;
+      const kit = kits[id] ||= make[id](), m = kit.mood; now = id;
+      for (const k in kits) kits[k].root.visible = k === id;
+      heightNow = kit.height; sky.material = kit.sky; scene.environment = kit.env; SUN_DIR.copy(m.sun);
+      sun.color.setHex(m.color); sun.intensity = m.power; sun.position.copy(m.sun).multiplyScalar(400);
+      scene.fog.color.setHex(m.fog); scene.fog.near = m.near; scene.fog.far = m.far; renderer.toneMappingExposure = m.exposure;
+      return true;
     },
+    // في الليل كشافات قاعدة العدو تلحق علم الفوز
+    aim(p) { kits[now].aim?.(p); },
+    update(dt, t) { kits[now].sky.uniforms.uTime.value = t; kits[now].update(dt, t); },
   };
 }
 

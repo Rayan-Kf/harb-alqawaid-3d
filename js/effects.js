@@ -1,16 +1,16 @@
 // الدخان والنار والانفجارات. نظام جزيئات خفيف يعيد استخدام نفس الذاكرة.
 import * as THREE from 'three';
-import { SUN_DIR, FOG_COLOR, terrainHeight } from './world.js';
+import { SUN_DIR, terrainHeight } from './world.js';
 import { smokeAtlas, scorchTex, materials } from './textures.js';
 
 const VERT = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute vec3 aExtra;
 varying float vAlpha; varying vec3 vColor; varying vec3 vEx; varying float vFog;
-uniform float uScale;
+uniform float uScale; uniform vec2 uRange;
 void main(){
   vAlpha = aAlpha; vColor = aColor; vEx = aExtra;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vFog = smoothstep(160.0, 1500.0, -mv.z);
+  vFog = smoothstep(uRange.x, uRange.y, -mv.z);
   gl_PointSize = min(900.0, aSize * uScale / max(1.0, -mv.z));
   gl_Position = projectionMatrix * mv;
   // تختفي بالتدريج إذا صارت لاصقة بالكاميرا
@@ -18,7 +18,7 @@ void main(){
 }`;
 const FRAG = `
 varying float vAlpha; varying vec3 vColor; varying vec3 vEx; varying float vFog;
-uniform sampler2D uMap; uniform vec3 uSun; uniform float uFire; uniform vec3 uFog;
+uniform sampler2D uMap; uniform vec3 uSun; uniform float uFire; uniform vec3 uFog; uniform vec3 uAmb; uniform vec3 uLit;
 void main(){
   float s = sin(vEx.x), c = cos(vEx.x); mat2 R = mat2(c, -s, s, c);
   vec2 p = R * (gl_PointCoord - 0.5);
@@ -34,7 +34,7 @@ void main(){
     vec2 n2 = (t.gb * 2.0 - 1.0) * R; n2.y = -n2.y;
     vec3 n = normalize(vec3(n2 * vec2(1.0, -1.0), 0.55));
     float l = clamp(dot(n, uSun) * 0.6 + 0.4, 0.0, 1.0);
-    col = vColor * (vec3(0.34, 0.36, 0.42) + vec3(1.35, 1.02, 0.72) * l * l);
+    col = vColor * (uAmb + uLit * l * l);
     col = mix(col, uFog, vFog);
   }
   gl_FragColor = vec4(col, a);
@@ -64,7 +64,7 @@ class Particles {
     this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 5000);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending,
-      uniforms: { uScale: { value: 600 }, uMap: { value: map }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uFire: { value: blending === THREE.AdditiveBlending ? 1 : 0 }, uFog: { value: new THREE.Color(FOG_COLOR) } },
+      uniforms: { uScale: { value: 600 }, uMap: { value: map }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uFire: { value: blending === THREE.AdditiveBlending ? 1 : 0 }, uFog: { value: new THREE.Color(0xc7a684) }, uRange: { value: new THREE.Vector2(160, 1500) }, uAmb: { value: new THREE.Vector3(0.34, 0.36, 0.42) }, uLit: { value: new THREE.Vector3(1.35, 1.02, 0.72) } },
     });
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
@@ -143,6 +143,11 @@ export class Effects {
     const sm = new THREE.MeshStandardMaterial({ map: scorchTex(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const sg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let i = 0; i < 36; i++) { const m = new THREE.Mesh(sg, sm); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.scorch.push(m); }
+  }
+  // جو الخريطة: إضاءة الدخان، ولون الضباب والغبار
+  setMood(m) {
+    for (const u of [this.smoke.mat.uniforms, this.fire.mat.uniforms]) { u.uFog.value.setHex(m.fog); u.uRange.value.set(m.near, m.far); u.uAmb.value.set(...m.smoke.amb); u.uLit.value.set(...m.smoke.lit); }
+    for (let i = 0; i < 3; i++) { SAND[i] = m.dust[0][i]; SAND_END[i] = m.dust[1][i]; }
   }
   setScale(h) { this.smoke.mat.uniforms.uScale.value = this.fire.mat.uniforms.uScale.value = h * 1.07; }
   setCamera(cam) { this.smoke.mat.uniforms.uSun.value.copy(SUN_DIR).transformDirection(cam.matrixWorldInverse); }

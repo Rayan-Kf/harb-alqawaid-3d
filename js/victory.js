@@ -42,6 +42,7 @@ export function victory(game, tent) {
   const showTitle = () => { if (titled) return; titled = true; title.classList.add('on'); };
   const key = (e) => { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); end(); } };
   const end = () => { if (t < END) t = END; showTitle(); cues.add('raise').add('fan').add('jet'); finish(); };
+  const limit = setTimeout(() => { if (!stopped) end(); }, 18000); // جهاز بطيء؟ النتيجة ما تتأخر
   skip.onclick = end; addEventListener('keydown', key, true);
 
   const wave = (time) => {
@@ -61,7 +62,7 @@ export function victory(game, tent) {
     audio.airBurst(0.75);
   };
 
-  const look = new THREE.Vector3(), V = (x, y, z) => look.set(x, y, z);
+  const flagAt = new THREE.Vector3(), look = new THREE.Vector3(), V = (x, y, z) => look.set(x, y, z);
   const play = (cam, _, step) => {
     if (stopped) return false;
     const real = step / (game.slow || 1); t += real; const now = game.t, tall = renderer.domElement.clientWidth < renderer.domElement.clientHeight ? 1.75 : 1;
@@ -78,6 +79,7 @@ export function victory(game, tent) {
         const a = -1.95 + t * 0.14, r = (20 + t * 3) * (tall > 1 ? 1.15 : 1); cam.position.set(tent.x + Math.cos(a) * r, 5 + t * 2.6, tent.z + Math.sin(a) * r); cam.lookAt(V(tent.x, 4.5 + t * 0.6, tent.z));
       } else { const k = ease(0, RAISE + 0.6, t); cam.position.set(mix(52, 22, k), mix(46, 19, k), mix(-38, -66, k)); cam.lookAt(V(0, 4, -118)); }
     } else {
+      game.world.aim(flagAt.set(POLE.x + 5, flag.position.y, POLE.z));
       const up = shot === 2 ? 1 : ease(RAISE + 0.25, FLY - 0.5, t), y = mix(3.9, TOP, up); flag.position.set(FW / 2 + 0.15, y, 0); wave(now);
       once(RAISE, 'raise', () => { drum(44, 78, 0.16); });
       if (shot === 1) {
@@ -105,7 +107,7 @@ export function victory(game, tent) {
 
   const hide = () => { box.remove(); document.body.classList.remove('film'); removeEventListener('keydown', key, true); };
   const stop = () => {
-    if (stopped) return; stopped = true; hide(); game.slow = 1;
+    if (stopped) return; stopped = true; clearTimeout(limit); hide(); game.slow = 1; game.world.aim(null);
     for (const { f, y } of old) { f.position.y = y; f.visible = true; } for (const j of jets) scene.remove(j.mesh);
     scene.remove(root); for (const x of [geo, front, rear, face, back, pole.geometry, knob.geometry, knob.material, foot.geometry]) x.dispose();
   };
