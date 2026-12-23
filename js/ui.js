@@ -198,6 +198,9 @@ export class HUD {
     this.noiseImg = this.noiseCtx.createImageData(256, 256);
   }
 
+  // أعلام الطرفين وأسماؤهم في الشريط العلوي
+  setSides(me, foe) { for (const [k, p] of [['ours', me], ['theirs', foe]]) { $(`flag-${k}`).replaceChildren(flagPicture(p.flag, p.color, 'flag-pic', 2)); $(`name-${k}`).textContent = p.name; } }
+
   setCamMode(key) { for (const [k, b] of Object.entries(this.camBtns)) b.classList.toggle('active', k === key); }
 
   // ---------- الأخبار ----------
@@ -738,13 +741,13 @@ export class SetupScreen {
   renderTent() { const t = this.myTitle(); $('my-tent').textContent = t ? `خيمة ${t}` : 'خيمتك'; }
 
   setAccountName(name) {
-    $('setup-name-row').classList.toggle('hidden', !!name);
+    $('setup-me').classList.toggle('hidden', !!name);
     if (name) { this.name = cleanName(name); store.set('7rb.name', this.name); $('setup-name').value = this.name; }
     this.online.meChanged(); this.renderPlayers(); this.renderTent();
   }
 
   renderFlags() {
-    for (const box of [$('setup-flag'), $('account-flag')]) {
+    for (const box of [$('account-flag')]) {
       if (!box.childElementCount) for (const f of FLAG_COLORS) {
         const b = h('button', 'flag');
         b.type = 'button'; b.style.setProperty('--c', `#${f.hex.toString(16).padStart(6, '0')}`); b.setAttribute('role', 'radio');
@@ -754,7 +757,7 @@ export class SetupScreen {
       [...box.children].forEach((b, i) => {
         const f = FLAG_COLORS[i]; // نفس اللون للاثنين عادي
         b.disabled = this.waiting;
-        b.setAttribute('aria-checked', String(box.id === 'account-flag' ? this.flag.bg === f.id : this.color === f.id));
+        b.setAttribute('aria-checked', String(this.flag.bg === f.id));
         b.title = f.name; b.setAttribute('aria-label', f.name);
       });
     }
@@ -933,10 +936,13 @@ export class SetupScreen {
 }
 
 // أونلاين: onLeave يطلعك من الغرفة، وonAgain يرجعك لها مع صديقك إذا لسه موجود
-export function showResult({ title, cls, reason, words, stats, onAgain, onLeave, online, random, friendHere, friend }) {
+export function showResult({ title, cls, reason, vs, words, stats, onAgain, onLeave, online, random, friendHere, friend }) {
   $('result').classList.remove('hidden');
   const t = $('result-title'); t.textContent = title; t.className = cls;
   $('result-reason').textContent = reason;
+  // الاثنين وأعلامهم
+  const pair = $('result-vs'); pair.classList.toggle('hidden', !vs);
+  if (vs) pair.replaceChildren(...vs.map((p) => { const f = h('figure'), b = h('b'); b.textContent = p.name; f.append(flagPicture(p.flag, p.color, 'flag-pic', 2), b); return f; }));
   // رسالة اللي فاز عليك وتحتها اسمه
   const box = $('result-words'); box.classList.toggle('hidden', !words);
   if (words) { box.querySelector('blockquote').textContent = words.text; box.querySelector('figcaption').replaceChildren(flagPicture(words.flag, words.color), h('b')); box.querySelector('b').textContent = words.name; }

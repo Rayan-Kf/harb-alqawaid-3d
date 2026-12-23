@@ -24,8 +24,8 @@
       <div class="money" title="فلوسك"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="money">0</span></div>
       <div id="timer">8:00</div>
       <div class="morale" title="المعنويات">
-        <span class="ours">نحن <b id="morale-ours-v">100%</b></span>
-        <span class="theirs">العدو <b id="morale-theirs-v">100%</b></span>
+        <span class="ours"><i id="flag-ours"></i><span id="name-ours">نحن</span> <b id="morale-ours-v">100%</b></span>
+        <span class="theirs"><i id="flag-theirs"></i><span id="name-theirs">العدو</span> <b id="morale-theirs-v">100%</b></span>
         <button id="btn-lab" title="لوحة التجربة" aria-label="لوحة التجربة" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.500 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9"/></svg></button><button id="btn-pause" title="إيقاف مؤقت" aria-label="إيقاف مؤقت"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-menu" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg></button>
       </div>
     </header>
@@ -285,7 +285,7 @@
     </div>
   </div>
   <div id="invite" class="hidden" role="alertdialog" aria-labelledby="invite-text">
-    <b id="invite-text"></b>
+    <span id="invite-flag"></span><b id="invite-text"></b>
     <button id="invite-yes" class="btn primary">انضم</button><button id="invite-no" class="btn">ارفض</button>
   </div>
 
@@ -321,9 +321,8 @@
         <div id="room-friends" class="hidden"></div>
         <button id="room-leave" class="btn hidden">خروج من الغرفة</button>
       </div>
-      <div class="setup-me">
+      <div id="setup-me" class="setup-me">
         <span id="setup-name-row"><label for="setup-name">اسمك</label><input id="setup-name" maxlength="16" autocomplete="off" spellcheck="false" /></span>
-        <span id="flag-label">لونك</span><div id="setup-flag" role="radiogroup" aria-labelledby="flag-label"></div>
       </div>
       <div class="setup-grid">
         <div class="setup-col">
@@ -405,6 +404,7 @@
     <div class="result-card">
       <h1 id="result-title"></h1>
       <p id="result-reason"></p>
+      <div id="result-vs" class="hidden"></div>
       <figure id="result-words" class="hidden"><blockquote></blockquote><figcaption></figcaption></figure>
       <div id="result-rank" class="hidden"><span class="badge-slot"></span><div><b></b><i><u></u></i><span></span></div></div>
       <div id="result-coins" class="hidden"></div>
