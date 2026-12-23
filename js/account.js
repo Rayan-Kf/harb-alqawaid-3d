@@ -17,6 +17,8 @@ const ERRORS = {
   no_coins: 'عملاتك ما تكفي',
   no_item: 'هالقطعة ما هي عندك',
   have_item: 'هالقطعة عندك من قبل',
+  closed: 'هالقطعة مقفلة الحين',
+  not_admin: 'هالصفحة للأدمن بس',
   down: 'تعذّر الاتصال بالسيرفر. تأكد من النت وجرّب مرة ثانية',
 };
 export const errorText = (e) => ERRORS[e] || 'صار خطأ. جرّب مرة ثانية';
@@ -30,8 +32,13 @@ export class Account {
     this.me = null; this.down = false;
     Object.assign(this, EMPTY);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
+    if (!this.key) this.fetchSwitches();
     this.poll();
   }
+
+  // مفاتيح الأدمن للي ما عنده حساب. صاحب الحساب تجيه مع كل مزامنة
+  async fetchSwitches() { const r = await this.call('switches', {}); if (!r.error && !this.me) { this.switches = r; this.onChange(); } }
+  setSwitch(name, on) { return this.act('admin_switch', { p_name: name, p_on: on }); }
 
   // none بدون حساب، loading نجيبه، ready جاهز، down السيرفر ما رد
   get state() { return !this.key ? 'none' : this.me ? 'ready' : this.down ? 'down' : 'loading'; }

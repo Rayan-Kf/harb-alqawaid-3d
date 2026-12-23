@@ -284,7 +284,7 @@ export function makeTent(side = 'player') {
 }
 
 // حطام نفس المركبة محترقة، مو كومة عشوائية
-export function makeRuins(scale = 1, type = null, team = 0) {
+export function makeRuins(scale = 1, type = null, team = 0, house = null) {
   const M = materials(), g = new THREE.Group();
   const char = (o) => o.traverse((m) => { if (m.isMesh) { if (m.material.transparent) m.visible = false; else m.material = M.charred; } });
   if (type) {
@@ -294,7 +294,8 @@ export function makeRuins(scale = 1, type = null, team = 0) {
     if (p.head) { p.head.position.set(2.6, 0.2, 4.2); p.head.rotation.set(1.1, 0.7, 0.3); }
     if (p.turret) { p.turret.position.set(0.9, 1.0, 1.6); p.turret.rotation.set(-0.1, 0.9, 0.42); p.elev.rotation.x = 0.05; }
     w.group.rotation.set(0.05, 0.12, 0.13); w.group.position.y = -0.35; char(w.group); g.add(w.group);
-  } else {
+  } else if (house) g.add(house);
+  else {
     const t = makeTent(team === 0xff4a3a ? 'enemy' : 'player').group; t.scale.set(1.1, 0.2, 1.0); t.rotation.z = 0.05; char(t); g.add(t);
   }
   const b = new Builder();

@@ -262,16 +262,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   root.add(g); scene.add(root);
   const b = new Builder();
   const fb = new Builder(); fb.box(98, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 }); const floor = fb.build().children[0]; g.add(floor);
-  // حواجز خرسانية عند المدخل
-  for (let i = -3; i <= 3; i++) if (i) { b.box(3.2, 0.5, 1.0, M.concrete, i * 4.2, 0.7, -37); b.box(3.2, 1.0, 0.42, M.concrete, i * 4.2, 1.2, -37); }
   for (const s of [-1, 1]) {
-    // برج حراسة
-    const tx = s * 45, tz = -29;
-    for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) b.cyl(0.13, 0.16, 8, M.steel, tx + x, 4.4, tz + z, { seg: 8 });
-    for (const y of [2.4, 5]) for (const o of [-1.6, 1.6]) { b.cyl(0.05, 0.05, 4.0, M.steel, tx, y, tz + o, { rz: 0.95, seg: 5 }); b.cyl(0.05, 0.05, 4.0, M.steel, tx + o, y, tz, { rx: 0.95, seg: 5 }); }
-    b.box(4.4, 0.2, 4.4, M.crate, tx, 8.4, tz); for (const o of [-1, 1]) { b.box(4.4, 1.1, 0.14, P, tx, 9.0, tz + o * 2.1); b.box(0.14, 1.1, 4.4, P, tx + o * 2.1, 9.0, tz); }
-    for (const x of [-2, 2]) for (const z of [-2, 2]) b.box(0.14, 1.6, 0.14, M.crate, tx + x, 10.2, tz + z);
-    b.box(5.2, 0.14, 5.2, P, tx, 11.1, tz, { rx: 0.05 }); for (let i = 0; i < 14; i++) b.box(0.6, 0.06, 0.06, M.steel, tx, 0.9 + i * 0.54, tz + 1.8);
     // كشاف
     b.cyl(0.12, 0.2, 11, M.steel, s * 46, 5.9, 12, { seg: 8 }); b.box(0.2, 0.2, 2.6, M.steel, s * 46, 11.2, 12); for (const o of [-0.9, 0, 0.9]) { b.box(0.35, 0.55, 0.7, M.dark, s * 45.8, 11.5, 12 + o); b.box(0.05, 0.42, 0.56, M.lens, s * 45.6, 11.45, 12 + o); }
     // حاوية وصناديق وبراميل
@@ -280,6 +271,21 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
     for (let i = 0; i < 6; i++) b.box(1.5, 0.75, 0.9, M.crate, s * (41 + (i % 2) * 1.8), 0.85 + Math.floor(i / 2) * 0.76, 17 + (i % 3) * 0.12, { ry: (i % 3) * 0.08 });
   }
   g.add(b.build());
+  const tb = new Builder();
+  for (const s of [-1, 1]) {
+    // برج حراسة
+    const tx = s * 45, tz = -29;
+    for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) tb.cyl(0.13, 0.16, 8, M.steel, tx + x, 4.4, tz + z, { seg: 8 });
+    for (const y of [2.4, 5]) for (const o of [-1.6, 1.6]) { tb.cyl(0.05, 0.05, 4.0, M.steel, tx, y, tz + o, { rz: 0.95, seg: 5 }); tb.cyl(0.05, 0.05, 4.0, M.steel, tx + o, y, tz, { rx: 0.95, seg: 5 }); }
+    tb.box(4.4, 0.2, 4.4, M.crate, tx, 8.4, tz); for (const o of [-1, 1]) { tb.box(4.4, 1.1, 0.14, P, tx, 9.0, tz + o * 2.1); tb.box(0.14, 1.1, 4.4, P, tx + o * 2.1, 9.0, tz); }
+    for (const x of [-2, 2]) for (const z of [-2, 2]) tb.box(0.14, 1.6, 0.14, M.crate, tx + x, 10.2, tz + z);
+    tb.box(5.2, 0.14, 5.2, P, tx, 11.1, tz, { rx: 0.05 }); for (let i = 0; i < 14; i++) tb.box(0.6, 0.06, 0.06, M.steel, tx, 0.9 + i * 0.54, tz + 1.8);
+  }
+  const towers = tb.build(); g.add(towers);
+  const eb = new Builder();
+  // حواجز خرسانية عند المدخل
+  for (let i = -3; i <= 3; i++) if (i) { eb.box(3.2, 0.5, 1.0, M.concrete, i * 4.2, 0.7, -37); eb.box(3.2, 1.0, 0.42, M.concrete, i * 4.2, 1.2, -37); }
+  const blocks = eb.build(); g.add(blocks);
 
   const pads = [];
   slotPositions.forEach((sp, i) => {
@@ -306,7 +312,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 13.5, -34); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
-    group: root, inner: g, pads, floor, bags, flags,
+    group: root, inner: g, towers, blocks, flagMat: faceMat, pads, floor, bags, flags,
     setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
     update(t) {
       for (const f of flags) {

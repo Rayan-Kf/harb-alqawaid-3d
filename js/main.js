@@ -11,7 +11,8 @@ import { PostFX } from './post.js';
 import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
 import { paintCovers, snapBase } from './cover.js';
-import { BaseLook, cleanLook } from './base.js';
+import { BaseLook, cleanLook, seen, isLive, setLive } from './base.js';
+import { starHeight } from './tents.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
 import { victory } from './victory.js';
 import { reportImpact } from './reports.js';
@@ -21,6 +22,7 @@ import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
 import { drawFlag, loadFonts, flagHex, flagBg } from './flag.js';
+import { testEnd, canTest } from './admin.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
@@ -94,7 +96,7 @@ class Game {
       roomRendered: () => this.home?.renderRoomFriends(),
     });
     this.applyColors();
-    this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => { const b = JSON.stringify(this.myLook()); if (b !== this.baseNow) { this.baseNow = b; this.applyColors(); } this.home?.render(); } });
+    this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => { setLive(this.account?.switches); const b = isLive('walls') + JSON.stringify([seen(this.myLook()), isLive('tents')]); if (b !== this.baseNow) { this.baseNow = b; this.applyColors(); } this.home?.render(); } });
     this.home = new Home(this.account, {
       play: (mode) => (mode === 'train' ? this.train() : isNew() ? this.train(mode) : this.openSetup(mode)),
       invite: (f) => this.inviteFriend(f),
@@ -104,6 +106,7 @@ class Game {
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
+      testEnd: (won) => testEnd(this, won),
       shop: { snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
@@ -223,10 +226,11 @@ class Game {
       this.tentVis[side] = TENT_LOCAL.map((_, i) => {
         const root = new THREE.Group(); const p = tentPos(side, i);
         root.position.set(p.x, 0.4, p.z); root.rotation.y = Y_ROT[side];
-        const tent = makeTent(side); root.add(tent.group);
+        const tent = { group: new THREE.Group().add(makeTent(side).group) }; root.add(tent.group);
         this.scene.add(root);
         return { root, tent, key: '', ruins: null, star: null };
       });
+      this.looks[side === 'player' ? 0 : 1].hold(this.tentVis[side].map((v) => v.tent.group));
     }
   }
 
@@ -421,7 +425,7 @@ class Game {
     const bot = this.mode === 'bot';
     $('paused').classList.toggle('hidden', !on);
     $('pause-title').textContent = bot ? 'اللعبة متوقفة' : 'القائمة';
-    if (on) { $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
+    if (on) { $('admin-end').hidden = !this.home.admin.allowed || !canTest(this); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
     if (this.paused || (on && bot)) { this.paused = on; this.audio.setPaused(on); }
   }
 
@@ -1005,16 +1009,15 @@ class Game {
       const ekey = `${side}-tent-${i}`;
       if (t.destroyed) {
         vis.tent.group.visible = false;
-        if (!vis.ruins) { vis.ruins = makeRuins(0.8, null, TEAM[side]); vis.root.add(vis.ruins); }
+        if (!vis.ruins) { vis.ruins = makeRuins(0.8, null, TEAM[side], this.looks[side === 'player' ? 0 : 1].ruin()); vis.root.add(vis.ruins); }
         this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 1 }, 0.8);
       } else if (t.damaged) this.effects.setEmitter(ekey, { ...tentPos(side, i), y: 3 }, 0.35);
     }
     if (side === 'player' && !vis.star && this.state.sides.player.ready && this.state.sides.player.general === i) {
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xf2c14e, emissiveIntensity: 0.8 }));
-      star.position.set(0, 7.2, 0);
-      vis.root.add(star); vis.star = star;
+            vis.root.add(star); vis.star = star;
     }
-    if (vis.star) { vis.star.rotation.y += 0.03; vis.star.position.y = 7.2 + Math.sin(this.t * 2) * 0.3; vis.star.visible = !t.destroyed; }
+    if (vis.star) { vis.star.rotation.y += 0.03; vis.star.position.y = starHeight(this.looks[0].now.tent) + Math.sin(this.t * 2) * 0.3; vis.star.visible = !t.destroyed; }
   }
 
   // ---------- الأحداث ----------
@@ -1157,7 +1160,7 @@ class Game {
     this.effects.clear(); $('hud').classList.add('hidden');
     this.lastScene?.(); const U = this.setupScreen;
     this.lastScene = tentDeath({
-      scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp,
+      scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp, look: this.looks[0],
       flag: (canvas) => drawFlag(canvas, U.flag, U.savedColor()),
       frame: () => { out(false); this.effects.emitters.delete(ekey); },
       done: () => { out(true); this.effects.setEmitter(ekey, { ...tp, y: 1 }, 0.8); this.director.playEnding({ x: tp.x, y: 2, z: tp.z }); },
@@ -1185,7 +1188,7 @@ class Game {
     const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
     const foeCard = this.setupScreen.foe(), random = this.random;
     if (random === 'robot' && !draw) store.set('7rb.robot', Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5) + (won ? 0.5 : -0.5))));
-    const gain = this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
+    const gain = S.tested ? Promise.resolve() : this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
     const leave = () => {
       this.leaveRoom();
       this.mode = 'bot';

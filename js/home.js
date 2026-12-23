@@ -4,6 +4,7 @@ import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
 import { celebrate } from './promo.js';
 import { Shop } from './shop.js';
+import { Admin } from './admin.js';
 import { FlagEditor, drawFlag, flagHex as hex, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,7 @@ export class Home {
   constructor(account, act) {
     this.account = account; this.act = act;
     this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
+    this.admin = new Admin(account, act.audio, act.testEnd);
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
@@ -261,7 +263,7 @@ export class Home {
   showRename() { $('rename-save').disabled = !this.account.me || $('rename-input').value.trim() === this.account.me.name; }
 
   render() {
-    const A = this.account, s = A.state;
+    const A = this.account, s = A.state; if (this.view === 'admin' && !this.admin.allowed) this.view = 'play';
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
     const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'store' : this.view;
@@ -294,6 +296,6 @@ export class Home {
       $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
     } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
     this.renderFriends(); this.renderRoomFriends(); this.renderInvite();
-    this.promote(); this.shop.render();
+    this.promote(); this.shop.render(); this.admin.render();
   }
 }

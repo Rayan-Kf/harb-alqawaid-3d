@@ -237,7 +237,8 @@ begin
   update app.players set last_seen = now(), status = case when p_status in ('home','room','battle','away') then p_status else 'home' end where id = me;
   delete from app.invites where created_at < now() - interval '2 minutes' and (from_id = me or to_id = me);
   return jsonb_build_object(
-    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) from app.players where id = me),
+    'switches', app.live(),
+    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) || jsonb_build_object('admin', admin) from app.players where id = me),
     'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'points', p.points,
         'status', case when p.last_seen > now() - interval '40 seconds' and p.status <> 'away' then p.status else 'offline' end) order by p.name)
       from app.friends f join app.players p on p.id = case when f.a = me then f.b else f.a end
@@ -320,6 +321,7 @@ begin
   if not found then return jsonb_build_object('error', 'no_account'); end if;
   select * into it from app.items where id = p_item;
   if not found then return jsonb_build_object('error', 'no_item'); end if;
+  if (it.kind = 'tent' and not (app.live() ->> 'tents')::boolean) or (it.id = 'wall4' and not (app.live() ->> 'walls')::boolean) then return jsonb_build_object('error', 'closed'); end if;
   if it.id = any (p.items) then return jsonb_build_object('error', 'have_item'); end if;
   if p.coins < it.price then return jsonb_build_object('error', 'no_coins'); end if;
   update app.players set coins = coins - it.price, items = items || it.id, base = base || jsonb_build_object(it.kind, it.id) where id = p.id returning * into p;
@@ -332,7 +334,7 @@ declare p app.players%rowtype; k text := left(pg_catalog.regexp_replace(coalesce
 begin
   select * into p from app.players where key_hash = app.hash_key(p_key) for update;
   if not found then return jsonb_build_object('error', 'no_account'); end if;
-  if k not in ('floor', 'wall', 'paint', 'light', 'mark') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
+  if k not in ('floor', 'wall', 'paint', 'light', 'mark', 'tent') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
   update app.players set base = base || jsonb_build_object(k, p_item) where id = p.id returning * into p;
   return app.purse(p);
 end $$;
@@ -381,6 +383,23 @@ language sql stable security definer set search_path = '' as $$
     'top', coalesce((select jsonb_agg(jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', r.id is not distinct from me.id) order by r.place) from r, me where r.place <= 100), '[]'::jsonb),
     'mine', (select jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'me', true) from r, me where r.id = me.id));
 $$;
+
+-- مفاتيح الأدمن، والأسوار والخيام الجديدة. الأدمن يتحدد من هنا بس: update app.players set admin = true where name = '…'
+alter table app.players add column admin boolean not null default false;
+create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
+alter table app.switches enable row level security;
+insert into app.switches (name) values ('walls'), ('tents');
+insert into app.items (id, kind, price) values ('wall4','wall',20000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000), ('tent4','tent',30000);
+create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
+create function public.game_switches(p_key text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$ select app.live() $$;
+create function public.game_admin_switch(p_key text, p_name text, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from app.players where key_hash = app.hash_key(p_key) and admin) then return jsonb_build_object('error', 'not_admin'); end if;
+  update app.switches set live = coalesce(p_on, live), changed = now() where name = p_name;
+  return case when found then app.live() else jsonb_build_object('error', 'not_found') end;
+end $$;
 
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
