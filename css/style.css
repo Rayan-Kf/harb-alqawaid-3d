@@ -401,3 +401,4 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #coach .c-hint { white-space: pre-line; } @media (prefers-reduced-motion: reduce) { .coach-spot.ring { animation: none; } }
 .coach-scene #hud.port .panel { opacity: .07; }
 #coach.tight p:not(.c-hint) { display: none; }
+#coach p { white-space: pre-line; }

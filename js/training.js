@@ -9,7 +9,6 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const q = (s) => [...document.querySelectorAll(s)];
 const W = R.WEAPONS, C = R.COSTS, M = R.MAGAZINE;
 const weapon = (kind, part) => () => q(`#weapons .weapon:nth-child(${kind === 'MISSILE' ? 1 : 2}) ${part}`);
-const upgrade = (panel, n) => () => q(`#${panel} .upg:nth-child(${n}) .btn`);
 const cam = (name) => () => q(`#cam-modes [data-name="${name}"]`);
 const START = ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,8 +19,6 @@ export const isNew = () => !store.get('7rb.trained') && !store.get('7rb.difficul
 
 function lessons(t) {
   const g = t.game, screen = g.setupScreen, pairs = () => Math.max(...screen.platforms.map((a) => screen.platforms.filter((b) => b === a).length)), S = () => g.state, me = () => S().sides.player, foe = () => S().sides.enemy;
-  const level = (what) => S().upgradeInfo('player', what);
-  const upgraded = (what, from) => () => level(what)?.price !== from;
   const markers = (ok) => (g.sat ? g.sat.markers.filter((m) => ok(m.target)).map((m) => m.el) : []);
   // الهدف المقصود، ولو تدمّر من قبل (رجع لخطوة سابقة) نعطيه منصة ثانية، ثم خيمة
   const live = (s) => s.status === 'active' || s.status === 'building';
@@ -33,86 +30,50 @@ function lessons(t) {
     hint: () => (g.sat ? (g.sat.selected ? 'الحين اضغط عليه مرة ثانية' : 'اضغط على الهدف اللي ينوّر') : ''),
     done: () => t.saw((e) => e.type === 'launch' && e.proj.owner === 'player' && e.proj.kind === kind),
   });
-  const wait = (type) => { const p = S().activeOf('player', type), c = p.length ? Math.min(...p.map((s) => s.cooldown)) : 0; return c > 0 ? `المنصة جاهزة بعد ${c.toFixed(1)} ث` : 'المنصة جاهزة'; };
 
   return [
-    { part: 'البداية', setup: true, title: g.account.me ? `حياك يا ${g.account.me.name}` : 'حياك في حرب القواعد', next: 'يلا نبدأ',
-      text: 'هدفك تدمّر خيمة قائد العدو قبل ما يدمّر خيمتك. نعلمك كل شي وأنت تلعب، وما فيه خسارة ولا نقاط هنا.' },
-    { part: 'التجهيز', setup: true, title: 'وزّع أسلحتك', glow: () => q('#setup-slots .ss'), next: true,
-      text: `قبل كل جولة تعبّي ${R.START_PLATFORMS} خانات: الصواريخ والمسيّرات تهاجم، والرادار يكشف اللي جايك، والدفاع الجوي يصدّه.` },
-    { part: 'التجهيز', setup: true, title: `أقصى شي ${R.MAX_PER_TYPE} من كل نوع`, glow: () => q('#setup-slots .ss-opts'), hold: 1600,
+    { part: 'التجهيز', setup: true, title: g.account.me ? `حياك يا ${g.account.me.name}` : 'حياك في حرب القواعد', next: 'يلا نبدأ', glow: () => q('#setup-slots .ss'),
+      text: `هدفك تدمّر خيمة قائد العدو قبل ما يدمّر خيمتك.\nقبل كل جولة تعبّي ${R.START_PLATFORMS} خانات: الصواريخ والمسيّرات تهاجم، والرادار يكشف، والدفاع الجوي يصد.` },
+    { part: 'التجهيز', setup: true, title: `أقصى شي ${R.MAX_PER_TYPE} من كل نوع`, glow: () => q('#setup-slots .ss-opts'), hold: 1200,
       init: () => { screen.platforms = [...START]; screen.render(); }, done: () => pairs() === R.MAX_PER_TYPE,
       hint: () => (pairs() > R.MAX_PER_TYPE ? 'هذي ثلاث من نفس النوع وما تنفع، بدّل وحدة' : 'اضغط رمز ثاني في أي خانة'),
-      text: 'جرّب: بدّل خانة لين يصير عندك 2 من نفس النوع. منصتين صواريخ يعني تطلق صاروخين ورا بعض، بس تخسر مكان سلاح ثاني.' },
-    { part: 'التجهيز', setup: true, title: `اختر خيمة من ${R.TENTS}`, glow: () => q('#setup-tents button'), hold: 1600,
-      init: () => { screen.general = -1; screen.render(); }, done: () => screen.general >= 0, end: () => { if (screen.general < 0) screen.general = 1; screen.render(); if (!me().tents[screen.general].destroyed) me().general = screen.general; },
-      text: `عندك ${R.TENTS} خيام، وقائدك يتخبى في وحدة تختارها. العدو يشوفها كلها وما يدري أي وحدة. إذا تدمّرت خيمة القائد خسرت، والباقي تمويه.` },
-    { part: 'التجهيز', setup: true, title: 'ابدأ الجولة', glow: () => q('#setup-ready'), done: () => t.ready, init: () => { t.ready = false; },
-      text: 'اضغط «جاهز». في التدريب نعطيك وحدة من كل سلاح عشان تجرّبها كلها.' },
-    { part: 'البداية', title: 'شوف قاعدة العدو', glow: cam('قاعدة العدو'), done: () => g.director.mode === 'enemy',
-      text: 'اضغط زر «قاعدة العدو» اللي ينوّر. وفي الكمبيوتر تقدر تضغط الأرقام من 1 إلى 6.' },
+      text: 'جرّب: بدّل خانة لين يصير عندك 2 من نفس النوع.' },
+    { part: 'التجهيز', setup: true, title: `اختر خيمة من ${R.TENTS}`, pick: true, glow: () => (screen.general < 0 ? q('#setup-tents button') : q('#setup-ready')),
+      init: () => { t.ready = false; screen.general = -1; screen.render(); }, done: () => t.ready, hint: () => (screen.general < 0 ? '' : 'تمام، الحين اضغط «جاهز»'),
+      end: () => { if (screen.general < 0) screen.general = 1; screen.render(); if (!me().tents[screen.general].destroyed) me().general = screen.general; },
+      text: 'قائدك يتخبى في وحدة، والعدو يشوفها كلها وما يدري أي وحدة. إذا تدمّرت خيمته خسرت.' },
     { part: 'البداية', title: 'زوايا الكاميرا', scene: true, glow: () => q('#cam-modes button'), next: true,
-      text: '«حرة» تلفّ فيها بنفسك: اسحب الشاشة، وقرّب بعجلة الماوس أو بإصبعين. و«قاعدتي» و«ساحة المعركة» للمتابعة، و«سينمائي» يصوّر لك الضربات لحاله. جرّبها.' },
-    { part: 'البداية', title: 'فلوسك ⚡', glow: () => q('.money'), next: true,
-      text: `تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وفي آخر الجولة تصير ${R.ECONOMY.INCOME_DOUBLE}. وتكسب زيادة إذا دمّرت منصات العدو أو صديت أسلحته. تصرفها على التعبئة والبناء والترقيات.` },
+      text: 'من هنا تشوف قاعدتك وقاعدة العدو والساحة. وتقدر تسحب الشاشة وتقرّب بنفسك. جرّبها.' },
 
+    { part: 'الهجوم', title: 'قائمة الهجوم', tab: 'attack', glow: () => q('#attack-panel'), next: true,
+      text: `الصاروخ سريع وقوي، والمسيّرة أرخص ورادار العدو يكشفها متأخر.\nبعد كل إطلاق تنتظر: ${W.MISSILE.cooldown} ثواني للصاروخ و${W.DRONE.cooldown} للمسيّرة.\nوتحت الترقيات: مخزن أكبر وإطلاق أسرع.` },
     { part: 'الهجوم', title: 'أطلق صاروخ', ...fire('MISSILE', weapon('MISSILE', '.w-fire'), aim(TYPES.RADAR)), tick: () => { if (t.okAt && performance.now() - t.okAt > 450) g.speed = 0; }, end: () => { g.speed = 1; },
-      text: 'اضغط «إطلاق» وتطلع لك صورة القمر الصناعي. اضغط على رادار العدو مرة تحدده، ومرة ثانية تطلق.' },
+      text: 'اضغط «إطلاق»، وعلى صورة القمر الصناعي اضغط رادار العدو مرتين.' },
     { part: 'الهجوم', title: 'تتبّع سلاحك', hold: 1500, glow: cam('تتبّع سلاحي'), next: true, init: () => { t.count = 0; }, tick: () => { t.again(); if (t.okAt && S().projectiles.some((p) => p.owner === 'player' && p.state === 'flying')) t.okAt = performance.now(); g.speed = t.okAt || g.director.mode === 'follow' ? 1 : 0; }, end: () => { g.speed = 1; }, hint: () => 'الوقت واقف لين تضغطه', done: () => g.director.mode === 'follow',
-      text: `اضغط «تتبّع سلاحي» وشف صاروخك وهو طاير. يوصل بعد ${W.MISSILE.flight} ثانية، وضربة وحدة منه تدمّر أي منصة.` },
-    { part: 'الهجوم', title: 'الوقت بين الصواريخ', tab: 'attack', glow: weapon('MISSILE', '.w-meta'), next: true, init: () => { for (const p of S().activeOf('player', TYPES.MISSILE_LAUNCHER)) p.cooldown = W.MISSILE.cooldown; }, hint: () => wait(TYPES.MISSILE_LAUNCHER),
-      text: `بعد كل صاروخ تحتاج المنصة ${W.MISSILE.cooldown} ثواني عشان تطلق الثاني، والعداد مكتوب لك فوق الزر. إذا عندك منصتين تطلق صاروخين ورا بعض.` },
-    { part: 'الهجوم', title: 'أطلق مسيّرة', ...fire('DRONE', weapon('DRONE', '.w-fire'), aim(TYPES.DRONE_PAD)),
-      text: `المسيّرة أرخص وتجهز كل ${W.DRONE.cooldown} ثواني، ورادار العدو يكشفها متأخر. بس أبطأ، وتحتاج ضربتين عشان تدمّر منصة.` },
-    { part: 'الهجوم', title: 'عبّ الصواريخ', tab: 'attack', need: () => S().refillPrice('player', 'MISSILE'), glow: weapon('MISSILE', '.w-restock'), init: () => { if (!me().mags.MISSILE.restockLeft) me().mags.MISSILE.ammo = 0; },
-      done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك. اضغط «تعبئة»، بـ${M.MISSILE.refill[0]}⚡ وتاخذ ${W.MISSILE.restock} ثواني، وما تقدر تطلق صواريخ لين تخلص.` },
-    { part: 'الهجوم', title: 'عبّ المسيّرات', tab: 'attack', need: () => S().refillPrice('player', 'DRONE'), glow: weapon('DRONE', '.w-restock'), init: () => { if (!me().mags.DRONE.restockLeft) me().mags.DRONE.ammo = 1; },
-      done: () => me().mags.DRONE.restockLeft > 0, text: `نفس الشي للمسيّرات: ${M.DRONE.refill[0]}⚡ و${W.DRONE.restock} ثواني. نصيحة: عبّ قبل ما تخلص كلها، لأن السعر واحد والوقت أهم.` },
-    { part: 'الهجوم', title: 'كبّر المخزن', tab: 'attack', need: C.MAGAZINE[1], glow: upgrade('attack-upgrades', 1), done: upgraded('MAG_MISSILE', C.MAGAZINE[1]),
-      text: `اضغط ترقية «مخزن الصواريخ»: من ${M.MISSILE.capacity[0]} صواريخ إلى ${M.MISSILE.capacity[1]}. وتقدر توصل ${M.MISSILE.capacity[2]}، ومخزن المسيّرات له ترقية بعد.` },
-    { part: 'الهجوم', title: 'إطلاق أسرع', tab: 'attack', need: C.LAUNCH_SPEED, glow: upgrade('attack-upgrades', 3), done: upgraded('LAUNCH_SPEED', C.LAUNCH_SPEED),
-      text: `هذي تقصّر الانتظار بين الإطلاقات: الصاروخ من ${W.MISSILE.cooldown} ثواني إلى ${W.MISSILE.cooldown * R.LAUNCH_SPEED_FACTOR}، والمسيّرة من ${W.DRONE.cooldown} إلى ${W.DRONE.cooldown * R.LAUNCH_SPEED_FACTOR}.` },
+      text: 'اضغط «تتبّع سلاحي» وشف صاروخك لين يضرب.' },
+    { part: 'الهجوم', title: 'عبّ المخزن', tab: 'attack', need: () => S().refillPrice('player', 'MISSILE'), glow: weapon('MISSILE', '.w-restock'), init: () => { if (!me().mags.MISSILE.restockLeft) me().mags.MISSILE.ammo = 0; },
+      done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك؟ اضغط «تعبئة»، وتاخذ ${W.MISSILE.restock} ثواني. عبّ قبل ما تخلص كلها، لأن السعر واحد.` },
 
-    { part: 'الدفاع', title: 'رادارك', tab: 'defense', glow: () => q('#radar'), next: true,
-      text: `الدائرة الخضراء هي مدى رادارك، ${R.RADAR.RANGE[0]} كم. أي سلاح يدخلها يطلع لك نقطة. والدائرة المنقطة للمسيّرات، لأنها تنكشف متأخر.` },
+    { part: 'الدفاع', title: 'قائمة الدفاع', tab: 'defense', glow: () => q('#defense-panel'), next: true,
+      text: `الرادار يوريك اللي جايك، وتقدر تطوّر مداه من ${R.RADAR.RANGE[0]} إلى ${R.RADAR.RANGE[1]} ثم ${R.RADAR.RANGE[2]} كم.\nوتحته صواريخ الاعتراض، ترجع لحالها وتقدر تزيدها.\nومع الدفاع الآلي يصد لحاله، وتقدر تصد معه.` },
     { part: 'الدفاع', title: 'صدّ بنفسك', tab: 'defense', glow: () => (t.threat() ? [...q('.threat .btn'), ...q('#radar')] : q('#radar')), spots: () => (t.threat() ? t.ways() : []),
       init: () => { S().autoDefense = false; t.raid(); }, tick: () => t.drill(), end: () => { g.speed = 1; },
       hint: () => (t.threat() ? 'وقّفنا المسيّرة لك، وعندك طريقتين:\n1. اضغط نقطتها على الرادار\n2. أو اضغط «اعتراض» تحت الرادار' : t.missed ? 'وصلت! نجرّب مرة ثانية' : 'مسيّرة جاية من العدو، انتظر تدخل المدى'),
-      done: () => t.saw((e) => e.type === 'intercept_hit' && e.itc.owner === 'player'),
-      text: 'العدو أطلق عليك مسيّرة. أول ما تدخل مدى رادارك نوقّفها لك عشان تصدّها.' },
-    { part: 'الدفاع', title: 'طوّر مدى الرادار', tab: 'defense', need: C.RADAR[1], glow: upgrade('defense-upgrades', 1), done: upgraded('RADAR', C.RADAR[1]),
-      text: `اضغط ترقية «الرادار»: المدى من ${R.RADAR.RANGE[0]} إلى ${R.RADAR.RANGE[1]} كم، وتعرف نوع السلاح. مستوى 3 يوصل ${R.RADAR.RANGE[2]} كم ويعلمك وين بيضرب.` },
-    { part: 'الدفاع', title: 'صواريخ الاعتراض', tab: 'defense', glow: () => [...q('#batteries'), ...upgrade('defense-upgrades', 2)(), ...upgrade('defense-upgrades', 3)()], next: true,
-      text: `البطارية فيها ${R.BATTERY.CAPACITY[0]} صواريخ، وكل ${R.BATTERY.RELOAD[0]} ثانية يرجع لك واحد. تقدر تزيدها إلى ${R.BATTERY.CAPACITY[1]}، أو تسرّع رجوعها. ومو كل اعتراض يصيب.` },
-    { part: 'الدفاع', title: 'الدفاع الآلي', tab: 'defense', glow: () => q('#auto-badge'), next: true, init: () => { S().autoDefense = true; t.raid(); },
-      text: 'شغّلناه لك: يصد لحاله وأنت تركّز على الهجوم، وتقدر تصد معه. تختار تشغيله أو لا قبل الجولة، ويكون نفس الشي للطرفين.' },
+      done: () => t.saw((e) => e.type === 'intercept_hit' && e.itc.owner === 'player'), text: 'أول ما تدخل المسيّرة مدى رادارك نوقّفها لك عشان تصدّها.' },
 
-    { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD,  glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
+    { part: 'القاعدة', title: 'قائمة قاعدتك', tab: 'base', glow: () => q('#base-panel'), next: true,
+      text: `فوق منصاتك: تبني في الفاضية، وتعيد بناء المدمّرة مرة وحدة، وتفتح المقفلة بـ${C.EXPAND}⚡.\nوتحت خيامك: «تحصين» يخليها تتحمل أكثر، والعدو ما يشوفه.` },
+    { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD, glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
       done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
-      text: `اضغط خانة فاضية واختر وش تبني. البناء بـ${C.BUILD}⚡ وياخذ ${R.BUILD_SECONDS} ثانية، وأقصى شي ${R.MAX_PER_TYPE} من نفس النوع.` },
-    { part: 'القاعدة', title: 'سرّع البناء', tab: 'base', need: C.BUILD, init: () => t.building(), hint: () => (t.gift ? 'بدينا لك منصة عشان تجرّب عليها' : ''),
-      glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'building' && !s.rushed ? q('#slots .slot')[i] : [])) : q('#popover .btn')),
-      done: () => me().slots.some((s) => s.status === 'building' && s.rushed) || !me().slots.some((s) => s.status === 'building'),
-      text: `مستعجل؟ اضغط المنصة وهي تنبني وادفع سعرها مرة ثانية، وتصير أسرع ${R.RUSH} مرات. مرة وحدة لكل بناء.` },
-    { part: 'القاعدة', title: 'إعادة البناء والتوسيع', tab: 'base', glow: () => q('#slots'), next: true,
-      text: `إذا تدمّرت لك منصة تعيد بناءها بـ${C.REBUILD}⚡، ومرة وحدة لكل خانة. والخانة المقفلة تفتحها بـ${C.EXPAND}⚡.` },
-    { part: 'القاعدة', title: 'خيمة القائد', tab: 'base', glow: () => [q('#tents .tent')[me().general]].filter(Boolean), next: true,
-      text: `اللي عليها النجمة خيمتك، وإذا تدمّرت تخسر على طول. تختارها قبل الجولة من ${R.TENTS} خيام، والعدو ما يعرف أي وحدة هي.` },
-    { part: 'القاعدة', title: 'حصّن خيمة', tab: 'base', need: C.FORTIFY[0], glow: () => q('#tents .tent .btn'), done: () => me().tents.some((x) => x.level > 0),
-      text: `اضغط «تحصين». مستوى 1 يصمد قدام مسيّرة، ومستوى 2 يصمد قدام صاروخ. تقدر تحصّن ${R.MAX_FORTIFIED_TENTS} خيام، والعدو ما يشوف التحصين، فحصّن وحدة فاضية تخدعه.` },
+      text: `اضغط خانة فاضية واختر. تاخذ ${R.BUILD_SECONDS} ثانية، وإذا مستعجل اضغطها وهي تنبني وادفع مرة ثانية فتصير أسرع ${R.RUSH} مرات.` },
 
     { part: 'الطيران', title: 'ابنِ المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
-      done: () => me().air.status !== 'none', text: `المطار بـ${R.AIR.PRICE}⚡، وما ينفتح في الجولة إلا بعد أول دقيقة. ينبني ورا قاعدتك في ${R.AIR.BUILD} ثانية ومعه طيارة.` },
-    { part: 'الطيران', title: 'المطار ينبني', tab: 'attack', need: R.AIR.PRICE, glow: () => ($('popover').classList.contains('hidden') ? (me().air.rushed ? [] : q('.weapon.jet .btn')) : q('#popover .btn')),
-      hint: () => (me().air.status === 'building' ? `باقي ${Math.ceil(S().rushInfo('player', 'air')?.left ?? 0)} ث` : ''), done: () => me().air.status === 'active',
-      text: 'تقدر تسرّعه مثل المنصات: اضغط «سرّع». أو انتظر العمال يخلصون.' },
+      done: () => me().air.status !== 'none', text: `ينفتح بعد أول دقيقة في الجولة، وينبني في ${R.AIR.BUILD} ثانية ومعه طيارة. هنا نخلّصه لك على طول.` },
     { part: 'الطيران', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed), hold: 1500, tick: () => t.ride(), watch: 'شف طيارتك وهي رايحة تقصف',
-      text: `الطلعة بـ${R.AIR.SORTIE}⚡. قنبلتها أقوى شي في اللعبة وتهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو.` },
-    { part: 'الطيران', title: 'انتبه لطيارتك', tab: 'attack', glow: () => q('.weapon.jet'), next: true,
-      text: `بعد كل طلعة تتجهز ${R.AIR.PREP} ثانية. إذا انصابت تتصلح ${R.AIR.REPAIR} ثانية، وإذا سقطت تشتري بدالها بـ${R.AIR.NEW_JET}⚡. رادارك يشوف طيارة العدو من بعيد، بس دفاعك ما يوصلها إلا إذا قربت.` },
+      text: `قنبلتها تهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو. وبعد كل طلعة تتجهز ${R.AIR.PREP} ثانية.` },
 
-    { part: 'الفوز', title: 'المعنويات', glow: () => q('.morale .ours, .morale .theirs'), next: true,
-      text: 'تنزل إذا تدمّرت لك منصة أو خيمة، وترتفع إذا صديت صاروخ. إذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى. ولو تساوت تماماً يصير تعادل.' },
+    { part: 'الفوز', title: 'الفلوس والمعنويات', glow: () => q('.money, .morale .ours, .morale .theirs'), next: true,
+      text: `فلوسك تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وتكسب زيادة إذا دمّرت أو صديت.\nوإذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى.` },
     { part: 'الفوز', title: 'دوّر على القائد!', tab: 'attack', glow: () => (g.sat ? markers((x) => x.kind === 'tent' && !foe().tents[x.index].destroyed) : [...weapon('MISSILE', '.w-fire:not(:disabled)')(), ...weapon('DRONE', '.w-fire:not(:disabled)')()]),
       init: () => t.finale(), end: () => { foe().general = -1; }, dim: () => !!g.sat, tick: () => t.supply(), done: () => false,
       text: 'آخر خطوة: قائد العدو في وحدة من خيامه وما تدري أي وحدة. اضربها لين تلقاه وتفوز!' },
@@ -136,7 +97,7 @@ export class Training {
     // شاشة التجهيز الحقيقية، بس في الدرس ما تضغط إلا الخانات والخيام و«جاهز»، وتشكيلتك المحفوظة ترجع مثل ما كانت
     this.mine = { platforms: [...screen.platforms], general: screen.general };
     this.guard = (e) => {
-      const at = (s) => e.target.closest(s); if (at('#setup-ready')) this.ready = true; else if (this.step?.done && (at('#setup-slots .coach-glow') || at('#setup-tents .coach-glow'))) return;
+      const at = (s) => e.target.closest(s); if (at('#setup-ready')) this.ready = screen.general >= 0; else if (this.step?.done && (at('#setup-slots .coach-glow') || (this.step.pick && at('#setup-tents button')))) return;
       e.stopPropagation(); e.preventDefault();
     };
     $('setup').addEventListener('click', this.guard, true);
@@ -190,7 +151,7 @@ export class Training {
 
   // في الجوال اللوحات بتبويبات: إذا الزر في تبويب ثاني ننوّر التبويب أول
   target(s) {
-    const hud = $('hud');
+    const hud = $('hud'), away = !!s.tab && !this.staged && hud.classList.contains('port') && hud.dataset.tab !== s.tab; this.go.classList.toggle('primary', this.manual && !away);
     if (s.tab && !this.game.sat && hud.classList.contains('port') && hud.dataset.tab !== s.tab) { this.hint.textContent = `افتح «${TAB[s.tab]}» من تحت`; return q(`#tabs [data-tab="${s.tab}"]`); }
     return s.glow?.() || [];
   }
@@ -246,13 +207,6 @@ export class Training {
     card.style.left = `${Math.round(clamp(aim[0] - w / 2, F.l, Math.max(F.l, F.r - w)))}px`; card.style.top = `${Math.round(clamp(aim[1] - h / 2, F.t, Math.max(F.t, F.b - h)))}px`;
   }
 
-  // تخطى البناء؟ نبدأ له منصة عشان يلقى شي يسرّعه
-  building() {
-    const S = this.game.state, me = S.sides.player, on = me.slots.find((x) => x.status === 'building' && !x.rushed); this.gift = false;
-    if (on) { on.buildLeft = R.BUILD_SECONDS; return; }
-    const slot = me.slots.findIndex((x) => x.status === 'empty'), type = Object.keys(TYPE_INFO).find((k) => S.countType('player', k) < R.MAX_PER_TYPE); if (slot < 0 || !type || me.slots.some((x) => x.status === 'building')) return;
-    me.money = Math.max(me.money, C.BUILD); this.gift = this.game.net.dispatch('player', { type: 'BUILD', slot, platform: type }).ok;
-  }
   // قائمة مفتوحة (بناء أو تسريع)؟ البطاقة تبعد عنها لأقرب جهة فاضية، ولو ضاق المكان نخفي الشرح ونخلي العنوان
   avoid(o, w, h, F) {
     const W = innerWidth, H = innerHeight, g = 14, cx = (o.left + o.right) / 2 - w / 2, cy = (o.top + o.bottom) / 2 - h / 2; let best = null;
