@@ -12,6 +12,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/home.css" />
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -85,14 +86,101 @@
     </div>
   </div>
 
+  <!-- الصفحة الرئيسية -->
+  <div id="home" data-view="play" data-account="none">
+    <header id="home-top">
+      <nav id="home-nav" aria-label="القائمة الرئيسية">
+        <button data-view="play">الرئيسية</button>
+        <button data-view="friends">الأصدقاء<i id="nav-count" class="hidden"></i></button>
+        <button data-view="account">حسابي</button>
+        <button data-view="settings">الإعدادات</button>
+      </nav>
+      <button id="me-chip" data-go="account"><i id="me-flag"></i><b id="me-name"></b></button>
+    </header>
+    <div id="home-body">
+      <section class="view" data-is="play">
+        <h1>حرب القواعد 3D</h1>
+        <div class="plays">
+          <button id="play-bot" class="play main"><b>العب ضد البوت</b><span>ثلاث مستويات</span></button>
+          <button id="play-friend" class="play"><b>العب مع صديق</b><span>افتح غرفة أو ادخل بكود</span></button>
+        </div>
+      </section>
+      <section class="view sheet" data-is="account">
+        <h2>حسابي</h2>
+        <p class="down-note note hidden">تعذّر الاتصال بالسيرفر. نحاول مرة ثانية، وتقدر تلعب ضد البوت عادي</p>
+        <div class="if-none">
+          <p>سوّ حساب باسمك عشان تضيف أصدقاءك وتدعوهم. ما يحتاج إيميل ولا كلمة سر.</p>
+          <form class="join-form">
+            <label for="new-name">اختر اسمك</label>
+            <div class="line"><input id="new-name" maxlength="16" autocomplete="off" spellcheck="false" /><button class="btn primary">سوّ حساب</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+          <details><summary>عندي حساب من قبل</summary>
+            <form id="login-form">
+              <label for="login-code">رمز حسابك</label>
+              <div class="line"><input id="login-code" class="code-input" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…" /><button class="btn">ادخل</button></div>
+              <p id="login-error" class="error" role="alert"></p>
+            </form>
+          </details>
+        </div>
+        <div class="if-ready">
+          <form id="rename-form">
+            <label for="rename-input">اسمك</label>
+            <div class="line"><input id="rename-input" maxlength="16" autocomplete="off" spellcheck="false" /><button id="rename-save" class="btn primary">احفظ الاسم</button></div>
+            <p id="rename-error" class="error" role="alert"></p><p id="rename-ok" class="ok" role="status"></p>
+          </form>
+          <h3 id="account-flag-label">لون علمك</h3>
+          <div id="account-flag" class="flags" role="radiogroup" aria-labelledby="account-flag-label"></div>
+          <h3>رمز حسابك</h3>
+          <p class="note">حسابك محفوظ في هالجهاز بس. احفظ الرمز عندك عشان ترجع له لو غيّرت جهازك أو مسحت بيانات المتصفح. لا تعطيه أحد.</p>
+          <div class="line"><code id="account-code"></code><button id="code-show" class="btn">إظهار</button><button id="code-copy" class="btn">نسخ</button></div>
+          <div class="danger-row"><button id="account-out" class="btn">خروج من الحساب</button><button id="account-delete" class="btn">حذف الحساب</button></div>
+          <p id="danger-error" class="error" role="alert"></p>
+        </div>
+      </section>
+      <section class="view sheet" data-is="settings">
+        <h2>الإعدادات</h2>
+        <h3>جودة الجرافيكس</h3>
+        <div id="setup-quality" class="seg"></div>
+        <h3>مستوى الصوت</h3>
+        <div class="line"><span class="vol"><input type="range" class="range vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span><button id="btn-audio-test" class="btn">اختبار الصوت</button></div>
+        <h3>حجم القوائم داخل اللعبة</h3>
+        <div class="line"><span class="ui-size"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></div>
+        <h3 class="fs-title">الشاشة</h3>
+        <button class="btn fs-btn"><span>شاشة كاملة</span></button>
+      </section>
+      <section class="view sheet" data-is="friends">
+        <h2>الأصدقاء <small id="friends-online"></small></h2>
+        <p class="down-note note hidden">تعذّر الاتصال بالسيرفر. نحاول مرة ثانية</p>
+        <div class="if-none">
+          <p>سوّ حساب باسمك عشان تضيف أصدقاءك وتدعوهم.</p>
+          <form class="join-form">
+            <label for="new-name-2">اختر اسمك</label>
+            <div class="line"><input id="new-name-2" maxlength="16" autocomplete="off" spellcheck="false" /><button class="btn primary">سوّ حساب</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+        </div>
+        <div class="if-ready">
+          <form id="search-form"><input id="friend-search" type="search" maxlength="16" autocomplete="off" spellcheck="false" placeholder="ابحث عن لاعب باسمه" aria-label="ابحث عن لاعب باسمه" /></form>
+          <p id="friends-error" class="error" role="alert"></p>
+          <div id="search-results"></div>
+          <div id="friends-list"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="invite" class="hidden" role="alertdialog" aria-labelledby="invite-text">
+    <b id="invite-text"></b>
+    <button id="invite-yes" class="btn primary">انضم</button><button id="invite-no" class="btn">ارفض</button>
+  </div>
+
   <!-- شاشة التجهيز -->
-  <div id="setup" class="screen">
+  <div id="setup" class="screen hidden">
     <div class="setup-card">
-      <div class="brand">
-        <h1>حرب القواعد <span>3D</span></h1>
-        <p>جهّز قاعدتك قبل المعركة</p>
-      </div>
-      <div id="setup-mode" class="seg mode-seg"></div>
+      <header class="setup-head">
+        <button id="setup-back" class="btn">رجوع</button>
+        <h1 id="setup-title">ضد البوت</h1>
+      </header>
       <div id="online-panel" class="online-panel hidden">
         <div id="room-actions" class="room-actions">
           <button id="room-host" class="btn primary">افتح غرفة</button>
@@ -102,10 +190,11 @@
         </div>
         <div id="room-status" class="room-status"></div>
         <ul id="room-players" class="hidden" aria-label="اللاعبين في الغرفة"></ul>
+        <div id="room-friends" class="hidden"></div>
         <button id="room-leave" class="btn hidden">خروج من الغرفة</button>
       </div>
       <div class="setup-me">
-        <label for="setup-name">اسمك</label><input id="setup-name" maxlength="16" autocomplete="off" spellcheck="false" />
+        <span id="setup-name-row"><label for="setup-name">اسمك</label><input id="setup-name" maxlength="16" autocomplete="off" spellcheck="false" /></span>
         <span id="flag-label">لون علمك</span><div id="setup-flag" role="radiogroup" aria-labelledby="flag-label"></div>
       </div>
       <div class="setup-grid">
@@ -125,14 +214,7 @@
           <h4>الدفاع الآلي</h4>
           <label class="toggle"><input type="checkbox" id="setup-auto" checked /><span></span><b>شغال للطرفين</b></label>
           <p class="hint">إذا طفيته، تصد بنفسك من الرادار، والبوت بعد يصد بنفسه.</p>
-          <h4>جودة الجرافيكس</h4>
-          <div id="setup-quality" class="seg"></div>
-          <div class="setup-misc">
-            <label class="check"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
-            <span class="ui-size-wrap">حجم القوائم <span class="ui-size" title="حجم القوائم"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span><button class="btn small fs-btn" title="شاشة كاملة" aria-label="شاشة كاملة"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></span>
-            <span class="ui-size-wrap vol-row">مستوى الصوت <span class="vol"><input type="range" class="range vol-range" min="0" max="100" step="1" value="80" aria-label="مستوى الصوت" /><b class="vol-val">80%</b></span></span>
-            <button id="btn-audio-test" class="btn ghost small">🔊 اختبار الصوت</button>
-          </div>
+          <label class="check setup-misc"><input type="checkbox" id="setup-save" checked /> احفظ تشكيلتي</label>
         </div>
       </div>
       <div id="setup-error" class="error"></div>
@@ -158,7 +240,7 @@
   <div id="confirm" class="screen hidden">
     <div class="confirm-card">
       <h3>متأكد تبي تستسلم؟</h3>
-      <p>تنحسب عليك خسارة، وترجع لشاشة التجهيز.</p>
+      <p>تنحسب عليك خسارة وتخلص الجولة.</p>
       <div class="confirm-actions">
         <button id="confirm-no" class="btn ghost">لا، أكمل</button>
         <button id="confirm-yes" class="btn danger">نعم، استسلم</button>
@@ -184,7 +266,7 @@
       <p id="result-reason"></p>
       <div id="result-stats"></div>
       <p id="result-note" class="hidden"></p>
-      <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big hidden">خروج من الغرفة</button></div>
+      <div class="result-actions"><button id="result-again" class="btn primary big">جولة جديدة</button><button id="result-leave" class="btn big">خروج من الغرفة</button></div>
     </div>
   </div>
 
