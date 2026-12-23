@@ -1,5 +1,5 @@
 // صفحة القاعدة: تجرّب الشكل على قاعدتك أول، وبعدها تشتريه بعملاتك أو تركّبه.
-import { KINDS, ITEMS, itemOf, cleanLook } from './base.js';
+import { KINDS, ITEMS, itemOf, cleanLook, onSale, isLive } from './base.js';
 import { COIN, money, renderMissions } from './missions.js';
 import { errorText } from './account.js';
 
@@ -21,6 +21,7 @@ export class Shop {
   owns(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
 
   render() {
+    const mode = `${isLive('walls')}${isLive('tents')}`; if (this.mode !== mode) { this.mode = mode; this.seen = ''; this.thumbs.clear(); if (this.kind === 'tent' && !isLive('tents')) this.kind = 'floor'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = b.dataset.kind === 'tent' && !isLive('tents'); }
     const coins = this.me?.coins || 0; $('coins').textContent = money(coins); renderMissions($('missions-list'), this.me?.missions);
     this.open = $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); if (!this.open) return;
     for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.kind === this.kind);
@@ -28,7 +29,7 @@ export class Shop {
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);
     go.innerHTML = this.busy ? 'لحظة…' : on ? 'مركّبة على قاعدتك' : !this.me ? 'سوّ حساب واجمع عملات' : own ? 'ركّبها' : short > 0 ? `باقي لك ${money(short)} ${COIN}` : this.sure ? `متأكد؟ تدفع ${money(it.price)} ${COIN}` : `اشترها بـ ${money(it.price)} ${COIN}`;
-    const list = ITEMS.filter((i) => i.kind === this.kind), sign = `${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
+    const list = ITEMS.filter((i) => i.kind === this.kind && onSale(i)), sign = `${mode}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
     if (this.sign !== sign) {
       this.sign = sign;
       $('shop-list').replaceChildren(...list.map((i) => {
@@ -47,7 +48,7 @@ export class Shop {
     if (this.drawing) { this.again = true; return; } this.drawing = true;
     try {
       if (this.seen !== key) { await rest(); const c = $('shop-view'), w = Math.min(1500, Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1))) || 900, h = Math.round(w * (c.clientHeight / c.clientWidth || 0.5)); c.width = w; c.height = h; c.getContext('2d').drawImage(this.act.snap(look, { light: 'night', mark: 'front' }[this.kind] || 'all', w, h), 0, 0); this.seen = key; }
-      for (const i of ITEMS.filter((x) => x.kind === this.kind)) {
+      for (const i of ITEMS.filter((x) => x.kind === this.kind && onSale(x))) {
         if (this.again || !this.open || $('home').dataset.view !== 'base') break; if (this.thumbs.has(i.id)) continue;
         await rest(40); const t = this.act.snap(cleanLook({ [i.kind]: i.id }), i.kind, 320, 200); this.thumbs.set(i.id, t); document.querySelector(`#shop-list [data-id="${i.id}"] canvas`)?.getContext('2d').drawImage(t, 0, 0, 320, 200);
       }
