@@ -4,9 +4,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { materials, runwayTex } from './textures.js';
 import { ARMS, useRide } from './arms.js';
 import { drawJet } from './jets.js';
+import { bigAirfield } from './air.js';
 
 // أي مستوى من كل سلاح وأي طيارة عند كل طرف. يتغير من المتجر، و0 هو الأساسي
-const first = () => ({ AIR_DEFENSE: 0, RADAR: 0, DRONE_PAD: 0, MISSILE_LAUNCHER: 0, JET: 0 });
+const first = () => ({ AIR_DEFENSE: 0, RADAR: 0, DRONE_PAD: 0, MISSILE_LAUNCHER: 0, JET: 0, AIR: 0 });
 export const GEN = { player: first(), enemy: first() };
 
 export const MATERIALS = { get charred() { return materials().charred; } };
@@ -366,20 +367,26 @@ export function makeBomb() {
   });
 }
 
-// المطار: مدرج وحظيرة وبرج مراقبة. out = اتجاه بعيد عن الساحة على محور z
-export function makeAirfield(team) {
-  const k = TEAM_KEY(team), M = materials(), P = M.paint[k], out = k === 'player' ? 1 : -1, g = new THREE.Group();
-  const rw = new THREE.Mesh(new THREE.BoxGeometry(124, 0.5, 11.6), [M.concrete, M.concrete, cache.rwMat || (cache.rwMat = new THREE.MeshStandardMaterial({ map: runwayTex(), roughness: 0.95 })), M.concrete, M.concrete, M.concrete]);
-  rw.position.y = 0.06; rw.receiveShadow = true; g.add(rw);
-  // نفس المدرج مقسوم بلاطات، يطلع وقت البناء بس
-  const tiles = piece('af-tiles', (b) => {
+const runwayMat = () => cache.rwMat || (cache.rwMat = new THREE.MeshStandardMaterial({ map: runwayTex(), roughness: 0.95 }));
+// المدرج مقسوم بلاطات، يطلع وقت البناء بس
+export function tilesPiece() {
+  const M = materials(); return piece('af-tiles', (b) => {
     const N = 16, w = 124 / N;
     for (let i = 0; i < N; i++) {
       const x = -62 + (i + 0.5) * w, top = new THREE.PlaneGeometry(w, 11.6).rotateX(-Math.PI / 2), uv = top.attributes.uv;
       for (let q = 0; q < uv.count; q++) uv.setX(q, (i + uv.getX(q)) / N);
-      b.box(w, 0.46, 11.6, M.concrete, x, 0.06, 0, { r: 0 }); b.add(top, cache.rwMat, { x, y: 0.31, keepUV: true });
+      b.box(w, 0.46, 11.6, M.concrete, x, 0.06, 0, { r: 0 }); b.add(top, runwayMat(), { x, y: 0.31, keepUV: true });
     }
   });
+}
+
+// المطار: مدرج وحظيرة وبرج مراقبة. out = اتجاه بعيد عن الساحة على محور z
+export function makeAirfield(team) {
+  const k = TEAM_KEY(team), tag = `${GEN[k].AIR}-${GEN[k].JET}`; if (GEN[k].AIR) return bigAirfield(GEN[k].AIR + 1, k, team, tag);
+  const M = materials(), P = M.paint[k], out = k === 'player' ? 1 : -1, g = new THREE.Group();
+  const rw = new THREE.Mesh(new THREE.BoxGeometry(124, 0.5, 11.6), [M.concrete, M.concrete, runwayMat(), M.concrete, M.concrete, M.concrete]);
+  rw.position.y = 0.06; rw.receiveShadow = true; g.add(rw);
+  const tiles = tilesPiece();
   tiles.visible = false; g.add(tiles);
   const base = piece('af-base-' + k, (b) => {
     b.box(46, 0.4, 13, M.concrete, -38, 0.04, out * 12.2, { r: 0, uv: 1 / 12 });
@@ -411,7 +418,7 @@ export function makeAirfield(team) {
   }));
   const l = lamp(0xff3030, 0, 11.9, 0, 0.26); tower.add(l); g.add(tower);
   const jet = makeJet(team); jet.position.set(-48, 1.62, 0); jet.userData.glow.visible = false; g.add(jet);
-  return { group: g, tag: GEN[k].JET, parts: { hangar, tower, lamp: l, jet, runway: rw, tiles, base } };
+  return { group: g, tag, parts: { hangar, tower, lamp: l, jet, runway: rw, tiles, base } };
 }
 
 export function burnAirfield(a) {
