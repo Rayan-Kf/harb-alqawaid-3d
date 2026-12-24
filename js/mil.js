@@ -128,3 +128,5 @@ const rim = () => { const o = []; for (const x of [-34, -17, 17, 34]) { o.push([
 export const GLOWS = { light1: () => SPOTS.map(([x, z]) => [x, 8.3, z, 5]), light2: () => [...SPOTS.map(([x, z]) => [x, 8.3, z, 5]), ...rim().map(([x, z]) => [x, 7.9, z, 4])], light3: () => GLOWS.light2() };
 const coatOf = () => coat;
 export { std, get, R, rnd, seg, dirt, GREY, coatOf, twall, razor, bags, tower, jersey, crates, dish, floor, gate, bunkerPost, start, ALL, POSTS };
+// عدة المطار في air.js
+export const KIT = { hangar, radome, mast, lightTower, tanker, cargo, mrap, crates, drums, genset, dish, helipad, heli, jersey, coat: (P) => { coat = P; seed = 5; } };

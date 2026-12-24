@@ -143,7 +143,6 @@ export function bindLab(game) {
   $('btn-lab').onclick = () => { panel($('lab').hidden); game.audio.click(); if (!$('lab').hidden) game.lab?.render(); };
   $('lab-close').onclick = () => panel(false);
   $('result-revive').onclick = () => game.lab?.revive();
-  $('lab-turn').onclick = () => { if (!game.home.admin.allowed || !canTest(game) || game.lab) return; game.setMenu(false); game.lab = new Lab(game, false); panel(true); game.hud.report('صارت جولة تجربة، وما تنحسب', 'info'); };
   // إخفاء الأيقونات: ضغطة على الشاشة ترجعها، والسحب يحرك الكاميرا عادي
   const show = () => { document.body.classList.remove('bare'); }; let down = null;
   $('hide-icons').onclick = () => { if (!game.home.admin.allowed) return; game.setMenu(false); document.body.classList.add('bare'); const h = $('bare-hint'); h.getAnimations().forEach((a) => a.cancel()); h.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 2600, fill: 'both' }); };
