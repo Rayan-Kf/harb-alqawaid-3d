@@ -334,7 +334,7 @@ declare p app.players%rowtype; k text := left(pg_catalog.regexp_replace(coalesce
 begin
   select * into p from app.players where key_hash = app.hash_key(p_key) for update;
   if not found then return jsonb_build_object('error', 'no_account'); end if;
-  if k not in ('floor', 'wall', 'paint', 'light', 'mark', 'tent', 'ad', 'rd', 'dp', 'ml', 'jet') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
+  if k not in ('floor', 'wall', 'paint', 'light', 'mark', 'tent', 'ad', 'rd', 'dp', 'ml', 'jet', 'air') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
   update app.players set base = base || jsonb_build_object(k, p_item) where id = p.id returning * into p;
   return app.purse(p);
 end $$;
@@ -393,7 +393,7 @@ alter table app.players add column admin boolean not null default false;
 create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
 alter table app.switches enable row level security;
 insert into app.switches (name) values ('walls'), ('tents'), ('store'), ('missions'), ('stats'), ('board'), ('upgrade');
-insert into app.items (id, kind, price) values ('ad1','ad',2500), ('ad2','ad',5000), ('ad3','ad',8000), ('rd1','rd',2500), ('rd2','rd',5000), ('rd3','rd',8000), ('dp1','dp',2500), ('dp2','dp',5000), ('dp3','dp',8000), ('ml1','ml',2500), ('ml2','ml',5000), ('ml3','ml',8000), ('jet1','jet',6000), ('jet3','jet',9000), ('jet2','jet',12000), ('jet4','jet',15000), ('jet5','jet',20000), ('wall4','wall',3500), ('wall5','wall',4500), ('wall6','wall',8000), ('wall7','wall',10000), ('wall8','wall',18000), ('tent4','tent',2000), ('tent8','tent',5000), ('tent7','tent',6000), ('tent9','tent',10000), ('tent5','tent',12000), ('tent6','tent',25000), ('floor4','floor',1500), ('floor5','floor',4000), ('floor6','floor',8000), ('floor7','floor',14000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
+insert into app.items (id, kind, price) values ('ad1','ad',2500), ('ad2','ad',5000), ('ad3','ad',8000), ('rd1','rd',2500), ('rd2','rd',5000), ('rd3','rd',8000), ('dp1','dp',2500), ('dp2','dp',5000), ('dp3','dp',8000), ('ml1','ml',2500), ('ml2','ml',5000), ('ml3','ml',8000), ('jet1','jet',6000), ('jet3','jet',9000), ('jet2','jet',12000), ('jet4','jet',15000), ('jet5','jet',20000), ('air1','air',10000), ('air2','air',25000), ('wall4','wall',3500), ('wall5','wall',4500), ('wall6','wall',8000), ('wall7','wall',10000), ('wall8','wall',18000), ('tent4','tent',2000), ('tent8','tent',5000), ('tent7','tent',6000), ('tent9','tent',10000), ('tent5','tent',12000), ('tent6','tent',25000), ('floor4','floor',1500), ('floor5','floor',4000), ('floor6','floor',8000), ('floor7','floor',14000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
 create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
 create function public.game_switches(p_key text default null) returns jsonb
 language sql stable security definer set search_path = '' as $$ select app.live() $$;
