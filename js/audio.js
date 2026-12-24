@@ -93,8 +93,11 @@ export class TacticalAudio {
     for (let i = 0; i < 9 * big; i++) setTimeout(() => this.noiseBurst({ dur: 0.04 + Math.random() * 0.05, freq: 1400 + Math.random() * 3500, freqEnd: 700, type: 'bandpass', q: 3, gain: 0.1, out }), 450 + Math.random() * 1500);
   }
   // من داخل الخيمة: صفير الصاروخ يقرب ويعلى، ثم الانفجار فوق راسك، وبعده طنين ونبض يبطى لين يوقف
-  incoming(sec) {
+  incoming(sec, kind) {
     if (!this.ctx) return;
+    // مسيّرة: طنين مروحة يعلى. طيارة: هدير يمر من فوقك ثم صفير قنبلة
+    if (kind === 'DRONE') { for (const [m, g] of [[1, 0.34], [1.02, 0.28], [2, 0.16], [0.5, 0.2]]) this.tone({ freq: 92 * m, freqEnd: 178 * m, dur: sec + 0.05, type: 'sawtooth', gain: g, attack: sec * 0.92 }); this.noiseBurst({ dur: sec + 0.05, freq: 900, freqEnd: 2400, type: 'bandpass', q: 1.2, gain: 0.25, attack: sec * 0.9, out: this.sfx }); return; }
+    if (kind === 'BOMB') { this.jetPass(0.05); setTimeout(() => this.ctx && this.tone({ freq: 1750, freqEnd: 620, dur: 0.8, type: 'sine', gain: 0.16, attack: 0.3 }), Math.max(0, sec - 0.75) * 1000); return; }
     this.tone({ freq: 1500, freqEnd: 420, dur: sec + 0.05, type: 'sawtooth', gain: 0.1, attack: sec * 0.9 });
     this.noiseBurst({ dur: sec + 0.1, freq: 500, freqEnd: 3800, type: 'bandpass', q: 0.8, gain: 0.7, attack: sec * 0.92, out: this.sfx });
   }

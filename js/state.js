@@ -753,7 +753,7 @@ export class GameState {
           if (D.general === tg.index) {
             A.knowledge.tents[tg.index] = 'general';
             this.emit('impact', { proj: p, result: 'general', tent: tg.index, side: def });
-            this.finish(att, 'general', { tent: tg.index });
+            this.finish(att, 'general', { tent: tg.index, kind: p.kind });
             return;
           }
           A.knowledge.tents[tg.index] = 'empty';
