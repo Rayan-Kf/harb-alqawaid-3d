@@ -7,7 +7,16 @@ export const MAPS = [
 ];
 export const ANY = 'any';
 export const cleanMap = (id) => (id === ANY || MAPS.some((m) => m.id === id) ? id : 'desert');
-export const pickMap = (id) => (MAPS.some((m) => m.id === id) ? id : MAPS[Math.floor(Math.random() * MAPS.length)].id);
+// العشوائي: تمر على كل الخرايط قبل ما تتكرر وحدة، وما تجيك نفس الخريطة مرتين ورا بعض
+const BAG = '7rb.maps';
+function draw() {
+  let left = [], last = null; try { [left, last] = JSON.parse(localStorage.getItem(BAG)) || [[], null]; } catch { /* بدون تخزين */ }
+  left = (Array.isArray(left) ? left : []).filter((id) => MAPS.some((m) => m.id === id)); if (!left.length) left = MAPS.map((m) => m.id);
+  const pool = left.filter((id) => id !== last), id = (pool.length ? pool : left)[Math.floor(Math.random() * (pool.length || left.length))];
+  try { localStorage.setItem(BAG, JSON.stringify([left.filter((x) => x !== id), id])); } catch { /* بدون تخزين */ }
+  return id;
+}
+export const pickMap = (id) => (MAPS.some((m) => m.id === id) ? id : draw());
 
 const windows = (x, y, w, h, on) => { let s = ''; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((i * 7 + j * 5 + x) % on === 0) s += `<path d="M${x + i * 7} ${y + j * 8}h3v4h-3z"/>`; return s; };
 const ART = {

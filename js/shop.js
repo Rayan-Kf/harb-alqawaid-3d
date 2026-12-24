@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 // الصورة الكبيرة تقرّب على اللي تختاره، والباقي ينشاف مع القاعدة كلها
-const VIEW = { ad: 'ad', rd: 'rd', dp: 'dp', ml: 'ml', jet: 'jet', air: 'air', tent: 'tent', wall: 'wall', light: 'night', mark: 'front' }, CLOSE = new Set(['ad', 'rd', 'dp', 'ml', 'jet', 'air', 'tent', 'wall']);
+const VIEW = { ad: 'ad', rd: 'rd', dp: 'dp', ml: 'ml', jet: 'jet', air: 'air', tent: 'tent', wall: 'wall', mark: 'front' }, CLOSE = new Set(['ad', 'rd', 'dp', 'ml', 'jet', 'air', 'tent', 'wall']);
 
 export class Shop {
   // act: { snap(look, kind, w, h) يرسم صورة، audio, go(view) }
