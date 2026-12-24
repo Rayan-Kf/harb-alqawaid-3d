@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { materials, runwayTex } from './textures.js';
+import { ARMS } from './arms.js';
+
+// أي جيل من البطاريات عند كل طرف: الأساسي أو الجديد. يتغير من المتجر
+export const GEN = { player: 'arms0', enemy: 'arms0' };
 
 export const MATERIALS = { get charred() { return materials().charred; } };
 const TEAM_KEY = (team) => (team === 0xff4a3a ? 'enemy' : 'player');
@@ -43,6 +47,8 @@ export class Builder {
   }
   // شكل دوراني على محور z، ومقدمته باتجاه -z
   lathe(pts, mat, x = 0, y = 0, z = 0, seg = 20, o = {}) {
+    // الوجه لازم يكون لبرا مهما كان ترتيب النقاط، وإلا الجسم يبان مجوّف
+    let turn = 0; for (let i = 1; i < pts.length; i++) turn += (pts[i][0] + pts[i - 1][0]) * (pts[i][1] - pts[i - 1][1]); if (turn < 0) pts = [...pts].reverse();
     const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg); g.rotateX(-Math.PI / 2);
     return this.add(g, mat, { x, y, z, ...o });
   }
@@ -72,17 +78,17 @@ export class Builder {
 
 // نبني كل شكل مرة وحدة ونعيد استخدامه
 const cache = new Map();
-function piece(key, fn) {
+export function piece(key, fn) {
   if (!cache.has(key)) { const b = new Builder(); fn(b); cache.set(key, b); }
   return cache.get(key).build();
 }
 
-function lamp(color, x, y, z, s = 0.16) {
+export function lamp(color, x, y, z, s = 0.16) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 2.6 }));
   m.position.set(x, y, z); return m;
 }
 
-function wheel(b, M, x, z, r = 0.74, w = 0.6) {
+export function wheel(b, M, x, z, r = 0.74, w = 0.6) {
   const s = Math.sign(x), e = r * 0.86;
   const g = new THREE.LatheGeometry([[r * 0.55, -w / 2], [e, -w / 2], [r, -w * 0.32], [r, w * 0.32], [e, w / 2], [r * 0.55, w / 2]].map(([a, h]) => new THREE.Vector2(a, h)), 20);
   g.rotateZ(Math.PI / 2); b.add(g, M.tire, { x, y: r, z, uv: 0.9 });
@@ -92,7 +98,7 @@ function wheel(b, M, x, z, r = 0.74, w = 0.6) {
 }
 
 // شاحنة عسكرية: كابينة وشاصي وعجلات. مقدمتها باتجاه -z
-function truck(b, M, P, { front, rear, axles }) {
+export function truck(b, M, P, { front, rear, axles }) {
   const len = rear - front, cz = (front + rear) / 2, cab = front + 1.15;
   b.box(1.0, 0.42, len, M.dark, 0, 1.06, cz);
   b.box(3.0, 0.22, len - 2.5, P, 0, 1.5, cz + 1.25);
@@ -119,7 +125,7 @@ function truck(b, M, P, { front, rear, axles }) {
   for (const z of axles) for (const s of [-1, 1]) wheel(b, M, s * 1.36, z);
 }
 
-function jacks(b, M, zs) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.7, 0.2, 0.24, M.paintDark, s * 1.75, 1.15, z); b.cyl(0.11, 0.11, 1.2, M.steel, s * 2.0, 0.65, z, { seg: 8 }); b.cyl(0.36, 0.42, 0.12, M.steel, s * 2.0, 0.07, z); } }
+export function jacks(b, M, zs) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.7, 0.2, 0.24, M.paintDark, s * 1.75, 1.15, z); b.cyl(0.11, 0.11, 1.2, M.steel, s * 2.0, 0.65, z, { seg: 8 }); b.cyl(0.36, 0.42, 0.12, M.steel, s * 2.0, 0.07, z); } }
 
 function fins(b, mat, { n = 4, r, z, span, chord, sweep = 0.4, off = Math.PI / 4 }) {
   for (let i = 0; i < n; i++) {
@@ -250,7 +256,7 @@ export function makeAirDefense(team) {
   return { group: g, parts: { turret, elev, tubes, lamp: l }, kind: 'AIR_DEFENSE' };
 }
 
-export function makePlatform(type, team) { return Object.assign(platform(type, team), { team: TEAM_KEY(team) }); }
+export function makePlatform(type, team) { const k = TEAM_KEY(team), gen = GEN[k]; return Object.assign(gen === 'arms1' ? ARMS[type](k, team) : platform(type, team), { team: `${k}-${gen}` }); }
 function platform(type, team) {
   switch (type) {
     case 'MISSILE_LAUNCHER': return makeMissileLauncher(team);

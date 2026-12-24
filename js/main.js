@@ -8,7 +8,7 @@ import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TEN
 import { setTextureQuality, materials } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
-import { makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
+import { GEN, makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
 import { paintCovers, snapBase } from './cover.js';
 import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
@@ -723,7 +723,7 @@ class Game {
     this.effects.update(dt);
     this.world.update(dt, this.t);
     for (const g of this.grounds) g.update(this.t);
-    for (const l of this.looks) l.update(dt, this.t);
+    
     this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
     this.director.update(dt);
     if (S.phase !== 'setup') this.hud.update(dt, this.t);
@@ -935,7 +935,7 @@ class Game {
 
   syncSlot(side, i, s, dt) {
     const vis = this.slotVis[side][i];
-    const key = `${s.status}:${s.type}:${s.uid}`;
+    const key = `${s.status}:${s.type}:${s.uid}:${GEN[side]}`;
     const ekey = `${side}-slot-${i}`;
     if (vis.key !== key) {
       vis.key = key;

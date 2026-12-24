@@ -101,12 +101,13 @@ function plan(w, h) {
 const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).normalize(), color: 0xffcf9c, power: 4.0, fog: 0xc7a684, exposure: 0.8 }, NIGHT = { ...NOON, sun: V(-0.2, 0.04, 0.9).normalize(), light: V(0.4, 0.7, -0.5).normalize(), color: 0x8fa6d8, power: 1.1, fog: 0x3a3338, exposure: 0.5 };
 const SHOTS = {
   all: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NOON }, front: { cam: [-3, 17, 52], at: [0, 1.5, 118], fov: 42, mood: NOON }, night: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NIGHT },
-  floor: { cam: [-6, 13, 153], at: [3, 0, 134], fov: 40, mood: NOON }, wall: { cam: [70, 13, 82], at: [43, 1.5, 103], fov: 36, mood: NOON }, paint: { cam: [-19, 5.6, 107], at: [-30.5, 2.4, 121.5], fov: 40, mood: NOON },
+  floor: { cam: [-6, 13, 153], at: [3, 0, 134], fov: 40, mood: NOON }, wall: { cam: [58, 19, 58], at: [24, 1, 100], fov: 48, mood: NOON }, paint: { cam: [-19, 5.6, 107], at: [-30.5, 2.4, 121.5], fov: 40, mood: NOON },
+  arms: { cam: [2, 9.5, 99], at: [-2, 3.4, 124], fov: 58, mood: NOON },
   tent: { cam: [-13, 7.5, 128], at: [-0.5, 4.6, 152], fov: 40, mood: NOON },
-  light: { cam: [40, 13, 84], at: [19, 0, 109], fov: 42, mood: NIGHT }, mark: { cam: [15, 9, 80], at: [2, 4.6, 106], fov: 40, mood: NOON },
+  light: { cam: [6, 22, 74], at: [-2, 0, 122], fov: 56, mood: NIGHT }, mark: { cam: [0, 38, 62], at: [0, 0, 118], fov: 62, mood: NOON },
 };
 export function snapBase(game, look, kind, w, h) {
-  game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex); L.update(0.1, 3.2);
+  game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex);
   const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: (root) => base(root, L) }); } finally { L.apply(game.myLook(), hex); }
 }
 

@@ -321,7 +321,7 @@ begin
   if not found then return jsonb_build_object('error', 'no_account'); end if;
   select * into it from app.items where id = p_item;
   if not found then return jsonb_build_object('error', 'no_item'); end if;
-  if not (app.live() ->> 'store')::boolean or (it.kind = 'tent' and not (app.live() ->> 'tents')::boolean) or (it.id = 'wall4' and not (app.live() ->> 'walls')::boolean) then return jsonb_build_object('error', 'closed'); end if;
+  if not (app.live() ->> 'store')::boolean or (it.kind = 'tent' and not (app.live() ->> 'tents')::boolean) or (it.kind = 'wall' and not (app.live() ->> 'walls')::boolean) then return jsonb_build_object('error', 'closed'); end if;
   if it.id = any (p.items) then return jsonb_build_object('error', 'have_item'); end if;
   if p.coins < it.price then return jsonb_build_object('error', 'no_coins'); end if;
   update app.players set coins = coins - it.price, items = items || it.id, base = base || jsonb_build_object(it.kind, it.id) where id = p.id returning * into p;
@@ -334,7 +334,7 @@ declare p app.players%rowtype; k text := left(pg_catalog.regexp_replace(coalesce
 begin
   select * into p from app.players where key_hash = app.hash_key(p_key) for update;
   if not found then return jsonb_build_object('error', 'no_account'); end if;
-  if k not in ('floor', 'wall', 'paint', 'light', 'mark', 'tent') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
+  if k not in ('floor', 'wall', 'paint', 'light', 'mark', 'tent', 'arms') or not (p_item = k || '0' or p_item = any (p.items)) then return jsonb_build_object('error', 'no_item'); end if;
   update app.players set base = base || jsonb_build_object(k, p_item) where id = p.id returning * into p;
   return app.purse(p);
 end $$;
@@ -393,7 +393,7 @@ alter table app.players add column admin boolean not null default false;
 create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
 alter table app.switches enable row level security;
 insert into app.switches (name) values ('walls'), ('tents'), ('store'), ('missions'), ('stats'), ('board'), ('upgrade');
-insert into app.items (id, kind, price) values ('wall4','wall',20000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000), ('tent4','tent',30000);
+insert into app.items (id, kind, price) values ('arms1','arms',10000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
 create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
 create function public.game_switches(p_key text default null) returns jsonb
 language sql stable security definer set search_path = '' as $$ select app.live() $$;

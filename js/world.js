@@ -273,17 +273,17 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   const M = materials(), P = M.paint[side], z0 = BASE_Z[side], root = new THREE.Group(), g = new THREE.Group();
   g.position.set(0, 0, z0); g.rotation.y = side === 'enemy' ? Math.PI : 0;
   root.add(g); scene.add(root);
-  const b = new Builder();
+  const b = new Builder(), cb = new Builder();
   const fb = new Builder(); fb.box(98, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 }); const floor = fb.build().children[0]; g.add(floor);
   for (const s of [-1, 1]) {
     // كشاف
     b.cyl(0.12, 0.2, 11, M.steel, s * 46, 5.9, 12, { seg: 8 }); b.box(0.2, 0.2, 2.6, M.steel, s * 46, 11.2, 12); for (const o of [-0.9, 0, 0.9]) { b.box(0.35, 0.55, 0.7, M.dark, s * 45.8, 11.5, 12 + o); b.box(0.05, 0.42, 0.56, M.lens, s * 45.6, 11.45, 12 + o); }
     // حاوية وصناديق وبراميل
-    b.box(2.6, 2.7, 6.2, M.container, s * 42, 1.85, 2); for (let i = 0; i < 15; i++) b.box(2.68, 2.3, 0.1, M.container, s * 42, 1.85, -0.8 + i * 0.4);
-    for (let i = 0; i < 7; i++) b.cyl(0.36, 0.36, 1.05, i % 3 ? P : M.red, s * (40.6 + (i % 3) * 0.8), 1.0, 8 + Math.floor(i / 3) * 0.85, { seg: 14 });
-    for (let i = 0; i < 6; i++) b.box(1.5, 0.75, 0.9, M.crate, s * (41 + (i % 2) * 1.8), 0.85 + Math.floor(i / 2) * 0.76, 17 + (i % 3) * 0.12, { ry: (i % 3) * 0.08 });
+    cb.box(2.6, 2.7, 6.2, M.container, s * 42, 1.85, 2); for (let i = 0; i < 15; i++) cb.box(2.68, 2.3, 0.1, M.container, s * 42, 1.85, -0.8 + i * 0.4);
+    for (let i = 0; i < 7; i++) cb.cyl(0.36, 0.36, 1.05, i % 3 ? P : M.red, s * (40.6 + (i % 3) * 0.8), 1.0, 8 + Math.floor(i / 3) * 0.85, { seg: 14 });
+    for (let i = 0; i < 6; i++) cb.box(1.5, 0.75, 0.9, M.crate, s * (41 + (i % 2) * 1.8), 0.85 + Math.floor(i / 2) * 0.76, 17 + (i % 3) * 0.12, { ry: (i % 3) * 0.08 });
   }
-  g.add(b.build());
+  g.add(b.build()); const clutter = cb.build(); g.add(clutter);
   const tb = new Builder();
   for (const s of [-1, 1]) {
     // برج حراسة
@@ -326,7 +326,7 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 12.1, -27); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
-    group: root, inner: g, towers, blocks, flagMat: faceMat, pads, floor, bags, flags,
+    group: root, inner: g, clutter, towers, blocks, flagMat: faceMat, pads, floor, bags, flags,
     setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
     update(t) {
       for (const f of flags) {
