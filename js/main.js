@@ -14,6 +14,7 @@ import { paintCovers, snapBase } from './cover.js';
 import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
 import { starHeight } from './tents.js';
 import { tentDeath, DEATH_SECONDS } from './tent.js';
+import { hqFeeds } from './hq.js';
 import { victory } from './victory.js';
 import { reportImpact } from './reports.js';
 import { ANY, pickMap } from './maps.js';
@@ -1148,7 +1149,7 @@ class Game {
     this.state.sides.player.tents[i].destroyed = true;
     this.effects.clear(); $('hud').classList.add('hidden');
     this.lastScene?.(); const U = this.setupScreen;
-    this.lastScene = tentDeath({
+    this.lastScene = tentDeath({ feeds: hqFeeds(this, tp),
       scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp, look: this.looks[0],
       flag: (canvas) => drawFlag(canvas, U.flag, U.savedColor()),
       frame: () => { out(false); this.effects.emitters.delete(ekey); },
@@ -1166,7 +1167,7 @@ class Game {
     if (won) { $('hud').classList.add('hidden'); this.lastScene?.(); this.lastScene = victory(this, e.reason === 'general' ? tentPos('enemy', e.tent) : null); }
     else if (died) this.dieInTent(tentPos('player', e.tent), e.tent);
     else this.director.playEnding({ x: 0, y: 5, z: 130 });
-    if (!won) setTimeout(() => this.audio.defeat(), died ? 7600 : 900);
+    if (!won) setTimeout(() => this.audio.defeat(), died ? DEATH_SECONDS * 1000 - 400 : 900);
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
       ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
