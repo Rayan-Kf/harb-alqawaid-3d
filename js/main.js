@@ -5,6 +5,7 @@ import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { StrategicBotAI, STYLE_NAMES } from './bot.js';
 import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
+import { navy } from './navy.js';
 import { growJet, flyB2 } from './jets.js';
 import { setTextureQuality, materials } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
@@ -633,7 +634,7 @@ class Game {
   }
 
   targetName(side, target) {
-    if (target.kind === 'air') return 'المطار';
+    if (target.kind === 'air') return navy('المطار');
     if (target.kind === 'tent') return TENT_NAMES[target.index];
     const s = this.state.sides[side].slots[target.index];
     return `${s.type ? TYPE_INFO[s.type].name : 'خانة'} (خانة ${target.index + 1})`;
@@ -673,7 +674,7 @@ class Game {
       } else if (m.target.kind === 'air') {
         const a = foe.air;
         show = a.status !== 'none'; dead = a.status === 'ruins';
-        label = `المطار${dead ? ' · مدمّر' : a.status === 'building' ? ' (ينبني)' : ''}`;
+        label = navy(`المطار${dead ? ' · مدمّر' : a.status === 'building' ? ' (ينبني)' : ''}`);
       } else {
         const t = foe.tents[m.target.index];
         dead = t.destroyed;
@@ -723,7 +724,7 @@ class Game {
     this.logicStep(dt);
     this.syncVisuals(dt);
     this.effects.update(dt);
-    this.world.update(dt, this.t);
+    this.world.update(dt, this.t, this);
     for (const g of this.grounds) g.update(this.t);
     
     this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
@@ -903,8 +904,8 @@ class Game {
       if (a.status === 'building') { vis.site = airfieldSite(vis.model, side, side === 'player' ? 1 : -1); vis.parked = false; }
       if (a.status === 'ruins') {
         burnAirfield(vis.model);
-        this.effects.setEmitter(ekey, { x: -48, y: 2, z: pos.z + Math.sign(pos.z) * 13 }, 1);
-        this.effects.setEmitter(ekey + '2', { x: -14, y: 2, z: pos.z + Math.sign(pos.z) * 12 }, 0.6);
+        if (!GEN.sea) this.effects.setEmitter(ekey, { x: -48, y: 2, z: pos.z + Math.sign(pos.z) * 13 }, 1);
+        if (!GEN.sea) this.effects.setEmitter(ekey + '2', { x: -14, y: 2, z: pos.z + Math.sign(pos.z) * 12 }, 0.6);
         if (a.jet === 'lost' && vis.parked) charJet(vis.model.parts.jet); else vis.model.parts.jet.visible = false;
       }
       if (side === 'player') this.director.airfield = a.status !== 'none';
