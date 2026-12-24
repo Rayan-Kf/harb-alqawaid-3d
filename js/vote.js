@@ -28,8 +28,8 @@ export class MapVote {
   }
 
   // role: 'host' أو 'guest' أو 'robot'. ترجع الخريطة، أو null إذا ما صار تصويت (خصمك على نسخة قديمة)
-  run(role) {
-    this.role = role; this.phase = 'open';
+  run(role, robot) {
+    this.role = role; this.kind = Math.random() < 0.35; // الروبوت الطيّب يمشي مع اختيارك this.phase = 'open';
     $('match').classList.add('voting');
     $('match-title').textContent = 'صوّتوا على الخريطة'; $('match-time').textContent = 'ننتظر خصمك';
     this.cards = new Map(MAPS.map(({ id, name }) => {
@@ -42,7 +42,9 @@ export class MapVote {
     const done = new Promise((r) => { this.end = r; });
     if (role === 'robot') {
       this.go(VOTE);
-      this.limit = setTimeout(() => this.setFoe(MAPS[Math.floor(Math.random() * MAPS.length)].id), 900 + Math.random() * 1800);
+      // كل روبوت له خرايط يحبها، والسريع يختار بدري
+      const pool = robot?.maps.length && Math.random() < 0.7 ? robot.maps : MAPS.map((m) => m.id);
+      this.limit = setTimeout(() => this.setFoe(pool[Math.floor(Math.random() * pool.length)]), (900 + Math.random() * 1800) * (robot?.tempo || 1));
     } else {
       this.limit = setTimeout(() => this.finish(null), OPEN);
       if (role === 'host') { if (this.foeOpen) this.go(VOTE); }
@@ -80,6 +82,7 @@ export class MapVote {
     if (this.phase !== 'vote' || this.mine === id) return;
     this.mine = id; this.game.tick(); this.mark();
     if (this.role !== 'robot') this.game.send({ k: 'pick', map: id });
+    else if (this.kind && id !== this.foe) { clearTimeout(this.limit); this.limit = setTimeout(() => this.setFoe(this.mine), 800 + Math.random() * 1200); }
     this.agree();
   }
 

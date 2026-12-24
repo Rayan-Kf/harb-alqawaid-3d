@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
-import { StrategicBotAI, STYLE_NAMES } from './bot.js';
+import { makeBot } from './personas.js';
 import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
 import { navy } from './navy.js';
 import { growJet, flyB2 } from './jets.js';
@@ -482,7 +482,7 @@ class Game {
     this.difficulty = cfg.difficulty;
     const r = this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });
     if (!r.ok) { this.hud.report(r.reason, 'bad'); return; }
-    this.bot = new StrategicBotAI(S, this.net, { side: 'enemy', difficulty: cfg.difficulty, seed: Math.floor(Math.random() * 1e9) });
+    this.bot = makeBot(S, this.net, cfg.difficulty, this.random && this.setupScreen.rival?.name);
     this.bot.setup();
     this.applyColors();
     this.menuButton('إيقاف مؤقت');
@@ -1165,7 +1165,7 @@ class Game {
       : e.reason === 'disconnect' ? (won ? `${this.setupScreen.peerName()} طلع من الجولة` : 'انقطع اتصالك بالجولة')
       : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`
         : `خلص الوقت والمعنويات متساوية (${Math.round(me.morale)}%)`;
-    const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${STYLE_NAMES[this.bot.style]}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
+    const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${this.bot.says}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
     const foeCard = this.setupScreen.foe(), random = this.random;
     if (random === 'robot' && !draw) store.set('7rb.robot', Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5) + (won ? 0.5 : -0.5))));
     const gain = S.tested ? Promise.resolve() : this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
