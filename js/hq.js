@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { materials } from './textures.js';
 import { makeJet } from './models.js';
 import { FABRIC } from './camp.js';
-import { Officer, POSES, mixPose } from './crew.js';
+import { Officer, POSES, CREW, mixPose } from './crew.js';
 
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ridge = (half, eave, top) => { const s = Math.hypot(half, top - eave), all = s + eave; return { bend: s / all, len: all, at: (u) => { const d = u * all, k = Math.min(1, d / s); return d <= s ? [half * k, top - (top - eave) * k] : [half, eave - (d - s)]; } }; };
@@ -38,6 +38,7 @@ const lines = (g) => { g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y
 export const STRIKE = {
   MISSILE: { name: 'صواريخ', radar: 'إنذار: صاروخ قادم', sat: 'تم استهداف المقر بصاروخ' },
   DRONE: { name: 'مسيّرات', radar: 'إنذار: مسيّرة تقترب', sat: 'تم استهداف المقر بمسيّرة' },
+  MORALE: { name: '', radar: 'انتهى الوقت', sat: 'المعنويات انهارت' },
   BOMB: { name: 'طيارات', radar: 'إنذار: طيارة معادية', sat: 'تم استهداف المقر بقنبلة' },
 };
 function mark(g, kind, x, y, a, s = 1) {
@@ -54,13 +55,13 @@ class Screen {
 }
 const photo = (img, green) => (g) => { g.drawImage(img, 0, 0, W, H); if (green) { g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#9dffb8'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } };
 function makeScreens(feeds) {
-  const kind = STRIKE[feeds.kind] ? feeds.kind : 'MISSILE', K = STRIKE[kind], sat = photo(feeds.sat), field = photo(feeds.air), yard = photo(feeds.yard, true), air = photo(feeds.jet);
+  const kind = STRIKE[feeds.kind] ? feeds.kind : 'MISSILE', K = STRIKE[kind], calm = kind === 'MORALE', sat = photo(feeds.sat), field = photo(feeds.air), yard = photo(feeds.yard, true), air = photo(feeds.jet);
   return {
     // القمر الصناعي: قاعدتك من فوق، والصاروخ يقرب على مقرك
     sat: new Screen((g, t, hot) => {
       sat(g); g.strokeStyle = 'rgba(190,255,214,.2)'; for (let x = 32; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 30; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
       const [x, y] = feeds.spot, p = 1 + Math.sin(t * 9) * 0.12; g.strokeStyle = hot ? '#ff4a35' : '#8fffb4'; g.lineWidth = 3; g.strokeRect(x - 20 * p, y - 20 * p, 40 * p, 40 * p); g.beginPath(); g.moveTo(x - 34, y); g.lineTo(x - 12, y); g.moveTo(x + 12, y); g.lineTo(x + 34, y); g.stroke();
-      if (hot) {
+      if (hot && !calm) {
         // الصاروخ يجي بخط مستقيم، والمسيّرة تتلوّى، والطيارة تعدي من فوق وترمي
         const k = Math.min(1, hot / 1.85), far = kind === 'BOMB' ? 1.15 : 1, at = (u) => [x + 210 * (far - u * (far + (kind === 'BOMB' ? 0.12 : 0))) + (kind === 'DRONE' ? Math.sin(u * 11) * 16 * (1 - u) : 0), y - 205 * (far - u * (far + (kind === 'BOMB' ? 0.12 : 0)))], [a, b] = at(k), [c, d] = at(k + 0.02);
         g.setLineDash([9, 6]); g.beginPath(); for (let u = 0; u <= k; u += 0.03) g.lineTo(...at(u)); g.lineTo(a, b); g.stroke(); g.setLineDash([]); g.fillStyle = '#ff4a35'; mark(g, kind, a, b, Math.atan2(d - b, c - a), 1.25);
@@ -71,15 +72,15 @@ function makeScreens(feeds) {
       g.fillStyle = '#03120a'; g.fillRect(0, 0, W, H); const x = 176, y = 160, r = 116, a = t * 2.4; g.strokeStyle = 'rgba(90,226,140,.55)'; g.lineWidth = 1.5; for (const k of [0.25, 0.5, 0.75, 1]) { g.beginPath(); g.arc(x, y, r * k, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke();
       for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(90,255,150,${0.24 * (1 - i / 26)})`; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - (i + 1) * 0.045, a - i * 0.045); g.fill(); }
       for (const [d, q] of [[0.72, 0.6], [0.5, 2.5], [0.84, 4.1]]) { const f = 1 - ((a - q) % 6.283 + 6.283) % 6.283 / 6.283; g.fillStyle = `rgba(150,255,190,${0.25 + 0.75 * f * f})`; g.beginPath(); g.arc(x + Math.cos(q) * r * d, y + Math.sin(q) * r * d, 5, 0, 7); g.fill(); }
-      if (hot) { const k = 1 - Math.min(1, hot / 1.85), q = -1.1 + (kind === 'DRONE' ? Math.sin(hot * 5) * 0.14 * k : 0); g.fillStyle = g.strokeStyle = '#ff4a35'; mark(g, kind, x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, q + Math.PI, 1.05); g.lineWidth = 2.5; g.beginPath(); g.arc(x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, 12 + (t * 40) % 14, 0, 7); g.stroke(); }
-      g.textAlign = 'right'; g.direction = 'rtl'; g.font = '600 18px Changa, sans-serif'; [...Object.values(STRIKE).map((v) => [v.name, hot && v === K ? '1' : '0']), ['المدى', '٪100']].forEach(([n, v], i) => { g.fillStyle = hot && n === K.name ? '#ff6a50' : '#8dffb4'; g.fillText(n, W - 16, 76 + i * 44); g.fillText(v, W - 104, 76 + i * 44); g.fillStyle = 'rgba(141,255,180,.22)'; g.fillRect(W - 170, 86 + i * 44, 154, 4); }); g.direction = 'ltr';
+      if (hot && !calm) { const k = 1 - Math.min(1, hot / 1.85), q = -1.1 + (kind === 'DRONE' ? Math.sin(hot * 5) * 0.14 * k : 0); g.fillStyle = g.strokeStyle = '#ff4a35'; mark(g, kind, x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, q + Math.PI, 1.05); g.lineWidth = 2.5; g.beginPath(); g.arc(x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, 12 + (t * 40) % 14, 0, 7); g.stroke(); }
+      g.textAlign = 'right'; g.direction = 'rtl'; g.font = '600 18px Changa, sans-serif'; [...Object.values(STRIKE).filter((v) => v.name).map((v) => [v.name, hot && v === K ? '1' : '0']), ['المدى', '٪100']].forEach(([n, v], i) => { g.fillStyle = hot && n === K.name ? '#ff6a50' : '#8dffb4'; g.fillText(n, W - 16, 76 + i * 44); g.fillText(v, W - 104, 76 + i * 44); g.fillStyle = 'rgba(141,255,180,.22)'; g.fillRect(W - 170, 86 + i * 44, 154, 4); }); g.direction = 'ltr';
       frame(g, 'رادار الإنذار', 'RDR-1', hot && K.radar); lines(g);
     }),
     // كاميرا تتبع الطيارة، وعليها مربع تصويب
     jet: new Screen((g, t) => { const s = 1.08 + Math.sin(t * 0.7) * 0.03; g.translate(W / 2, H / 2); g.scale(s, s); g.rotate(Math.sin(t * 0.9) * 0.02); g.translate(-W / 2, -H / 2); air(g); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#9dffc0'; g.lineWidth = 2.5; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = W / 2 + a * 120, y = H / 2 + 10 + b * 68; g.beginPath(); g.moveTo(x, y - b * 24); g.lineTo(x, y); g.lineTo(x - a * 24, y); g.stroke(); } g.font = '15px monospace'; g.fillStyle = '#9dffc0'; g.fillText(`ALT ${(8420 + Math.sin(t) * 60) | 0}`, 18, H - 18); g.fillText(`SPD ${(910 + Math.sin(t * 2) * 8) | 0}`, W - 120, H - 18); frame(g, 'تتبع الطيران', 'CAM-1'); lines(g); }),
     air: new Screen((g, t) => { field(g); frame(g, feeds.field ? 'كاميرا المطار' : 'كاميرا البوابة', `CAM-2 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
     yard: new Screen((g, t) => { yard(g); g.strokeStyle = 'rgba(190,255,214,.6)'; g.lineWidth = 2; const x = W / 2 + Math.sin(t * 0.6) * 60, y = H / 2 + 14; g.beginPath(); g.moveTo(x - 26, y); g.lineTo(x + 26, y); g.moveTo(x, y - 26); g.lineTo(x, y + 26); g.stroke(); frame(g, 'كاميرا الساحة', `NV-3 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
-    data: new Screen((g, t, hot) => { g.fillStyle = '#071018'; g.fillRect(0, 0, W, H); g.direction = 'rtl'; g.textAlign = 'right'; g.font = '600 19px Changa, sans-serif'; ['الدفاع الجوي', 'الصواريخ', 'المسيّرات', 'الرادار', 'المطار'].forEach((n, i) => { const v = 0.55 + 0.4 * Math.sin(i * 2.1 + t * 0.6); g.fillStyle = '#cfe6ff'; g.fillText(n, W - 16, 72 + i * 44); g.fillStyle = 'rgba(120,180,255,.2)'; g.fillRect(24, 58 + i * 44, 320, 16); g.fillStyle = hot ? '#ff6a50' : i % 2 ? '#f2c14e' : '#6fe39a'; g.fillRect(24, 58 + i * 44, 320 * v, 16); }); g.direction = 'ltr'; frame(g, 'حالة القاعدة', 'SYS'); lines(g); }),
+    data: new Screen((g, t, hot) => { g.fillStyle = '#071018'; g.fillRect(0, 0, W, H); g.direction = 'rtl'; g.textAlign = 'right'; g.font = '600 19px Changa, sans-serif'; ['الدفاع الجوي', 'الصواريخ', 'المسيّرات', 'الرادار', 'المطار'].forEach((n, i) => { const v = (0.55 + 0.4 * Math.sin(i * 2.1 + t * 0.6)) * (calm ? Math.max(0.03, 1 - hot * (0.5 + i * 0.12)) : 1); g.fillStyle = '#cfe6ff'; g.fillText(n, W - 16, 72 + i * 44); g.fillStyle = 'rgba(120,180,255,.2)'; g.fillRect(24, 58 + i * 44, 320, 16); g.fillStyle = hot ? '#ff6a50' : i % 2 ? '#f2c14e' : '#6fe39a'; g.fillRect(24, 58 + i * 44, 320 * v, 16); }); g.direction = 'ltr'; frame(g, 'حالة القاعدة', 'SYS'); lines(g); }),
   };
 }
 // خريطة الخطة على الطاولة: قاعدتك وقاعدته وأسهم الهجوم
@@ -146,21 +147,36 @@ export function furnish(id, dress, feeds, { built, body, plane, std, own, root }
 
   // ---------- الضباط ----------
   const crew = [], add = (look, x, z, ry, base, jobs) => { const o = new Officer({ ...look, seed: crew.length }); root.add(o.root); own(o); crew.push({ o, x, z, ry, base: { ...POSES[base], x, z, ry }, seed: crew.length * 1.7, delay: 0, ...jobs }); };
-  add({ face: 0, hat: 'cap', mustache: true, hair: 1, stars: 3, age: 1, pen: true }, -0.6, -1.62, 0.12, 'plan', { chief: true, delay: 0.32, to: [-0.95, -2.2], fly: 'fly', fall: 'supine', land: [-1.5, -3.1, 0.5] });
-  add({ face: 1, hat: 'green', beard: true, skin: 1, stars: 3 }, 0.64, -1.66, -0.2, 'lean', { second: true, delay: 0.42, fly: 'fly', fall: 'side', land: [1.7, -2.9, -0.7] });
-  add({ face: 2, hat: 'red', skin: 2, mustache: true, vest: true }, -1.66, -0.45, Math.PI / 2 - 0.25, 'arms', { hero: true, delay: 0.36, to: [-1.15, 0.45], fly: 'flyFwd', fall: 'prone', land: [-1.12, 0.78, 0.1] });
-  add({ face: 3, headset: true, hat: 'green', skin: 3, vest: true }, s1[0], s1[1], s1[2], 'sit', { seat: true, spotter: true, delay: 0.02, fly: 'fly', fall: 'prone2', land: [-bx + 0.5, -1.35, 0.7] });
+  add({ ...CREW[0], pen: feeds.kind !== 'MORALE' }, -0.6, -1.62, 0.12, 'plan', { chief: true, delay: 0.32, to: [-0.95, -2.2], fly: 'fly', fall: 'supine', land: [-1.5, -3.1, 0.5] });
+  add(CREW[1], 0.64, -1.66, -0.2, 'lean', { second: true, delay: 0.42, fly: 'fly', fall: 'side', land: [1.7, -2.9, -0.7] });
+  add(CREW[2], -1.66, -0.45, Math.PI / 2 - 0.25, 'arms', { hero: true, delay: 0.36, to: [-1.15, 0.45], fly: 'flyFwd', fall: 'prone', land: [-1.12, 0.78, 0.1] });
+  add(CREW[3], s1[0], s1[1], s1[2], 'sit', { seat: true, spotter: true, delay: 0.02, fly: 'fly', fall: 'prone2', land: [-bx + 0.5, -1.35, 0.7] });
   if (S.men > 4) add({ face: 1, headset: true, hat: 'red', skin: 0, beard: true }, s2[0], s2[1], s2[2], 'sit', { seat: true, delay: 0.2, fly: 'fly', fall: 'side', land: [bx - 0.2, -1.2, -0.9] });
   if (S.men > 5) add({ face: 0, hat: 'green', skin: 1, mustache: true, hair: 2 }, 1.74, -0.5, -Math.PI / 2 + 0.3, 'belt', { watch: true, delay: 0.48, fly: 'fly', fall: 'supine', land: [2.7, 0.3, -1.2] });
 
-  let drawn = -1, last = 0; const ALARM = 1.55;
+  let drawn = -1, last = 0; const calm = feeds.kind === 'MORALE', ALARM = calm ? 0.7 : 1.55, order = [screens.yard, screens.jet, screens.data, screens.air, screens.radar, screens.sat], OFF = (i) => 2.1 + i * 0.42;
   return {
     S, map, screens, ALARM, eye: [-bx + 0.5, by - 0.1, -3.5],
     update(t, q, boom) {
       const hot = Math.max(0, t - ALARM);
-      if (t - drawn > (q < 0 ? 0.066 : 0.25) && q < 1.5) { drawn = t; for (const s of all) s.update(t, hot); }
-      if (q >= 0) for (const s of all) s.mat.emissiveIntensity = q > 2.4 ? 0.12 : Math.random() < 0.35 ? 0 : 0.8;
+      if (t - drawn > (q < 0 ? 0.066 : 0.25) && (calm || q < 1.5)) { drawn = t; for (const s of all) s.update(t, hot); }
+      if (q >= 0 && !calm) for (const s of all) s.mat.emissiveIntensity = q > 2.4 ? 0.12 : Math.random() < 0.35 ? 0 : 0.8;
       const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
+      // انتهى الوقت: الشاشات تطفي وحدة وحدة، والقائد يحط قبعته على الطاولة، والباقين روسهم نازلة
+      if (calm) {
+        order.forEach((s, i) => { const k = t - OFF(i); if (k > 0) s.mat.emissiveIntensity = k < 0.12 ? 2 : k < 0.2 ? 0.3 : 0.015; });
+        for (const c of crew) {
+          const w = t + c.seed, breath = Math.sin(w * 1.5) * 0.012; let p = { ...c.base }, slow = 0.5;
+          if (c.chief) {
+            p = { ...POSES[t < 1.5 ? 'rest' : t < 2.5 ? 'capUp' : t < 4 ? 'capDown' : 'rest'], x: c.x, z: c.z, ry: c.ry }; if (t < 1.5) { p.hp = 0.1; p.hy = -0.7; p.lid = 0; } slow = t < 1.5 ? 0.8 : 0.55;
+            const cap = c.o.cap, hand = c.o.arms[1].h; if (t > 2.35 && cap.parent === c.o.head) { c.o.root.updateMatrixWorld(true); hand.attach(cap); } if (t > 3.65 && cap.parent === hand) { c.o.root.updateMatrixWorld(true); root.attach(cap); c.drop = { p: cap.position.clone(), q: cap.quaternion.clone(), t }; }
+            if (c.drop) { const k = smooth(0, 0.22, t - c.drop.t); cap.position.lerpVectors(c.drop.p, new THREE.Vector3(c.drop.p.x, 0.735, Math.max(-1.12, c.drop.p.z)), k); cap.quaternion.slerpQuaternions(c.drop.q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, 0)), k); }
+          } else if (c.seat) { if (t > 1.6 + c.delay * 3) p = { ...POSES.slump, x: c.x, z: c.z, ry: c.ry }; else { p.hp = -0.1; p.lid = 0; } }
+          else if (t > 1.9 + c.delay * 2) { p = { ...POSES[c.second ? 'rest' : 'bow'], x: c.x, z: c.z, ry: c.ry }; if (c.hero) p.hy = Math.sin(t * 2.2) * 0.12 * (t < 4 ? 1 : 0.2); } else { p.hy = c.second ? 0.5 : 0.75; p.hp = -0.05; }
+          p.sp += breath; if (p.lid < 0.5) p.lid = Math.max(p.lid, c.o.blink(t)); c.o.drive(p, dt, slow);
+        }
+        return;
+      }
       for (const c of crew) {
         const w = t + c.seed, n = (f, o = 0) => Math.sin(w * f + o) * 0.6 + Math.sin(w * f * 1.73 + o * 2 + 1) * 0.4; let p = { ...c.base }, stiff = 1;
         // نَفَس، ونقل الوزن من رجل لرجل، وعيون تتحرك قبل الراس
