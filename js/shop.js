@@ -11,7 +11,8 @@ export class Shop {
   // act: { snap(look, kind, w, h) يرسم صورة، audio, go(view) }
   constructor(account, act) {
     this.account = account; this.act = act; this.kind = 'wall'; this.pick = null; this.thumbs = new Map();
-    $('shop-tabs').replaceChildren(...KINDS.map(([k, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.kind = k; b.textContent = name; b.onclick = () => { this.kind = k; this.pick = null; this.sure = false; this.render(); }; return b; }));
+const tab = (label, kinds) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.kind = kinds[0]; b.kinds = kinds; b.textContent = label; b.onclick = () => { this.kind = kinds.find(kindOpen) || kinds[0]; this.pick = null; this.sure = false; this.render(); }; return b; }, groups = new Map(); for (const [k, name, group] of KINDS) groups.set(group || name, [...(groups.get(group || name) || []), k]);
+    $('shop-tabs').replaceChildren(...[...groups].map(([name, kinds]) => tab(name, kinds))); $('shop-sub').replaceChildren(...KINDS.filter((k) => k[2]).map(([k, name]) => tab(name, [k])));
     $('shop-go').onclick = () => this.submit();
     addEventListener('resize', () => { this.seen = ''; if (this.open) this.draw(); });
   }
@@ -23,10 +24,10 @@ export class Shop {
   bought(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
 
   render() {
-    const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (!kindOpen(this.kind)) this.kind = 'mark'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = !kindOpen(b.dataset.kind); }
+    const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (!kindOpen(this.kind)) this.kind = 'mark'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = !b.kinds.some(kindOpen); }
     const coins = this.me?.coins || 0; $('coins').textContent = mode.live ? '∞' : money(coins); renderMissions($('missions-list'), this.me?.missions);
     this.open = $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); if (!this.open) return;
-    for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.kind === this.kind);
+    for (const b of [...$('shop-tabs').children, ...$('shop-sub').children]) b.setAttribute('aria-pressed', b.kinds.includes(this.kind)); $('shop-sub').hidden = !KINDS.find(([k]) => k === this.kind)[2];
     const id = this.chosen, it = itemOf(id), on = this.worn[this.kind] === id, own = this.owns(id), short = it.price - coins, go = $('shop-go');
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);

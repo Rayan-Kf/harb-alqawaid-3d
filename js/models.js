@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { materials, runwayTex } from './textures.js';
-import { ARMS } from './arms.js';
+import { ARMS, useRide } from './arms.js';
+import { drawJet } from './jets.js';
 
-// أي جيل من البطاريات عند كل طرف: الأساسي أو الجديد. يتغير من المتجر
-export const GEN = { player: 'arms0', enemy: 'arms0' };
+// أي مستوى من كل سلاح وأي طيارة عند كل طرف. يتغير من المتجر، و0 هو الأساسي
+const first = () => ({ AIR_DEFENSE: 0, RADAR: 0, DRONE_PAD: 0, MISSILE_LAUNCHER: 0, JET: 0 });
+export const GEN = { player: first(), enemy: first() };
 
 export const MATERIALS = { get charred() { return materials().charred; } };
 const TEAM_KEY = (team) => (team === 0xff4a3a ? 'enemy' : 'player');
@@ -256,7 +258,7 @@ export function makeAirDefense(team) {
   return { group: g, parts: { turret, elev, tubes, lamp: l }, kind: 'AIR_DEFENSE' };
 }
 
-export function makePlatform(type, team) { const k = TEAM_KEY(team), gen = GEN[k]; return Object.assign(gen === 'arms1' ? ARMS[type](k, team) : platform(type, team), { team: `${k}-${gen}` }); }
+export function makePlatform(type, team) { const k = TEAM_KEY(team), gen = GEN[k][type]; return Object.assign(gen ? (useRide(gen), ARMS[type](k, team)) : platform(type, team), { team: `${k}-${gen}` }); }
 function platform(type, team) {
   switch (type) {
     case 'MISSILE_LAUNCHER': return makeMissileLauncher(team);
@@ -313,7 +315,7 @@ export function makeRuins(scale = 1, type = null, team = 0, house = null) {
   return g;
 }
 
-function flame(len, r, color, power) {
+export function flame(len, r, color, power) {
   const g = new THREE.ConeGeometry(r, len, 12, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, len / 2);
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 }
@@ -326,7 +328,7 @@ export function makeMissile(team) {
 
 // طيارة حربية بجناح مائل وذيلين. مقدمتها باتجاه -z
 export function makeJet(team) {
-  const k = TEAM_KEY(team), M = materials(), P = M.jet[k];
+  const k = TEAM_KEY(team); if (GEN[k].JET) return drawJet(`jet${GEN[k].JET}`, k); const M = materials(), P = M.jet[k];
   const slab = (pts, d) => { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z))); const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); return g; };
   const g = piece('jet-' + k, (b) => {
     // الجسم: أنف مدبب وبدن ينتهي بفوهة المحرك
@@ -409,7 +411,7 @@ export function makeAirfield(team) {
   }));
   const l = lamp(0xff3030, 0, 11.9, 0, 0.26); tower.add(l); g.add(tower);
   const jet = makeJet(team); jet.position.set(-48, 1.62, 0); jet.userData.glow.visible = false; g.add(jet);
-  return { group: g, parts: { hangar, tower, lamp: l, jet, runway: rw, tiles, base } };
+  return { group: g, tag: GEN[k].JET, parts: { hangar, tower, lamp: l, jet, runway: rw, tiles, base } };
 }
 
 export function burnAirfield(a) {

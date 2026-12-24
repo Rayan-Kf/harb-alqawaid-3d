@@ -891,7 +891,7 @@ class Game {
 
   syncAir(side, a, dt) {
     const vis = this.airVis[side], ekey = `${side}-air`, pos = airPos(side);
-    const key = `${a.status}:${a.uid}`;
+    const key = `${a.status}:${a.uid}:${GEN[side].JET}`;
     if (vis.key !== key) {
       vis.key = key;
       vis.root.clear(); vis.model = null; vis.site?.dispose(); vis.site = null;
@@ -935,7 +935,7 @@ class Game {
 
   syncSlot(side, i, s, dt) {
     const vis = this.slotVis[side][i];
-    const key = `${s.status}:${s.type}:${s.uid}:${GEN[side]}`;
+    const key = `${s.status}:${s.type}:${s.uid}:${GEN[side][s.type]}`;
     const ekey = `${side}-slot-${i}`;
     if (vis.key !== key) {
       vis.key = key;
