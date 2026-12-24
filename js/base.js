@@ -9,7 +9,7 @@ import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
 // القسم الثالث: التبويب اللي يجمع أكثر من نوع
-export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
+export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['air', 'المطار'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
 export const ITEMS = [
   { id: 'wall0', kind: 'wall', name: 'أكياس رمل', price: 0 },
   { id: 'wall1', kind: 'wall', name: 'سواتر ميدانية', price: 2500 },
@@ -52,6 +52,9 @@ export const ITEMS = [
   { id: 'jet2', kind: 'jet', name: 'إف-35', price: 12000 },
   { id: 'jet4', kind: 'jet', name: 'إف-22', price: 15000 },
   { id: 'jet5', kind: 'jet', name: 'قاذفة شبحية', price: 20000 },
+  { id: 'air0', kind: 'air', name: 'المطار الأساسي', price: 0 },
+  { id: 'air1', kind: 'air', name: 'قاعدة جوية', price: 10000 },
+  { id: 'air2', kind: 'air', name: 'مطار حربي كبير', price: 25000 },
   { id: 'mark0', kind: 'mark', name: 'بدون', price: 0 },
   { id: 'mark1', kind: 'mark', name: 'مدرعات وشاحنات', price: 2500 },
   { id: 'mark2', kind: 'mark', name: 'دبابات ووقود', price: 6000 },
@@ -115,7 +118,7 @@ function dye(side, id) {
   into.forEach((m, i) => { for (const k of MAPS) if (from[i][k]) m[k] = from[i][k]; });
 }
 
-const GENS = { ad: 'AIR_DEFENSE', rd: 'RADAR', dp: 'DRONE_PAD', ml: 'MISSILE_LAUNCHER', jet: 'JET' };
+const GENS = { ad: 'AIR_DEFENSE', rd: 'RADAR', dp: 'DRONE_PAD', ml: 'MISSILE_LAUNCHER', jet: 'JET', air: 'AIR' };
 // قاعدة وحدة: نغيّر شكلها بأي وقت، والقطع القديمة تنرمى
 export class BaseLook {
   constructor(ground, side) { this.ground = ground; this.side = side; this.now = {}; this.parts = {}; this.drape = std({ color: 0x2f74d8, roughness: 0.85, side: THREE.DoubleSide }); this.lamp = std({ color: 0x3a2a14, emissive: 0xffe2b0, emissiveIntensity: 2.2 }); this.neon = std({ color: 0x101010, emissive: 0x2f74d8, emissiveIntensity: 1.6 }); }
