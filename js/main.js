@@ -5,7 +5,7 @@ import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { StrategicBotAI, STYLE_NAMES } from './bot.js';
 import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
-import { growJet } from './jets.js';
+import { growJet, flyB2 } from './jets.js';
 import { setTextureQuality, materials } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
@@ -17,7 +17,7 @@ import { starHeight } from './tents.js';
 import { ending } from './endings.js';
 import { warmCrew } from './crew.js';
 import { victory } from './victory.js';
-import { reportImpact } from './reports.js';
+import { reportImpact, reportMiss } from './reports.js';
 import { ANY, pickMap } from './maps.js';
 import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
@@ -538,7 +538,7 @@ class Game {
     if (this.mode === 'guest') return this.guestAct(action);
     const r = this.net.dispatch('player', action);
     if (!r.ok) { this.hud.report(r.reason, 'warn'); this.audio.deny(); }
-    else if (action.type !== 'LAUNCH' && action.type !== 'INTERCEPT') this.audio.click();
+    else if (!['LAUNCH', 'INTERCEPT', 'AIM'].includes(action.type)) this.audio.click();
     return r;
   }
 
@@ -551,7 +551,7 @@ class Game {
       if (!S.validTarget('player', action.target)) { this.hud.report('الهدف غير صالح', 'warn'); this.audio.deny(); return { ok: false }; }
     }
     this.session.send('action', { id: ++this.actSeq, action });
-    if (action.type !== 'LAUNCH' && action.type !== 'INTERCEPT') this.audio.click();
+    if (!['LAUNCH', 'INTERCEPT', 'AIM'].includes(action.type)) this.audio.click();
     return { ok: true };
   }
 
@@ -885,7 +885,7 @@ class Game {
     v.bank = (v.bank || 0) + (Math.max(-1.15, Math.min(1.15, turn * 0.9)) - (v.bank || 0)) * Math.min(1, dt * 4);
     m.rotateZ(p.pos.y > 3 ? v.bank : 0);
     m.position.y += low && p.pos.y < 2 ? 0.32 : 0;
-    growJet(m, GEN[p.owner].JET, p.pos.y, DIR[p.owner]);
+    if (GEN[p.owner].JET === 5) flyB2(m, (q) => this.state.projPosAt(p, Math.max(0, Math.min(1, q / p.dur))), s, p.dur, DIR[p.owner], p.path, dt);
     u.gear.visible = low; u.bomb.visible = !p.struck;
     const back = s > p.dur - 5;
     u.glow.visible = !back; u.glow.scale.z = (s < 4 ? 1.25 : 0.6) + Math.random() * 0.3;
@@ -1090,7 +1090,7 @@ class Game {
       }
       case 'intercept_miss':
         if (e.itc) { this.effects.airBurst(e.itc.pos, 0.5); this.audio.airBurst(Math.min(1, this.audioDist(e.itc.pos) + 0.2)); }
-        if (e.itc && e.itc.owner === 'player' && e.proj && e.proj.state === 'flying' && !this.rateLimited('miss', 3)) H.report('❌ صاروخ الاعتراض أخطأ، التهديد مكمّل', 'warn');
+        reportMiss(e, H, () => this.rateLimited('miss', 3));
         break;
       case 'crash_ground':
         this.effects.explosion(e.proj.pos, e.proj.kind === 'JET' ? 1.2 : 0.55);
