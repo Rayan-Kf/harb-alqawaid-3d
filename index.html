@@ -264,8 +264,10 @@
         <p class="note">جولة ضد البوت وأنت المتحكم: خله يرسل عليك أي سلاح، وكل شي مجاني، ورجّع أي شي تدمّر، وجرّب كل الأشكال والخرايط. ما تنحسب فيها نقاط ولا عملات.</p>
         <button id="lab-open" class="btn primary">ادخل ميدان التجربة</button>
         <h3>شف النهاية على طول</h3>
-        <p class="note">تبدأ جولة ضد البوت وتنهيها على طول، عشان تشوف المشهد والنتيجة. ما تنحسب فيها نقاط ولا عملات. وإذا وضع الأدمن شغّال تلقى نفس الزرين في قائمة الإيقاف داخل جولات البوت.</p>
-        <div class="line"><button class="btn" data-end="win">انتصار فوري</button><button class="btn danger" data-end="lose">هزيمة فورية</button></div>
+        <p class="note">تبدأ جولة ضد البوت وتنهيها على طول، عشان تشوف المشهد والنتيجة. ما تنحسب فيها نقاط ولا عملات. وإذا وضع الأدمن شغّال تلقى نفس الأزرار في قائمة الإيقاف داخل جولات البوت.</p>
+        <button class="btn" data-end="win">انتصار فوري</button>
+        <p class="end-by">هزيمة فورية، والضربة من:</p>
+        <div class="line ends"><button class="btn danger" data-end="lose" data-kind="MISSILE">صاروخ</button><button class="btn danger" data-end="lose" data-kind="DRONE">مسيّرة</button><button class="btn danger" data-end="lose" data-kind="BOMB">طيارة</button></div>
         <p id="admin-error" class="error" role="alert"></p>
       </section>
       <section class="view sheet" data-is="friends">
@@ -319,6 +321,7 @@
           <span class="or">أو</span>
           <input id="room-code" inputmode="numeric" maxlength="5" placeholder="كود الغرفة" autocomplete="off" />
           <button id="room-join" class="btn">ادخل</button>
+          <button id="room-ask" class="btn" aria-expanded="false" aria-controls="room-friends">ادعُ صديق</button>
         </div>
         <div id="room-status" class="room-status"></div>
         <ul id="room-players" class="hidden" aria-label="اللاعبين في الغرفة"></ul>
@@ -377,7 +380,7 @@
       <button class="btn fs-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>شاشة كاملة</span></button>
       <div class="menu-size">حجم القوائم <span class="ui-size"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></div>
       <button id="hide-icons" class="btn" hidden>إخفاء الأيقونات</button>
-      <div id="admin-end" class="admin-end" hidden><div class="line"><button class="btn small" data-end="win">انتصار فوري</button><button class="btn danger small" data-end="lose">هزيمة فورية</button></div></div>
+      <div id="admin-end" class="admin-end" hidden><button class="btn small" data-end="win">انتصار فوري</button><p class="end-by">هزيمة فورية، والضربة من:</p><div class="line ends"><button class="btn danger small" data-end="lose" data-kind="MISSILE">صاروخ</button><button class="btn danger small" data-end="lose" data-kind="DRONE">مسيّرة</button><button class="btn danger small" data-end="lose" data-kind="BOMB">طيارة</button></div></div>
       <button id="btn-surrender" class="btn danger">استسلام</button>
     </div>
   </div>
