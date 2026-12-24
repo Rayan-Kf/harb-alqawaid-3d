@@ -76,6 +76,7 @@ export class Home {
     $('win-text').value = act.look().win;
     $('win-text').oninput = () => { act.look().win = cleanLine($('win-text').value, MAX_WIN); this.lookChanged(); };
     document.fonts?.load("700 40px Changa", 'علم A').then(() => { this.render(); act.look().online.colorsChanged(); }).catch(() => {});
+    $('room-ask').onclick = () => { this.asking = !this.asking; act.audio.click(); this.renderRoomFriends(); };
     $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
     $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
     this.render(); this.renderBoard(); this.loadBoard();
@@ -245,15 +246,19 @@ export class Home {
     section(list, 'أرسلت لهم طلب', A.sent.map((p) => this.row(p, 'بانتظار موافقته', this.button(p.id, 'إلغاء', () => A.removeFriend(p.id)))));
   }
 
-  // وأنت في غرفتك تنتظر: أصدقاءك المتصلين، تدعوهم بضغطة
+  // «ادعُ صديق»: أصدقاءك المتصلين، وضغطة وحدة تفتح غرفة وترسل الدعوة. وتبقى ظاهرة وأنت تنتظر في غرفتك
   renderRoomFriends() {
-    const box = $('room-friends'), on = this.account.friends.filter((f) => f.status === 'home' || f.status === 'room');
-    const show = !!this.act.room() && this.account.state === 'ready' && on.length > 0;
-    box.classList.toggle('hidden', !show);
-    box.replaceChildren();
-    if (!show) return;
-    const ul = el('ul', 'people'); ul.append(...on.map((f) => this.row(f, STATUS[f.status], this.inviteButton(f))));
-    box.append(el('h3', '', 'ادعُ صديق متصل'), ul);
+    const A = this.account, box = $('room-friends'), U = this.act.look(), waiting = !!this.act.room(), idle = U.mode === 'online' && !U.random && ['idle', 'error', undefined].includes(U.room.state);
+    if (!idle && !waiting) this.asking = false; $('room-ask').setAttribute('aria-expanded', !!this.asking);
+    const all = A.state === 'ready' ? A.friends.filter((f) => f.status !== 'offline').sort((a, b) => RANK[a.status] - RANK[b.status]) : [], free = all.filter((f) => f.status === 'home' || f.status === 'room'), show = (idle && this.asking) || (waiting && (this.asking || free.length > 0));
+    box.classList.toggle('hidden', !show); box.replaceChildren(); if (!show) return;
+    const say = (text, label, view) => { box.append(el('p', 'note', text)); if (label) { const b = el('button', 'btn small', label); b.onclick = () => this.act.leaveTo(view); box.append(b); } };
+    box.append(el('h3', '', 'أصدقاءك المتصلين'));
+    if (A.state === 'none') say('سوّ حساب عشان تضيف أصدقاءك وتدعوهم.', 'سوّ حساب', 'account');
+    else if (A.state !== 'ready') say('تعذّر الاتصال بالسيرفر. نحاول مرة ثانية…');
+    else if (!A.friends.length) say('ما عندك أصدقاء للحين.', 'أضف صديق', 'friends');
+    else if (!all.length) say('ما فيه أحد من أصدقائك متصل الحين. أول ما يدخل واحد يطلع لك هنا.');
+    else { const ul = el('ul', 'people'); ul.append(...all.map((f) => this.row(f, STATUS[f.status], ...(free.includes(f) ? [this.inviteButton(f)] : [])))); box.append(ul); }
   }
 
   renderInvite() {
