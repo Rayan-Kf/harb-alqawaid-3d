@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { materials, runwayTex } from './textures.js';
 import { ARMS, useRide } from './arms.js';
 import { drawJet } from './jets.js';
-import { seaAirfield } from './fleet.js';
+import { seaAirfield, sinkCarrier } from './fleet.js';
 import { bigAirfield } from './air.js';
 
 // أي مستوى من كل سلاح وأي طيارة عند كل طرف. يتغير من المتجر، و0 هو الأساسي
@@ -423,7 +423,7 @@ export function makeAirfield(team) {
 }
 
 export function burnAirfield(a) {
-  a.group.userData.burnt = true;
+  a.group.userData.burnt = true; if (a.side) { sinkCarrier(a); return; }
   const M = materials();
   for (const p of [a.parts.hangar, a.parts.tower]) p.traverse((m) => { if (m.isMesh) m.material = M.charred; });
   a.parts.lamp.visible = false;
