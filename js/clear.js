@@ -4,8 +4,8 @@ import { GAME_RULES as R } from './rules.js';
 import { BASE_Z, DIR, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
 
 //            السور، البوابة، أبراج الزوايا
-const WALL = { wall0: [2.1, 2.1, 0], wall1: [4.4, 4.4, 12.6], wall2: [5.8, 10.4, 15.4], wall3: [6.6, 10.4, 15.4] };
-const TENT = { tent0: 6.6, tent1: 7.6, tent2: 11.4, tent3: 14 };
+const WALL = { wall0: [2.1, 2.1, 0], wall1: [4.4, 4.4, 12.6], wall2: [5.8, 10.4, 15.4], wall3: [6.6, 10.4, 15.4], wall4: [5.4, 5.4, 12.6], wall5: [3.8, 4.4, 12.6], wall6: [6.2, 8.5, 8.5], wall7: [5.4, 10.4, 15.4], wall8: [9, 10.4, 15.4] };
+const TENT = { tent0: 6.6, tent1: 7.6, tent2: 11.4, tent3: 14, tent4: 6.4, tent5: 8, tent6: 10.6, tent7: 5, tent8: 5.6, tent9: 11 };
 const MARK = { mark1: [[25, 44, 20, 31, 5.5]], mark2: [[25, 44, 20, 32, 5.5], [10.5, 16, -32, -25, 23], [35, 42, -34, -26, 12]], mark3: [[24, 46, 18.5, 34, 7.6], [10, 18, -33, -25, 27.5], [37.5, 44.5, -33, -25, 13], [38, 49.5, -21, 2, 6]] };
 const LAMPS = [[12.6, 15.4, -14.4, -11.6, 9], [12.6, 15.4, 19.6, 22.4, 9]];
 const looks = { player: {}, enemy: {} }, boxes = { player: null, enemy: null };
@@ -17,6 +17,7 @@ function build(side) {
   const both = (x0, x1, f0, f1, top, o) => { add(x0, x1, f0, f1, top, o); add(-x1, -x0, f0, f1, top, o); };
   add(-52, 52, 33.7, 36.3, w); add(-52, 52, -36.3, -33.7, w); both(49.7, 52.3, -36, 36, w);
   add(-13.2, 13.2, 31.8, 38.2, gate); for (const f of [33, -33]) both(44.3, 54, f - 5, f + 5, corner);
+  if (L.wall === 'wall5') { both(9, 52, 31.5, 42, 3.8); add(-52, 52, -38.5, -31.5, 3.8); }
   if (L.wall === 'wall0' || !L.wall) both(42.3, 47.7, 26.3, 31.7, 11.4);
   both(44, 48, -14, -10, 12);
   both(13.4, 29.4, 25.4, 28.6, 14.9, { thin: true }); // الأعلام وساريتها

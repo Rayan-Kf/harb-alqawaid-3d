@@ -393,7 +393,7 @@ alter table app.players add column admin boolean not null default false;
 create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
 alter table app.switches enable row level security;
 insert into app.switches (name) values ('walls'), ('tents'), ('store'), ('missions'), ('stats'), ('board'), ('upgrade');
-insert into app.items (id, kind, price) values ('arms1','arms',10000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
+insert into app.items (id, kind, price) values ('arms1','arms',10000), ('wall4','wall',3500), ('wall5','wall',4500), ('wall6','wall',8000), ('wall7','wall',10000), ('wall8','wall',18000), ('tent4','tent',2000), ('tent8','tent',5000), ('tent7','tent',6000), ('tent9','tent',10000), ('tent5','tent',12000), ('tent6','tent',25000), ('floor4','floor',1500), ('floor5','floor',4000), ('floor6','floor',8000), ('floor7','floor',14000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
 create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
 create function public.game_switches(p_key text default null) returns jsonb
 language sql stable security definer set search_path = '' as $$ select app.live() $$;
