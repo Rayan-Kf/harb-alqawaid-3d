@@ -4,7 +4,8 @@ import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { StrategicBotAI, STYLE_NAMES } from './bot.js';
-import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL } from './layout.js';
+import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
+import { growJet } from './jets.js';
 import { setTextureQuality, materials } from './textures.js';
 import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
@@ -109,7 +110,7 @@ class Game {
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
-      lab: () => openLab(this), testEnd: (won, kind) => testEnd(this, won, kind),
+      lab: () => openLab(this), testEnd: (how, kind) => testEnd(this, how, kind),
       modeChanged: () => this.applyColors(), shop: { wore: () => this.applyColors(), snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
@@ -884,6 +885,7 @@ class Game {
     v.bank = (v.bank || 0) + (Math.max(-1.15, Math.min(1.15, turn * 0.9)) - (v.bank || 0)) * Math.min(1, dt * 4);
     m.rotateZ(p.pos.y > 3 ? v.bank : 0);
     m.position.y += low && p.pos.y < 2 ? 0.32 : 0;
+    growJet(m, GEN[p.owner].JET, p.pos.y, DIR[p.owner]);
     u.gear.visible = low; u.bomb.visible = !p.struck;
     const back = s > p.dur - 5;
     u.glow.visible = !back; u.glow.scale.z = (s < 4 ? 1.25 : 0.6) + Math.random() * 0.3;
@@ -897,7 +899,7 @@ class Game {
       vis.key = key;
       vis.root.clear(); vis.model = null; vis.site?.dispose(); vis.site = null;
       this.effects.setEmitter(ekey, null); this.effects.setEmitter(ekey + '2', null);
-      if (a.status !== 'none') { vis.model = makeAirfield(TEAM[side]); vis.root.add(vis.model.group); }
+      if (a.status !== 'none') { vis.model = makeAirfield(TEAM[side]); vis.root.add(vis.model.group); growJet(vis.model.parts.jet, GEN[side].JET, 0, DIR[side]); }
       if (a.status === 'building') { vis.site = airfieldSite(vis.model, side, side === 'player' ? 1 : -1); vis.parked = false; }
       if (a.status === 'ruins') {
         burnAirfield(vis.model);
@@ -1140,7 +1142,7 @@ class Game {
     if (e.result === 'platform' || e.result === 'general' || e.result === 'air') this.effects.cookOff(pos, e.result === 'general' ? 6 : 4);
     if (e.result === 'late') return;
     if (p.owner === 'player') this.director.cineEvent('impact', () => pos, 2.6);
-    reportImpact(e, H, this.audio, this.setupScreen);
+    reportImpact(e, H, this.audio, this.setupScreen, this.state);
   }
 
   onGameOver(e) {
@@ -1156,6 +1158,7 @@ class Game {
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
       ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
+      : e.reason === 'wiped' ? (won ? `كل قاعدة ${this.setupScreen.foeTitle()} صارت ركام` : 'قاعدتك كلها صارت ركام')
       : e.reason === 'surrender' ? (won ? 'العدو استسلم' : 'استسلمت')
       : e.reason === 'disconnect' ? (won ? `${this.setupScreen.peerName()} طلع من الجولة` : 'انقطع اتصالك بالجولة')
       : e.reason === 'morale' ? `خلص الوقت ومعنوياتك ${Math.round(me.morale)}% مقابل ${Math.round(foe.morale)}%`
