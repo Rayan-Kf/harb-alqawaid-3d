@@ -120,8 +120,8 @@ class Game {
       me: () => { const U = this.setupScreen; return { name: U.name || 'أنت', flag: U.flag, color: U.color, points: this.account.me?.points }; },
       open: (room, host) => this.openRandomRoom(room, host),
       drop: () => { this.leaveRoom(); this.newMatch(); this.setupScreen.setRoom({ state: 'idle' }); },
-      startOnline: () => { this.setupScreen.waiting = false; this.setupScreen.ready(); },
-      startRobot: (r, cfg) => this.beginRobot(r, cfg),
+      startOnline: (map) => { this.voted = map; this.setupScreen.waiting = false; this.setupScreen.ready(); },
+      startRobot: (r, cfg, map) => { this.voted = map; this.beginRobot(r, cfg); }, send: (d) => this.session?.send('vote', d),
       cancel: () => { this.match.cancelSearch(); this.openSetup('random'); this.match.hide(); },
       tick: () => this.audio.click(), chime: () => this.audio.buildDone(),
     });
@@ -382,6 +382,7 @@ class Game {
         this.hud.report('صاحب الغرفة طلّعك منها', 'warn');
         if (S.phase === 'setup') { this.newMatch(); this.setupScreen.setRoom({ state: 'error', text: 'صاحب الغرفة طلّعك منها' }); }
         break;
+      case 'vote': this.match.vote.net(m); break;
       case 'me':
         this.setupScreen.setPeer(m);
         if (this.match.on && this.setupScreen.peer) this.match.peer(this.setupScreen.peer);
@@ -421,7 +422,7 @@ class Game {
     if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
     if (!r.ok) { this.setupScreen.setRoom({ state: 'connected', text: r.reason }); return; }
     this.hostCfg = null; this.guestSetup = null;
-    const map = this.useMap(this.random ? ANY : this.setupScreen.map);
+    const map = this.useMap(this.random ? this.voted || ANY : this.setupScreen.map);
     this.session.send('start', { autoDefense: S.autoDefense, minutes: S.matchSeconds / 60, map });
     this.beginOnline();
   }
@@ -474,7 +475,7 @@ class Game {
 
   begin(cfg) {
     this.audio.unlock(); autoLab(this); warmCrew();
-    this.applyQuality(cfg.quality); this.useMap(this.random ? ANY : this.setupScreen.map);
+    this.applyQuality(cfg.quality); this.useMap(this.random ? this.voted || ANY : this.setupScreen.map);
     const S = this.state;
     S.autoDefense = cfg.autoDefense;
     S.setMinutes(cfg.minutes);
