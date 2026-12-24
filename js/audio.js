@@ -107,6 +107,16 @@ export class TacticalAudio {
     for (const at of [0.15, 0.55, 1.05]) setTimeout(() => this.noiseBurst({ dur: 0.22 + Math.random() * 0.2, freq: 1700, freqEnd: 1300, type: 'bandpass', q: 5, gain: 0.1 }), at * 1000);
     for (let t = alarm; t < boom - 0.1; t += 0.42) { this.tone({ freq: 940, dur: 0.17, type: 'square', gain: 0.055, delay: t }); this.tone({ freq: 700, dur: 0.17, type: 'square', gain: 0.055, delay: t + 0.2 }); }
   }
+  // انتهى الوقت: همهمة الأجهزة تنزل، وشاشة ورا شاشة تطفي
+  standDown() {
+    if (!this.ctx) return; this.tone({ freq: 118, freqEnd: 41, dur: 5.2, type: 'sawtooth', gain: 0.05, attack: 0.5, hold: 1.5 }); this.tone({ freq: 660, dur: 0.5, type: 'sine', gain: 0.12, delay: 0.7 }); this.tone({ freq: 440, dur: 0.9, type: 'sine', gain: 0.12, delay: 1.15 });
+    for (let i = 0; i < 6; i++) this.tone({ freq: 1500, freqEnd: 90, dur: 0.16, type: 'square', gain: 0.05, delay: 2.1 + i * 0.42 }); [[196, 4.4], [174.6, 5.4], [146.8, 6.4]].forEach(([f, d]) => { this.tone({ freq: f, dur: 1.7, type: 'triangle', gain: 0.15, attack: 0.2, delay: d }); this.tone({ freq: f * 1.189, dur: 1.7, type: 'triangle', gain: 0.09, attack: 0.2, delay: d }); });
+  }
+  // تعادل: طبلة هادية ونغمة هدنة
+  truce() {
+    if (!this.ctx) return; for (const [i, d] of [0, 0.5, 1, 1.5, 2, 2.5, 3].entries()) this.tone({ freq: 92, freqEnd: 52, dur: 0.22, gain: 0.3 - i * 0.02, delay: d });
+    [[261.6, 3.5, 1.1], [329.6, 3.5, 1.1], [392, 3.5, 1.1], [293.7, 4.6, 1.1], [349.2, 4.6, 1.1], [440, 4.6, 1.1], [261.6, 5.7, 2.4], [329.6, 5.7, 2.4], [523.3, 5.7, 2.4]].forEach(([f, d, s]) => this.tone({ freq: f, dur: s, type: 'triangle', gain: 0.13, attack: 0.12, delay: d }));
+  }
   dying() {
     this.tone({ freq: 3900, dur: 4.6, gain: 0.11, attack: 0.05, hold: 1.5, delay: 0.25 });
     this.tone({ freq: 5850, dur: 3.2, gain: 0.03, attack: 0.05, delay: 0.25 });
