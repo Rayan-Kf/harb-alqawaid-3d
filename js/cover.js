@@ -71,15 +71,6 @@ function base(root, look) {
 }
 const BASE = { cam: [-40, 21, 176], at: [-1, 0, 131], fov: 33, build: base, mood: { ...DUSK, light: V(-0.62, 0.5, 0.42).normalize(), color: 0xffb474, exposure: 0.92 }, grade: (g, w, h) => dusk(g, w, h, 0.55) };
 
-// صناديق مؤونة وعليها فانوس
-function crates(root) {
-  const M = materials(), b = new Builder(), box = (x, y, z, ry, s = 1) => { b.box(2.1 * s, 1.35 * s, 1.5 * s, M.crate, x, y + 0.68 * s, z, { ry }); for (const k of [-0.72, 0.72]) b.box(0.16 * s, 1.41 * s, 1.56 * s, M.paintDark, x + Math.cos(ry) * k * s, y + 0.68 * s, z - Math.sin(ry) * k * s, { ry }); };
-  box(-1.3, 0, 0, 0.12); box(1.15, 0, -0.15, -0.16); box(-0.15, 1.37, -0.1, 0.3); box(2.9, 0, 1.5, 0.5, 0.72);
-  for (const [x, z] of [[-3.3, -0.7], [-3.1, 0.75]]) { b.cyl(0.5, 0.5, 1.4, M.paint.player, x, 0.7, z, { seg: 24 }); for (const y of [0.35, 0.95]) b.cyl(0.53, 0.53, 0.06, M.paintDark, x, y, z, { seg: 24 }); }
-  const g = b.build(); g.position.set(-22, 0.68, 141); root.add(g);
-  const l = new THREE.PointLight(0xffb45c, 60, 16, 1.6); l.position.set(-20.2, 2.6, 144); root.add(l);
-}
-const STORE = { cam: [-20.6, 2.9, 149.5], at: [-22.1, 1.75, 141], fov: 34, build: crates, mood: { ...DUSK, exposure: 1.1 }, grade: dusk };
 
 // مخطط أخضر مثل شاشة الرادار
 function plan(w, h) {
@@ -131,9 +122,12 @@ export async function paintCovers(game, onlyHero = false) {
   const hw = narrow ? W : W * 0.78, hh = narrow ? 360 : Math.max(400, H - 370), k = Math.min(dpr, 2200 / hw);
   if (busy()) return false;
   const view = narrow ? { cam: [1, 3.4, 171], at: [-6.5, 10.2, 110], fov: 43 } : {};
-  await publish('hero', shoot(game, { ...HERO, ...view, w: Math.round(hw * k), h: Math.round(hh * k) }));
+  // الكاميرا واقفة ورا الساحة، فالأسوار والمرافق اللي شراها اللاعب ما تنرسم هنا عشان ما تغطي المنظر
+  const L = game.looks[0], look = game.myLook(), hex = game.myHex(); let hero; L.apply({ ...look, wall: 'wall0', mark: 'mark0', tent: 'tent0' }, hex);
+  try { hero = shoot(game, { ...HERO, ...view, w: Math.round(hw * k), h: Math.round(hh * k) }); } finally { L.apply(look, hex); }
+  await publish('hero', hero);
   document.documentElement.classList.add('covers');
   if (!onlyHero) await publish('plans', plan(Math.round(420 * dpr), Math.round(230 * dpr))); await rest();
-  for (const [name, spec, w, h] of [['base', BASE, 900, 300], ['store', STORE, 420, 230]].slice(0, onlyHero ? 1 : 2)) { if (busy()) return false; await publish(name, shoot(game, { ...spec, w: Math.round(w * Math.min(dpr, 2)), h: Math.round(h * Math.min(dpr, 2)) })); await rest(); }
+  if (busy()) return false; await publish('base', shoot(game, { ...BASE, w: Math.round(900 * Math.min(dpr, 2)), h: Math.round(300 * Math.min(dpr, 2)) })); await rest();
   return true;
 }
