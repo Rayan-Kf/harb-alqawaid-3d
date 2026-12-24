@@ -97,9 +97,6 @@
         <button data-view="play">الرئيسية</button>
         <button data-view="modes">اللعب</button>
         <button data-view="upgrade">الترقية</button>
-        <button data-view="stats">الإحصائيات</button>
-        <button data-view="board">الترتيب</button>
-        <button data-view="store">المتجر</button>
         <button data-view="settings">الإعدادات</button>
         <button class="admin-only" data-view="admin" hidden>الأدمن</button>
       </nav>
@@ -127,11 +124,10 @@
           <button class="tile rank-tile" data-go="stats"><span id="tile-badge"></span><span class="tile-text"><small>رتبتك الحالية</small><b id="tile-rank"></b><i class="meter"><u id="tile-bar"></u></i><small id="tile-points"></small></span></button>
           <button class="tile" data-go="stats"><i class="art-stats"><svg viewBox="0 0 204 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="g" d="M8 100.5H198M8 75.5H198M8 50.5H198M8 25.5H198"/><g class="b"><rect x="18" y="78" width="19" height="22" rx="2"/><rect x="48" y="66" width="19" height="34" rx="2"/><rect x="78" y="70" width="19" height="30" rx="2"/><rect x="108" y="50" width="19" height="50" rx="2"/><rect x="138" y="38" width="19" height="62" rx="2"/><rect x="168" y="16" width="19" height="84" rx="2"/></g><path class="l" d="m27 66 30-14 30 4 30-20 30-10 30-18"/><g class="d"><circle cx="27" cy="66" r="3.2"/><circle cx="57" cy="52" r="3.2"/><circle cx="87" cy="56" r="3.2"/><circle cx="117" cy="36" r="3.2"/><circle cx="147" cy="26" r="3.2"/><circle cx="177" cy="8" r="4.5"/></g></svg></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
           <button class="tile" data-go="upgrade"><i class="art-plans"></i><span class="tile-text"><b>الترقية</b><small>طوّر قاعدتك وقدراتك</small></span><em class="soon">قريباً</em></button>
-          <button class="tile" data-go="store"><i class="art-store"></i><span class="tile-text"><b>المتجر</b><small>أشكال لقاعدتك بعملاتك</small></span></button>
         </div>
         <div class="tiles wide">
           <button class="tile board-tile" data-go="board"><span class="board-head"><b>ترتيب اللاعبين</b><small>شف الكل</small></span><ol id="board-mini" class="board"></ol></button>
-          <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>خل شكل قاعدتك أرقى، ويشوفها خصمك</small></span></button>
+          <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>اشترِ أسوار وأسلحة وطيارات بعملاتك، ويشوفها خصمك</small></span></button>
           <div class="tile missions"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>المهام اليومية</h2>
             <ul id="missions-list"></ul>
           </div>

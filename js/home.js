@@ -272,7 +272,7 @@ export class Home {
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
-    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'store' : this.view;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['base', 'stats', 'board'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
     const count = A.requests.length + (this.shown ? 1 : 0);
