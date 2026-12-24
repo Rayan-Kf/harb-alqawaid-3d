@@ -96,7 +96,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
   const cloth = own(M.canvas.player.clone()); cloth.side = THREE.DoubleSide; cloth.vertexColors = true; cloth.emissive = new THREE.Color(0x6b5230); cloth.emissiveIntensity = 0.5;
-  const home = dress?.now.tent, grand = hasHall(home); if (home === 'tent1') { cloth.map = null; cloth.color.set(0xe9dcc0); }
+  const home = dress?.now.tent, grand = hasHall(home);
   const sheets = grand ? [] : [new Cloth(-1, cloth), new Cloth(1, cloth)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
 
   // الواجهة وفيها الباب، والخلفية. وكل وحدة تطيح من قاعدتها
