@@ -64,6 +64,7 @@ export class Builder {
       for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
         const arr = new Float32Array(n * size); let o = 0;
         for (const g of list) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+        if (name === 'normal') for (let i = 0; i < arr.length; i += 3) if (!(arr[i] ** 2 + arr[i + 1] ** 2 + arr[i + 2] ** 2 > 1e-6)) { arr[i] = arr[i + 2] = 0; arr[i + 1] = 1; } // وجه مساحته صفر يطلع بقع سودا
         out.setAttribute(name, new THREE.BufferAttribute(arr, size));
       }
       // حدود كل قطعة ومركزها، عشان نقدر نركّبها وحدة وحدة وقت البناء

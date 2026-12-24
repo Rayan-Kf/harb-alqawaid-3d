@@ -68,7 +68,7 @@ function ocean(height, tools, low) {
         vec2 uv=p/vec2(${S.toFixed(1)},${(S * 1.4).toFixed(1)})+.5; float deep=12.; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.) deep=mix((texture2D(tBed,uv).r*255./230.-.1)*12.,12.,smoothstep(.44,.5,max(abs(uv.x-.5),abs(uv.y-.5))));
         float dz=max(deep,0.);
         vec3 body=mix(vec3(.12,.50,.47),vec3(.018,.20,.28),smoothstep(.3,5.5,dz)); body=mix(body,vec3(.008,.075,.14),smoothstep(4.,12.,dz)); body*=.75+.35*smoothstep(.7,1.6,h0); body*=mix(.8,1.2,fb3(p*.012));
-        float F=.02+.98*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
+        float F=.02+.98*pow(clamp(1.-dot(N,V),0.,1.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
         vec3 col=mix(body,min(sky(R),vec3(1.6))*.9,F*.85); vec3 H=normalize(V+sunDir); float sp=pow(max(dot(N,H),0.),420.); col+=vec3(1.,.9,.7)*sp*9.;
         float fr=vn(p*.9+uTime*.25)*.6+vn(p*2.6-uTime*.3)*.4, sw=sin(uTime*.7+vn(p*.05)*9.)*.5+.5;
         float foam=(1.-smoothstep(.05,.42+sw*.35,dz+(fr-.5)*.55))+smoothstep(.10,.0,abs(dz-(1.0+sw*.8))-.02)*smoothstep(.45,.7,fr)*.7; foam+=smoothstep(1.62,1.95,h0+fr*.12)*smoothstep(2.,8.,dz)*.35*amp; foam=clamp(foam,0.,1.);
