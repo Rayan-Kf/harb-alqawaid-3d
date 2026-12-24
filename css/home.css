@@ -264,8 +264,7 @@ label.setup-misc { justify-content: flex-start; }
   #me-chip { order: -1; margin: 0 0 0 auto; padding: 0; border: 0; gap: 9px; min-width: 0; } #me-chip span { min-width: 0; } #me-chip b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; } #me-chip small { font-size: 12px; } #me-flag { width: 36px; height: 21px; }
   .purse { order: 1; min-height: 34px; padding: 0 9px; gap: 6px; font-size: 14px; } .purse span { display: none; } .coin { width: 20px; height: 20px; } .round { width: 40px; height: 44px; }
   #alerts { top: calc(66px + env(safe-area-inset-top)); left: 12px; z-index: 5; }
-  #home-nav { order: 3; display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; background: #0e130f; border-top: 1px solid rgba(255, 255, 255, .1); }
-  #home-nav:has(.admin-only:not([hidden])) { grid-template-columns: repeat(6, 1fr); }
+  #home-nav { order: 3; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; background: #0e130f; border-top: 1px solid rgba(255, 255, 255, .1); }
   #home-nav button { min-height: 58px; padding: 0 2px; font-size: 15px; border-bottom: 0; border-top: 3px solid transparent; }
   #home-body { order: 2; padding: 0 14px 20px; }
   #home[data-view="play"] [data-is="play"] { gap: 12px; flex: none; min-height: 0; }
@@ -330,3 +329,6 @@ label.setup-misc { justify-content: flex-start; }
 .admin-end[hidden] { display: none; } .admin-end .line { display: flex; gap: 8px; } .admin-end .btn { flex: 1; }
 .mode-card { padding: 14px 16px; margin: 6px 0 18px; border: 1px solid #f2c14e88; border-radius: 12px; background: rgba(242, 193, 78, .07); } .mode-card .toggle { min-height: 44px; } .mode-card .toggle b { font-size: 19px; } .mode-card .note { margin: 4px 0 0 !important; } .mode-card .btn { margin-top: 12px; }
 .admin-mode .purse { border-color: #f2c14e; box-shadow: 0 0 0 1px #f2c14e; }
+/* الأدمن قفل قسم: الباقي يتوزع بدون فراغ */
+.tiles:has(> .tile[hidden]) { display: flex; flex-wrap: wrap; } .tiles:has(> .tile[hidden]) > .tile { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 700px) { .tiles:has(> .tile[hidden]) > .tile { flex-basis: 40%; } .tiles:has(> .tile[hidden]) > .rank-tile, .tiles.wide:has(> .tile[hidden]) > .tile { flex-basis: 100%; } }

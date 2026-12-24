@@ -4,7 +4,8 @@ import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
 import { celebrate } from './promo.js';
 import { Shop } from './shop.js';
-import { Admin } from './admin.js';
+import { Admin, mode } from './admin.js';
+import { isLive } from './base.js';
 import { Flags } from './flags.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
@@ -12,6 +13,8 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
 const SETTINGS = ['settings', 'account', 'flag', 'graphics', 'sound', 'screen'];
+// صفحات يقدر الأدمن يقفلها عند الكل: أي زر يوديك لها يختفي
+const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board', upgrade: 'upgrade' }, shut = (view) => !!GATE[view] && !isLive(GATE[view]);
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
 export class Home {
@@ -122,7 +125,7 @@ export class Home {
   go(view) {
     // الإعدادات في الشاشة الواسعة تفتح على أول قسم، وفي الجوال تطلع القائمة أول
     if (view === 'settings' && matchMedia('(min-width: 701px)').matches) view = 'account';
-    if (view === 'store') view = 'base';
+    if (view === 'store') view = 'base'; if (shut(view)) return;
     this.view = view; this.codeOpen = this.alerts = false; if (view !== 'account') this.wantRandom = false;
     this.render();
     if (view === 'board' || view === 'play') this.loadBoard();
@@ -265,7 +268,8 @@ export class Home {
   showRename() { $('rename-save').disabled = !this.account.me || $('rename-input').value.trim() === this.account.me.name; }
 
   render() {
-    const A = this.account, s = A.state; if (this.view === 'admin' && !this.admin.allowed) this.view = 'play';
+    const A = this.account, s = A.state; mode.boss = this.admin.allowed; if ((this.view === 'admin' && !mode.boss) || shut(this.view)) this.view = 'play';
+    for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
     const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : this.view === 'base' ? 'store' : this.view;

@@ -1,6 +1,7 @@
 // منطق اللعبة كامل، بدون رسم. يشتغل في المتصفح وفي Node للاختبار.
 import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
 import { slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X, BASE_Z, DIR } from './layout.js';
+import { topAt, droneY, hump } from './clear.js';
 
 export function makeRng(seed = 12345) {
   let a = seed >>> 0;
@@ -467,6 +468,7 @@ export class GameState {
       offset: { x: Math.cos(ang) * mag, y: Math.abs(Math.sin(ang)) * mag * 0.6 + 2, z: Math.sin(ang) * mag * 0.4 },
       batteryIndex: bat.index, done: false,
     };
+    itc.hump = hump(from, (e) => { const a = this.projPosAt(p, Math.min(1, p.t + e * itc.dur / p.dur)), k = willHit ? 0 : Math.min(1, e * 1.2), o = itc.offset; return { x: a.x + o.x * k, y: a.y + o.y * k, z: a.z + o.z * k }; }, bat.index, side); // يطلع من فوق السور
     p.engaged++;
     this.interceptors.push(itc);
     this.emit('intercept_launch', { itc, proj: p });
@@ -553,13 +555,8 @@ export class GameState {
       const y = from.y + (to.y - from.y) * t + R.WEAPONS.MISSILE.apex * 4 * t * (1 - t);
       return { x, y, z };
     }
-    const alt = R.WEAPONS.DRONE.altitude;
-    let y;
-    if (t < 0.06) y = from.y + (alt - from.y) * (t / 0.06);
-    else if (t > 0.93) y = alt + (to.y - alt) * ((t - 0.93) / 0.07);
-    else y = alt + Math.sin(t * 40) * 0.25;
-    const fade = Math.min(1, t / 0.15) * Math.min(1, (1 - t) / 0.2);
-    return { x: x + Math.sin(t * Math.PI * p.weaveF) * 4 * p.weave * fade, y, z };
+    const at = (k) => { const fade = Math.min(1, k / 0.15) * Math.min(1, (1 - k) / 0.2); return { x: from.x + (to.x - from.x) * k + Math.sin(k * Math.PI * p.weaveF) * 4 * p.weave * fade, z: from.z + (to.z - from.z) * k }; };
+    const here = at(t); return { x: here.x, y: droneY(p, t, at) + Math.sin(t * 40) * 0.25 * Math.min(1, t * 12, (1 - t) * 12), z: here.z };
   }
 
   updateFlight(dt, visualOnly) {
@@ -571,8 +568,10 @@ export class GameState {
         c.vy -= 32 * dt;
         p.pos = { x: p.pos.x + c.vx * dt, y: p.pos.y + c.vy * dt, z: p.pos.z + c.vz * dt };
         c.spin += dt * c.spinRate;
-        if (p.pos.y <= 0.3) {
-          p.pos.y = 0.3; p.state = 'done';
+        // الحطام يطيح على السور أو المبنى، ما يعدي من داخله
+        const roof = topAt(p.pos.x, p.pos.z, 0, (b) => b.thin);
+        if (p.pos.y <= Math.max(0.3, roof)) {
+          p.pos.y = Math.max(0.3, p.pos.y); p.state = 'done';
           this.emit('crash_ground', { proj: p });
         }
         continue;
@@ -621,7 +620,7 @@ export class GameState {
       const ease = e * e * (3 - 2 * e) * 0.35 + e * 0.65;
       itc.pos = {
         x: itc.from.x + (aim.x - itc.from.x) * ease,
-        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * 6,
+        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * (itc.hump || 6),
         z: itc.from.z + (aim.z - itc.from.z) * ease,
       };
       if (itc.t >= 1) {
@@ -664,7 +663,7 @@ export class GameState {
       const ease = e * e * (3 - 2 * e) * 0.35 + e * 0.65;
       itc.pos = {
         x: itc.from.x + (aim.x - itc.from.x) * ease,
-        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * 6,
+        y: itc.from.y + (aim.y - itc.from.y) * ease + Math.sin(e * Math.PI) * (itc.hump || 6),
         z: itc.from.z + (aim.z - itc.from.z) * ease,
       };
     }

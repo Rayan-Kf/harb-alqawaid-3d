@@ -92,7 +92,7 @@ export const GAME_RULES = {
   RUSH: 3,                      // التسريع: تدفع نفس السعر مرة ثانية ويصير البناء أو التصليح أسرع 3 مرات، ومرة وحدة لكل عملية
 
   WEAPONS: {
-    MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 62, damage: 2, interceptChance: 0.55, highAltitude: true },
+    MISSILE: { flight: 6.5, cooldown: 10.0, restock: 10, apex: 70, damage: 2, interceptChance: 0.55, highAltitude: true },
     DRONE: { flight: 14.0, cooldown: 6.0, restock: 8, altitude: 5, damage: 1, interceptChance: 0.75, highAltitude: false },
     JET: { interceptChance: 0.28, strikeAt: 12, damage: 0 },   // الطيارة نفسها ما تضر، قنبلتها هي اللي تضر
     BOMB: { flight: 1.1, damage: 3 },
