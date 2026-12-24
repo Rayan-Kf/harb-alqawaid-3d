@@ -102,14 +102,14 @@ class Game {
     this.account = new Account({ status: () => (this.match?.on || this.state.phase !== 'setup' || this.onlineStarted ? 'battle' : this.session ? 'room' : 'home'), onChange: () => { setLive(this.account?.switches); const b = isLive('walls') + JSON.stringify([seen(this.myLook()), isLive('tents')]); if (b !== this.baseNow) { this.baseNow = b; this.applyColors(); } this.home?.render(); } });
     this.home = new Home(this.account, {
       play: (mode) => (mode === 'train' ? this.train() : isNew() ? this.train(mode) : this.openSetup(mode)),
-      invite: (f) => this.inviteFriend(f),
+      invite: (f) => this.inviteFriend(f), leaveTo: (v) => { this.goHome(); this.home.go(v); },
       join: (i) => { this.openSetup('online'); this.joinRoom(i.room); },
       canJoin: () => !this.match?.on && this.state.phase === 'setup' && !this.onlineStarted && !this.ended && !this.session?.peer,
       room: () => (this.setupScreen.room.state === 'waiting' && this.session ? this.session.code : null),
       name: (n) => this.setupScreen.setAccountName(n),
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
-      lab: () => openLab(this), testEnd: (won) => testEnd(this, won),
+      lab: () => openLab(this), testEnd: (won, kind) => testEnd(this, won, kind),
       modeChanged: () => this.applyColors(), shop: { wore: () => this.applyColors(), snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
@@ -1144,12 +1144,12 @@ class Game {
   }
 
   // أنا القائد: الضربة تنعاش من داخل الخيمة. والساحة برا هي نفسها الساحة الحقيقية
-  dieInTent(tp, i) {
+  dieInTent(tp, i, kind) {
     const ekey = `player-tent-${i}`, vis = this.tentVis.player[i], out = (on) => { vis.tent.group.visible = false; if (vis.ruins) vis.ruins.visible = on; };
     this.state.sides.player.tents[i].destroyed = true;
     this.effects.clear(); $('hud').classList.add('hidden');
     this.lastScene?.(); const U = this.setupScreen;
-    this.lastScene = tentDeath({ feeds: hqFeeds(this, tp),
+    this.lastScene = tentDeath({ feeds: hqFeeds(this, tp, kind),
       scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp, look: this.looks[0],
       flag: (canvas) => drawFlag(canvas, U.flag, U.savedColor()),
       frame: () => { out(false); this.effects.emitters.delete(ekey); },
@@ -1165,7 +1165,7 @@ class Game {
     const S = this.state;
     const won = e.winner === 'player', draw = !e.winner, died = !won && e.reason === 'general';
     if (won) { $('hud').classList.add('hidden'); this.lastScene?.(); this.lastScene = victory(this, e.reason === 'general' ? tentPos('enemy', e.tent) : null); }
-    else if (died) this.dieInTent(tentPos('player', e.tent), e.tent);
+    else if (died) this.dieInTent(tentPos('player', e.tent), e.tent, e.kind);
     else this.director.playEnding({ x: 0, y: 5, z: 130 });
     if (!won) setTimeout(() => this.audio.defeat(), died ? DEATH_SECONDS * 1000 - 400 : 900);
     const me = S.sides.player, foe = S.sides.enemy;
