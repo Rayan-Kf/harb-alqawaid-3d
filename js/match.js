@@ -2,6 +2,7 @@
 import { flagPicture, cleanFlag } from './flag.js';
 import { rankName, insignia } from './ranks.js';
 import { MapVote } from './vote.js';
+import { PERSONAS } from './personas.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,7 +84,7 @@ export class Matchmaker {
     const r = pool[Math.floor(Math.random() * pool.length)];
     this.lastRobot = r.name;
     if (!await this.reveal(turn, r)) return;
-    const map = await this.vote.run('robot');
+    const map = await this.vote.run('robot', PERSONAS[r.name]);
     if (this.live(turn)) this.game.startRobot(r, this.cfg, map);
   }
 

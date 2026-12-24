@@ -28,13 +28,15 @@ export class StrategicBotAI {
     this.fakeDone = 0;
   }
 
+  get plan() { return STYLES[this.style]; }
+  get says() { return STYLE_NAMES[this.style]; }
   rand(a, b) { return a + this.rng() * (b - a); }
   me() { return this.state.sides[this.side]; }
   foe() { return this.state.sides[other(this.side)]; }
   act(action) { return this.net.dispatch(this.side, action); }
 
   setup() {
-    const st = STYLES[this.style];
+    const st = this.plan;
     const general = Math.floor(this.rng() * R.TENTS);
     this.act({ type: 'SETUP', general, platforms: [...st.start] });
   }
@@ -127,7 +129,7 @@ export class StrategicBotAI {
 
   rebuildOrBuild() {
     const S = this.state, me = this.me();
-    const st = STYLES[this.style];
+    const st = this.plan;
     // الركام أول لأن إعادة بنائه أرخص
     const free = me.slots.filter((s) => s.status === 'empty' || (s.status === 'ruins' && !s.rebuilt)).sort((a, b) => S.buildPrice(a) - S.buildPrice(b));
     if (free.length === 0 || me.money < S.buildPrice(free[0])) return false;
@@ -195,7 +197,7 @@ export class StrategicBotAI {
 
   upgrade() {
     const S = this.state, me = this.me();
-    for (const what of STYLES[this.style].upgrades) {
+    for (const what of this.plan.upgrades) {
       const info = S.upgradeInfo(this.side, what);
       if (!info) continue;
       if (me.money >= info.price + this.reserve()) return this.act({ type: 'UPGRADE', what }).ok;
@@ -207,7 +209,7 @@ export class StrategicBotAI {
   fortify() {
     const S = this.state, me = this.me();
     if (me.money < 60 + (S.time < 40 ? 0 : this.reserve())) return false;
-    const st = STYLES[this.style];
+    const st = this.plan;
     const g = me.tents[me.general];
     if (g.level < st.fortifyGeneral && !g.damaged) {
       if (this.act({ type: 'FORTIFY', tent: me.general }).ok) return true;
@@ -225,7 +227,7 @@ export class StrategicBotAI {
   // ---------- الهجوم ----------
   chooseTarget() {
     const S = this.state, foe = this.foe(), me = this.me();
-    const st = STYLES[this.style];
+    const st = this.plan;
     const early = S.time < 100;
     const defenses = foe.slots.filter((s) => (s.status === 'active' || s.status === 'building') && (s.type === AD || s.type === RD));
     const enemyAD = defenses.filter((s) => s.type === AD).length;
@@ -252,7 +254,7 @@ export class StrategicBotAI {
 
   attack() {
     const S = this.state, me = this.me();
-    const st = STYLES[this.style];
+    const st = this.plan;
     const target = this.chooseTarget();
     if (!target) return false;
     const mM = me.mags.MISSILE, mD = me.mags.DRONE;
