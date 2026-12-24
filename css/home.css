@@ -216,6 +216,20 @@ details { margin-top: 22px; } summary { cursor: pointer; min-height: 32px; color
 @keyframes hit { from { transform: scale(2.4); opacity: 0; } }
 #match-rule { margin: -12px 0 0; color: #cfd8c6; font-size: 17px; } #random-auto button { min-height: 58px; font-size: 16px; } #random-auto button small { font-size: 13px; margin-top: 2px; }
 #match-time { margin: 0; min-height: 24px; font-size: 17px; font-variant-numeric: tabular-nums; } #match .btn { min-height: 48px; padding-inline: 34px; font-size: 16px; }
+#match-maps { display: none; }
+#match.voting { background: rgba(12, 16, 13, .84); }
+#match.voting #match-rule { display: none; }
+#match.voting .side { width: min(30vw, 190px, 26vh); } #match.voting .side b { min-height: 0; margin-top: 6px; font-size: 16px; } #match.voting .side span { min-height: 0; font-size: 13px; }
+#match.voting .versus strong { margin-top: calc(min(30vw, 190px, 26vh) * .29 - .6em); font-size: 30px; animation: none; }
+#match.voting #match-maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(100%, 960px); }
+#match-maps button { position: relative; flex: 0 1 calc(20% - 8px); min-width: 104px; padding: 0; border: 3px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: #10150f; color: #f4f3ec; font: 700 17px/1.3 Changa, var(--font); cursor: pointer; transition: opacity .15s, border-color .15s; }
+#match-maps svg { display: block; width: 100%; height: auto; } #match-maps b { display: block; padding: 5px 4px 7px; }
+#match-maps button:hover:not(:disabled), #match-maps button[aria-pressed="true"] { border-color: var(--accent); } #match-maps button:disabled { cursor: default; }
+#match-maps i { position: absolute; top: 6px; padding: 1px 9px 2px; border-radius: 6px; font: 700 13px/1.5 var(--font); } #match-maps .me { inset-inline-start: 6px; background: var(--accent); color: #10200a; } #match-maps .foe { inset-inline-end: 6px; background: #e0523c; color: #fff; } #match-maps i[hidden] { display: none; }
+#match-maps button.on { border-color: var(--gold); } #match.voted #match-maps button:not(.on) { opacity: .3; }
+#match.voting #match-time { min-height: 44px; font: 800 34px/44px Changa, var(--font); }
+@media (max-width: 700px) { #match-maps button { flex-basis: calc(33.33% - 7px); font-size: 15px; } }
+@media (max-height: 500px) { #match.voting #match-time { min-height: 32px; font-size: 26px; line-height: 32px; } #match-maps button { font-size: 14px; } #match-maps b { padding: 2px 4px 3px; } }
 @media (prefers-reduced-motion: reduce) { #match.landed strong { animation: none; } }
 
 /* النقاط في شاشة النتيجة */
