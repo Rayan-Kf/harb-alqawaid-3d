@@ -86,7 +86,7 @@ button { font-family: inherit; }
 #threat-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; min-height: 22px; }
 .threat { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; font-size: 12px; padding: 4px 6px; border-radius: 6px; background: rgba(255, 90, 74, 0.12); border: 1px solid rgba(255, 90, 74, 0.35); }
 .threat.engaged { background: rgba(78, 164, 255, 0.12); border-color: rgba(78, 164, 255, 0.4); }
-.threat .t-label b { color: var(--red); }
+.threat .t-label b { color: var(--red); } .threat .t-label svg { width: 15px; height: 15px; vertical-align: -3px; color: var(--red); }
 .threat .btn { padding: 3px 8px; font-size: 12px; }
 .no-threat { font-size: 12px; color: var(--muted); text-align: center; }
 #batteries { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
