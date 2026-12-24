@@ -98,6 +98,12 @@ export class TacticalAudio {
     this.tone({ freq: 1500, freqEnd: 420, dur: sec + 0.05, type: 'sawtooth', gain: 0.1, attack: sec * 0.9 });
     this.noiseBurst({ dur: sec + 0.1, freq: 500, freqEnd: 3800, type: 'bandpass', q: 0.8, gain: 0.7, attack: sec * 0.92, out: this.sfx });
   }
+  // غرفة العمليات: لاسلكي وأزرار، ثم صفارة الإنذار
+  hqRoom(alarm, boom) {
+    if (!this.ctx) return;
+    for (const at of [0.15, 0.55, 1.05]) setTimeout(() => this.noiseBurst({ dur: 0.22 + Math.random() * 0.2, freq: 1700, freqEnd: 1300, type: 'bandpass', q: 5, gain: 0.1 }), at * 1000);
+    for (let t = alarm; t < boom - 0.1; t += 0.42) { this.tone({ freq: 940, dur: 0.17, type: 'square', gain: 0.055, delay: t }); this.tone({ freq: 700, dur: 0.17, type: 'square', gain: 0.055, delay: t + 0.2 }); }
+  }
   dying() {
     this.tone({ freq: 3900, dur: 4.6, gain: 0.11, attack: 0.05, hold: 1.5, delay: 0.25 });
     this.tone({ freq: 5850, dur: 3.2, gain: 0.03, attack: 0.05, delay: 0.25 });
