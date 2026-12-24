@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
+import { floatCrane } from './fleet.js';
 
 const SETTLE = 0.05; // كم تاخذ نزلة القطعة من وقت البناء كله
 const cache = new Map();
@@ -28,11 +29,11 @@ export function assemble(kind, group, stages, drop) {
   group.traverse((m) => { if (!m.isMesh) return; if (m.geometry.userData.parts) meshes.push(m); else hidden.push(m); });
   for (const m of hidden) m.visible = false;
   if (!cache.has(kind)) {
-    const all = [];
+    const all = [], home = group.matrixWorld.clone().invert(); // مراكز القطع من وسط المجموعة نفسها، مو من وسط العالم
     meshes.forEach((mesh, n) => {
       let st = null;
       for (let o = mesh; o && !st; o = o.parent) st = stages.find((s) => s.root === o);
-      for (const p of mesh.geometry.userData.parts) all.push({ n, st, start: p.start, count: p.count, mat: mesh.material, c: new THREE.Vector3(p.c[0], p.c[1], p.c[2]).applyMatrix4(mesh.matrixWorld) });
+      for (const p of mesh.geometry.userData.parts) all.push({ n, st, start: p.start, count: p.count, mat: mesh.material, c: new THREE.Vector3(p.c[0], p.c[1], p.c[2]).applyMatrix4(mesh.matrixWorld).applyMatrix4(home) });
     });
     const data = meshes.map((m) => new Float32Array(m.geometry.attributes.position.count * 4));
     const up = meshes.map((m) => new THREE.Vector3(0, drop, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(m.matrixWorld).invert()));
@@ -109,7 +110,7 @@ export function makeCrane(height, reach) {
     update(target, dt, above) {
       const dx = target.x - g.position.x, dz = target.z - g.position.z;
       const wantYaw = Math.atan2(-dx, -dz), wantOut = Math.min(reach - 0.6, Math.max(1.6, Math.hypot(dx, dz)));
-      const wantDown = Math.max(1, height - target.y - above);
+      const wantDown = Math.max(1, height - (target.y - g.position.y) - above);
       if (yaw === null) { yaw = wantYaw; out = wantOut; down = wantDown; }
       const k = Math.min(1, dt * 2.2); let d = wantYaw - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       yaw += d * k; out += (wantOut - out) * k; down += (wantDown - down) * k;
@@ -147,6 +148,10 @@ export function airfieldSite(model, team, out) {
     { root: hangar, from: 0.25, to: 1, order: (p) => p.c.y + (p.mat === ribs ? 0 : 9) },
     { root: tower, from: 0.2, to: 0.95, order: (p) => p.c.y },
   ], 5);
+  if (model.tag.startsWith('sea-')) { // على الحاملة: كل رافعة على عوامة في البحر
+    const F = [floatCrane(g, -42, out, makeCrane(25, 34)), floatCrane(g, 38, out, makeCrane(25, 26))], s = site(g, asm, [{ crane: F[0].crane, stages: [2] }, { crane: F[1].crane, stages: [3] }], 2.2), { update, dispose } = s; let t = 0;
+    s.update = (want, dt) => { t += dt; for (const f of F) f.drift(t); update.call(s, want, dt); }; s.dispose = () => { for (const f of F) f.leave(); dispose(); }; return s;
+  }
   const c1 = makeCrane(17, 22), c2 = makeCrane(20, 15);
   c1.group.position.set(-33, 0.1, out * 17); c2.group.position.set(-21, 0.1, out * 15.5); g.add(c1.group, c2.group);
   return site(g, asm, [{ crane: c1, stages: [2] }, { crane: c2, stages: [3] }], 2.2);
