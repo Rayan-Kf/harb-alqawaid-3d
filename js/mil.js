@@ -99,7 +99,7 @@ function gate(g, b, big) { const M = materials(); for (const s of [-1, 1]) { b.b
 const FRONT = [[-51, -35, -8, -35], [8, -35, 51, -35]], REST = [[-51, 35, 51, 35], [-51, -35, -51, 35], [51, -35, 51, 35]], ALL = [...FRONT, ...REST], POSTS = [[-48, -32], [48, -32], [-48, 32], [48, 32]];
 const start = (L, n) => { coat = materials().paint[L.side]; seed = 77 + n; };
 const pens = (b, xs = [-20, 20]) => { for (const x of xs) for (const s of [-1, 1]) hesco(b, x + s * 6.9, 0, x + s * 6.9, 11.6, { h: 1.25, d: 1.1 }); };
-export const FLOORS = { floor1: () => floor(0), floor2: () => floor(1), floor3: () => floor(2) };
+export const FLOORS = { floor2: () => floor(1) };
 export const WALLS = {
   wall1(b, M, L, g) { start(L, 1); for (const w of ALL) { hesco(b, ...w, { tiers: 2 }); razor(b, ...w, 3.75); } for (const [x, z] of POSTS) tower(g, b, x, z, z < 0 ? 0 : Math.PI); for (const s of [-1, 1]) bunkerPost(b, s * 10.5, -33); pens(b); },
   wall2(b, M, L, g) { start(L, 2); for (const w of ALL) { twall(b, ...w); razor(b, ...w, 5.1); } for (const [x, z] of POSTS) tower(g, b, x, z, z < 0 ? 0 : Math.PI, 1); gate(g, b); pens(b); },
