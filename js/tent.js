@@ -5,6 +5,7 @@ import { materials } from './textures.js';
 import { Builder } from './models.js';
 import { buildHall, hasHall, topple } from './hall.js';
 import { furnish, quiet, STYLES } from './hq.js';
+import { deckMat } from './fleet.js';
 import { makeMissile, makeDroneMesh, makeJet } from './models.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
@@ -94,8 +95,8 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   const calm = quiet(feeds.kind), BOOM = calm ? 1e6 : STRIKE_AT, CLOSED = calm ? 8.7 : SHUT_AT;
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
-  const home = dress?.now.tent, grand = hasHall(home), Z = STYLES[home] || STYLES.tent0, HALF = Z.half, EAVE = Z.eave, RIDGE = Z.top;
-  const fabric = (m) => { const c = own(m.clone()); c.side = THREE.DoubleSide; c.vertexColors = true; c.emissive = new THREE.Color(0x6b5230); c.emissiveIntensity = 0.5; return c; }, roofCloth = fabric(Z.roof?.() || M.canvas.player), cloth = fabric(Z.wall?.() || M.canvas.player);
+  const sea = !!dress?.atSea, home = sea && (dress.now.tent || 'tent0') === 'tent0' ? 'sea0' : dress?.now.tent, grand = hasHall(home), Z = STYLES[home] || STYLES.tent0, HALF = Z.half, EAVE = Z.eave, RIDGE = Z.top;
+  const fabric = (m) => { const c = own(m.clone()); c.side = THREE.DoubleSide; c.vertexColors = true; c.emissive = new THREE.Color(Z.steel ? 0x323b40 : 0x6b5230); c.emissiveIntensity = 0.5; return c; }, roofCloth = fabric(Z.roof?.() || M.canvas.player), cloth = fabric(Z.wall?.() || M.canvas.player);
   if (Z.shape) HIT.y = Z.shape.at(Z.shape.bend * 1.5 / HALF, HIT.z)[1] - 0.15; else HIT.y = 3.1;
   const sheets = grand ? [] : [new Cloth(-1, [roofCloth, cloth], Z.shape), new Cloth(1, [roofCloth, cloth], Z.shape)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
 
@@ -109,7 +110,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   };
   const front = grand ? new THREE.Group() : gable(true), back = grand ? new THREE.Group() : gable(false); front.position.z = FRONT; back.position.z = BACK;
   const built = (fn, shadow = true) => { const b = new Builder(); fn(b); const g = b.build(); g.traverse((m) => { if (m.isMesh) { trash.push(m.geometry); m.castShadow = shadow; } }); root.add(g); return g; };
-  if (!grand) built((b) => { b.box(HALF * 2 + 0.6, 0.06, BACK - FRONT + 0.4, M.bag, 0, 0, (BACK + FRONT) / 2, { r: 0 }); b.box(1.9, 0.05, 5, M.paintDark, 0, 0.03, -1.4, { r: 0 }); });
+  if (!grand) built((b) => { b.box(HALF * 2 + 0.6, 0.06, BACK - FRONT + 0.4, Z.steel ? deckMat() : M.bag, 0, 0, (BACK + FRONT) / 2, { r: 0 }); b.box(1.9, 0.05, 5, M.paintDark, 0, 0.03, -1.4, { r: 0 }); });
 
   let hall = null; const away = Z.sofa || Z.majlis;
   // أغراض الخيمة، وكلها تنقذف: { m, v, w, h } السرعة واللف ونص الارتفاع
@@ -132,9 +133,11 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   const cv = document.createElement('canvas'); cv.width = 450; cv.height = 267; flag(cv); const ft = own(new THREE.CanvasTexture(cv)); ft.colorSpace = THREE.SRGBColorSpace;
   const banner = plane(fh * 1.68, fh, std({ map: ft, roughness: 0.9, side: THREE.DoubleSide })); pole.add(banner); banner.position.set(0, -fh / 2 - 0.02, 0); body(at(pole, 0, doorTop + fh + 0.06, FRONT + 0.3), 0.06, 0.8, 0.15);
   // أعمدة الخيمة
-  const ribs = Z.ribs || Z.lattice; if (!grand) for (const [x, z, h, wait] of ribs ? [] : [[-1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.3], [1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.12], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(Z.wood ? 0.06 : 0.045, Z.wood ? 0.07 : 0.05, h, Z.wood ? M.crate : M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
+  const ribs = Z.ribs || Z.lattice || Z.steel; if (!grand) for (const [x, z, h, wait] of ribs ? [] : [[-1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.3], [1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.12], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(Z.wood ? 0.06 : 0.045, Z.wood ? 0.07 : 0.05, h, Z.wood ? M.crate : M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
   // أضلاع الخيمة الهوائية وهيكل القبة
-  if (ribs) for (let k = 0; k <= 6; k++) { const z = FRONT + 0.05 + k * (BACK - FRONT - 0.1) / 6, P = []; for (let i = -14; i <= 14; i++) { const [x, y] = Z.shape.at(Math.abs(i) / 14, z); P.push(V(Math.sign(i) * x * 0.975, y * 0.975 - 1.8, 0)); } body(at(built((b) => { b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 44, Z.ribs ? 0.15 : 0.035, 8), Z.ribs ? (k % 6 ? Z.wall() : dress.drape) : M.steel, { uv: 0.2 }); }), 0, 1.8, z), Z.ribs ? 0.4 : 0.2, 0.22, 0.05 + Math.abs(z + 1.5) * 0.12); }
+  // غرفة السفينة: جسور حديد في السقف ومواسير على الجدار بدل الأعمدة
+  if (Z.steel) { for (let k = 0; k < 6; k++) { const z = FRONT + 0.4 + k * 1.8; body(at(built((b) => { b.box(HALF * 2, 0.16, 0.12, M.steel, 0, 0, 0, { r: 0 }); for (const s of [-1, 1]) b.box(0.12, EAVE, 0.14, M.steel, s * (HALF - 0.06), -EAVE / 2, 0, { r: 0 }); }), 0, EAVE + 0.02, z), 0.1, 0.2, 0.1 + k * 0.1); } body(at(built((b) => { for (const [y, r, m] of [[0, 0.07, M.red], [-0.2, 0.05, M.white], [-0.36, 0.04, M.scaffold]]) b.cyl(r, r, BACK - FRONT, m, 0, y, 0, { axis: 'z', seg: 10 }); }), HALF - 0.2, EAVE - 0.2, (BACK + FRONT) / 2), 0.08, 0.3, 0.2); }
+  if (Z.ribs || Z.lattice) for (let k = 0; k <= 6; k++) { const z = FRONT + 0.05 + k * (BACK - FRONT - 0.1) / 6, P = []; for (let i = -14; i <= 14; i++) { const [x, y] = Z.shape.at(Math.abs(i) / 14, z); P.push(V(Math.sign(i) * x * 0.975, y * 0.975 - 1.8, 0)); } body(at(built((b) => { b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 44, Z.ribs ? 0.15 : 0.035, 8), Z.ribs ? (k % 6 ? Z.wall() : dress.drape) : M.steel, { uv: 0.2 }); }), 0, 1.8, z), Z.ribs ? 0.4 : 0.2, 0.22, 0.05 + Math.abs(z + 1.5) * 0.12); }
   if (Z.lattice) for (const s of [-1, 1]) for (const u of [0.26, 0.55, 0.8]) { const P = []; for (let i = 0; i <= 12; i++) { const z = FRONT + (BACK - FRONT) * i / 12, [x, y] = Z.shape.at(Math.max(0.02, u + (i % 4 < 2 ? 0.09 : -0.09) * (u < 0.8)), z); P.push(V(s * x * 0.975, y * 0.975 - 1.8, z)); } body(at(built((b) => { for (let i = 0; i < 12; i++) b.add(new THREE.TubeGeometry(new THREE.LineCurve3(P[i], P[i + 1]), 1, 0.028, 6), M.steel); }), 0, 1.8, 0), 0.2, 0.2, 0.3 + u * 0.4); }
   if (!grand && !ribs && !Z.majlis && !Z.trim) body(at(built((b) => b.cyl(0.05, 0.05, BACK - FRONT, M.steel, 0, 0, 0, { axis: 'z', seg: 8 })), 0, RIDGE - 0.07, (BACK + FRONT) / 2), 0.07, 0.3, 0.12);
   const paper = std({ color: 0xe9e2cc, roughness: 0.95, side: THREE.DoubleSide }), sheetsOfPaper = [];
@@ -173,7 +176,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   if (jetIn) for (const k of ['gear', 'bomb']) if (weapon.userData[k]) weapon.userData[k].visible = false; weapon.visible = false; root.add(weapon);
   const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
-  if (calm) audio.standDown(); else audio.hqRoom(hq.ALARM, BOOM); const lead = feeds.kind === 'DRONE' ? 1.9 : feeds.kind === 'BOMB' ? 1.7 : 1.35, whistle = calm ? 0 : setTimeout(() => audio.incoming(lead, feeds.kind), (BOOM - lead) * 1000);
+  if (calm) audio.standDown(); else audio.hqRoom(hq.ALARM, BOOM); if (sea) audio.ship(calm ? 5.2 : hq.ALARM, !calm); const lead = feeds.kind === 'DRONE' ? 1.9 : feeds.kind === 'BOMB' ? 1.7 : 1.35, whistle = calm ? 0 : setTimeout(() => audio.incoming(lead, feeds.kind), (BOOM - lead) * 1000);
   // برا الباب: علمك ينزل وعلم الخصم يرتفع مكانه
   let mast = null; if (calm) { mast = new THREE.Group(); root.add(mast); mast.position.set(-1.75, 0, -18); const stick = built((b) => { b.cyl(0.07, 0.11, 10.5, M.steel, 0, 5.25, 0, { seg: 12 }); b.cyl(0.7, 0.85, 0.5, M.concrete, 0, 0.2, 0, { seg: 20 }); }); mast.add(stick); mast.cloth = [flag, foeFlag].map((draw, i) => { const c = document.createElement('canvas'); c.width = 450; c.height = 267; draw(c); const t = own(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; const g = own(new THREE.PlaneGeometry(3.5, 2.08, 18, 6)), m = new THREE.Mesh(g, std({ map: t, roughness: 0.9, side: THREE.DoubleSide })); m.castShadow = true; mast.add(m); return m; }); }
 
@@ -228,7 +231,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
       }
       if (hall) for (const f of hall.fallers) topple(f, q);
       const fz = Math.min(1, Math.max(0, q / 1.2)); front.rotation.x = -fz * fz * 1.5; back.rotation.x = -(smooth(0.2, 1.3, q) ** 2) * 1.15;
-      sv += (-swing * 11 - sv * 0.5 + (t > BOOM - 0.9 && !boomed ? rnd(5) : 0)) * dt; swing += sv * dt; lamp.rotation.z = swing; lamp.rotation.x = swing * 0.6;
+      sv += (-swing * 11 - sv * 0.5 + (sea ? Math.sin(t * 0.95) * 1.7 : 0) + (t > BOOM - 0.9 && !boomed ? rnd(5) : 0)) * dt; swing += sv * dt; lamp.rotation.z = swing; lamp.rotation.x = swing * 0.6;
       if (boomed) { lamp.position.y = Math.max(0.35, lamp.position.y - Math.max(0, q - 0.12) * dt * 7); if (q < dt * 1.5) sv += 6; }
       if (boomed && Math.random() < 0.5) { const w = world(V(rnd(2.4), 0.3 + Math.random() * 1.6, -1 + rnd(2.6))); effects.smoke.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.25), vy: -0.05 + rnd(0.15), vz: rnd(0.25), life: 1.6 + Math.random() * 1.6, size: 0.5, sizeEnd: 1.7, color: hall ? hall.dust : [0.5, 0.42, 0.32], alpha: 0.2 }); }
       if (q > 0.3 && Math.random() < 0.55) { const w = world(V(rnd(3), 0.2 + Math.random() * 2, -2 + rnd(2.5))); effects.fire.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.5), vy: 0.5 + Math.random() * 0.8, vz: rnd(0.4), life: 1 + Math.random() * 1.4, size: 0.045, color: [6, 2.4, 0.6], colorEnd: [2, 0.3, 0.05] }); }
@@ -245,7 +248,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
       const g = smooth(3.9, 6.6, t), s = Math.sin(t * 5.2) * 0.018 * Math.sin(g * Math.PI); eye.set(0.35 + 1.5 * smooth(3.7, 4.8, t) - 1.75 * smooth(5.0, 6.4, t), 1.72 + s, 2.75 - 6.75 * g); look.set(-0.45, 1.22, -2.4).lerp(V(0, 5.0, -18), smooth(4.2, 6.2, t));
       mast.cloth.forEach((m, i) => { const k = smooth(5.4, 8.3, t), y = i ? 2 + 6.9 * k : 8.9 - 6.9 * k, p = m.geometry.attributes.position; m.position.set(1.85, y, i ? 0.3 : -0.12); m.visible = i ? k > 0.02 : k < 0.985; for (let n = 0; n < p.count; n++) { const x = p.getX(n) + 1.75; p.setZ(n, Math.sin(t * 3.6 - x * 1.7 + i) * 0.16 * Math.min(1, x)); } p.needsUpdate = true; m.geometry.computeVertexNormals(); });
     }
-    cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 0.8 + Math.sin(t * 1.7) * 0.012 + thud * 0.4);
+    cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 0.8 + Math.sin(t * 1.7) * 0.012 + thud * 0.4 + (sea ? Math.sin(t * 0.95) * 0.03 : 0)); // الموج يميّل الغرفة
 
     // ينرش لحظة الضربة، والبركة تتوسع بعد ما تطيح
     if (q >= 0) { cut.value = DRY - (DRY - WET) * smooth(0.02, 0.42, q); poolCut.value = q < 1 ? DRY : 1 - 0.68 * smooth(1, 5.4, q) ** 0.65; if (dt > 0) drops.step(dt); }
