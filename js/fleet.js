@@ -2,7 +2,7 @@
 // السطح على ارتفاع الأرض العادي عشان المسافات والقوانين نفسها، والبحر تحته.
 import * as THREE from 'three';
 import { materials } from './textures.js';
-import { Builder, makeJet, tilesPiece, lamp } from './models.js';
+import { GEN, Builder, makeJet, lamp } from './models.js';
 import { drawJet } from './jets.js';
 import { KIT } from './mil.js';
 
@@ -14,8 +14,11 @@ const TOP = 0.14; // سطح السفن
 const CARRIER = [[-86, 172], [-86, 196], [-76, 206], [38, 206], [58, 198], [82, 194], [88, 188], [88, 177], [80, 171.6], [-80, 171.6]];
 const BASE = [[-72, 92], [-72, 162], [-66, 170], [52, 170], [68, 160], [82, 143], [86, 131], [82, 118], [68, 101], [54, 88], [40, 85], [-64, 85]];
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
+const SHIPS = {}; // حاملة كل طرف: وين وصلت، وهل هي واقفة جنب القاعدة
+// آثار الانفجار ما تنرسم على الحاملة، لأنها ممكن تغرق وتبقى الآثار بالهوا
+export const onCarrier = (x, z) => !!GEN.sea && Math.abs(z) > 170;
 const PAD = 11; // المنصة اللي في نص البحر
-export const fleetHeight = (x, z) => (inside(BASE, x, Math.abs(z)) || inside(CARRIER, x, Math.abs(z)) || Math.hypot(x, z) < PAD ? 0 : WATER);
+export const fleetHeight = (x, z) => (inside(BASE, x, Math.abs(z)) || (SHIPS[z > 0 ? 'player' : 'enemy']?.docked && inside(CARRIER, x, Math.abs(z))) || Math.hypot(x, z) < PAD ? 0 : WATER);
 
 export const DUSK_SKY = `
   vec3 sky(vec3 d){
@@ -39,24 +42,26 @@ export const DUSK = {
 
 // ---------- البحر ----------
 // foam: خريطة الرغوة حول السفن ووراها. الموج يمشي للخلف كأن الأسطول يبحر
-const ESCORTS = [[-128, 26, 1], [126, -30, 1], [-150, 214, 1], [152, -206, 1], [-250, -120, 1], [262, 118, 1], [-58, -256, 1], [46, 262, 1]], AREA = 760;
-function foamMap() {
+const ESCORTS = [[-128, 26, 1], [126, -30, 1], [-150, 236, 1], [152, -206, 1], [-250, -120, 1], [262, 118, 1], [-58, -256, 1], [46, 262, 1]], AREA = 760;
+function foamMap(car) {
   const N = 1024, c = document.createElement('canvas'), k = N / AREA, g = c.getContext('2d'); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.translate(N / 2, N / 2); g.scale(k, k); g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
   const wake = (x, z, w, L, a) => { for (const [spread, al] of [[0.10, a], [0.03, a * 0.8]]) { const q = g.createLinearGradient(x, 0, x - L, 0); q.addColorStop(0, `rgba(255,255,255,${al})`); q.addColorStop(0.35, `rgba(255,255,255,${al * 0.45})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x, z - w); g.lineTo(x - L, z - w - L * spread); g.lineTo(x - L, z + w + L * spread); g.lineTo(x, z + w); g.fill(); } };
   const bow = (x, z, w, L, a) => { g.lineCap = 'round'; for (const s of [-1, 1]) for (let i = 0; i < 14; i++) { const t = i / 14; g.strokeStyle = `rgba(255,255,255,${a * (1 - t) * 0.5})`; g.lineWidth = 2 + t * 5; g.beginPath(); g.moveTo(x - t * L, z + s * (w * Math.min(1, t * 4) + t * L * 0.22)); g.lineTo(x - (t + 0.09) * L, z + s * (w * Math.min(1, (t + 0.09) * 4) + (t + 0.09) * L * 0.22)); g.stroke(); } };
   g.filter = `blur(${(2.2 * k).toFixed(1)}px)`;
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8;
+  if (car) { for (const [w, a] of [[12, 0.25], [6, 0.45]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.beginPath(); CARRIER.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * 0.97, (z - 189) * 0.75)); g.closePath(); g.stroke(); } wake(-82, 0, 10, 300, 0.40); bow(82, -1, 9, 150, 0.8); return t; }
   for (const s of [-1, 1]) {
-    for (const P of [CARRIER, BASE]) for (const [w, a] of [[12, 0.25], [6, 0.45]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * 0.97, s * (P === BASE ? 128 + (z - 128) * 0.93 : 189 + (z - 189) * 0.75))); g.closePath(); g.stroke(); }
-    wake(-82, s * 189, 10, 300, 0.40); for (const o of [-26, 0, 26]) wake(-68, s * 128 + o, 6, 300, 0.36); bow(82, s * 188, 9, 150, 0.8); bow(80, s * 130, 24, 150, 0.9);
+    for (const P of [BASE]) for (const [w, a] of [[12, 0.25], [6, 0.45]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * 0.97, s * (P === BASE ? 128 + (z - 128) * 0.93 : 189 + (z - 189) * 0.75))); g.closePath(); g.stroke(); }
+    for (const o of [-26, 0, 26]) wake(-68, s * 128 + o, 6, 300, 0.36); bow(80, s * 130, 24, 150, 0.9);
   }
   for (const [x, z, S] of ESCORTS) { wake(x - 33 * S, z, 3.2 * S, 150, 0.48); bow(x + 31 * S, z, 4.2 * S, 80, 1); }
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; for (const x of [-6, 6]) for (const z of [-6, 6]) { g.beginPath(); g.arc(x, z, 1.6, 0, 7); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; return t;
+  return t;
 }
 function ocean(tools, low) {
-  const mat = new THREE.ShaderMaterial({ uniforms: { sunDir: { value: DUSK.sun.clone() }, uTime: { value: 0 }, uDisc: { value: 0 }, tFoam: { value: foamMap() }, uFog: { value: new THREE.Color(DUSK.fog) }, uRange: { value: new THREE.Vector2(DUSK.near, DUSK.far) } },
+  const mat = new THREE.ShaderMaterial({ uniforms: { sunDir: { value: DUSK.sun.clone() }, uTime: { value: 0 }, uDisc: { value: 0 }, tFoam: { value: foamMap() }, tCar: { value: foamMap(true) }, uCar: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uFog: { value: new THREE.Color(DUSK.fog) }, uRange: { value: new THREE.Vector2(DUSK.near, DUSK.far) } },
     vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `varying vec3 vP; uniform sampler2D tFoam; uniform vec3 uFog; uniform vec2 uRange; ${tools}${DUSK_SKY}
+    fragmentShader: `varying vec3 vP; uniform sampler2D tFoam; uniform sampler2D tCar; uniform vec3 uCar[2]; uniform vec3 uFog; uniform vec2 uRange; ${tools}${DUSK_SKY}
       float fb3(vec2 p){ float a=.5,s=0.; for(int i=0;i<3;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
       float ridgy(vec2 p){ float n=1.-abs(vn(p)*2.-1.); return n*n; }
       float wave(vec2 p){ float t=uTime; p.x+=t*5.; vec2 w=p+vec2(fb3(p*.03)*14.,0.); return ridgy(w*vec2(.034,.021)+vec2(t*.05,0.))*2.6+ridgy(mat2(.8,.6,-.6,.8)*w*.075+vec2(0.,t*.12))*1.05+fb3(p*.21+vec2(-t*.2,t*.16))*.75${low ? '' : '+vn(p*.9+vec2(t*.7,-t*.5))*.13+vn(p*2.3-t*.8)*.04'}; }
@@ -68,6 +73,7 @@ function ocean(tools, low) {
         float F=.02+.98*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
         vec3 col=mix(body,min(sky(R),vec3(1.9))*.92,clamp(F,0.,1.)*.9); vec3 H=normalize(V+sunDir); col+=vec3(1.,.66,.36)*(pow(max(dot(N,H),0.),300.)*9.+pow(max(dot(N,H),0.),40.)*.22);
         vec2 q=p+vec2(uTime*5.,0.), uv=p/${AREA.toFixed(1)}+.5; float near=(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)?texture2D(tFoam,uv).r:0.;
+        for(int i=0;i<2;i++) if(uCar[i].z>.01){ vec2 c=(p-uCar[i].xy)/${AREA.toFixed(1)}+.5; if(c.x>0.&&c.x<1.&&c.y>0.&&c.y<1.) near=max(near,texture2D(tCar,c).r*uCar[i].z); }
         float lace=vn(q*.55+uTime*.12)*.5+vn(q*1.7-uTime*.2)*.32+vn(q*4.6)*.18; float cap=smoothstep(3.05,3.7,h0+lace*.55)*smoothstep(.42,.7,fb3(q*.05))*.8*amp;
         float foam=clamp(smoothstep(1.-near*1.05,1.-near*1.05+.34,lace+near*.12)*step(.004,near)+cap*smoothstep(.35,.7,lace),0.,1.);
         col=mix(col,vec3(.86,.80,.80)*(.55+.5*max(dot(N,sunDir),0.)),foam*.9);
@@ -135,25 +141,38 @@ function nets(b, P, skip) { const M = materials(); for (let i = 0; i < P.length;
 
 function numberPlate(t, w, h, col = '#e9ecee') { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.font = '900 236px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1c2227'; g.fillText(t, 264, 146); g.fillStyle = col; g.fillText(t, 256, 138); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), std({ map: x, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 })); }
 
-// أسطول طرف واحد، مبني للاعب. الطرف الثاني نفسه معكوس على z
-function fleetSide(side, num) {
-  const M = materials(), g = new THREE.Group(), b = new Builder(), S = steel(), L = light(), flip = side === 'enemy', team = M.team[side], warm = glow(0xffb060, 2.2), W = 206;
-  g.add(deckTop(CARRIER, paintCarrier(num), 31, flip), deckTop(BASE, paintBase(num), 47, flip));
-  // بدن الحاملة وسفينة القاعدة
-  const c1 = shrink(CARRIER, 0.985, 0.9, 0, 188.5), c2 = shrink(CARRIER, 0.955, 0.66, 0, 188.5, 5), c3 = shrink(CARRIER, 0.93, 0.56, 0, 188.5, 14); shell(b, [[CARRIER, TOP], [CARRIER, -1.1, S], [c1, -2.1, S], [c2, -4.2, S], [c3, WATER + 0.7, S], [c3, WATER - 2, keel()]]);
+// سفينة القاعدة، مبنية للاعب. الطرف الثاني نفسها معكوسة على z
+const flipped = (g, flip) => { if (flip) g.scale.z = -1; const all = new THREE.Group(); all.add(g); return all; };
+// الأرقام برا المجموعة المعكوسة عشان تنقرا
+const plateOn = (all, num, flip) => (w, h, x, y, z, front) => { const m = numberPlate(num, w, h); m.position.set(x, y, z * (flip ? -1 : 1)); m.rotation.y = (front ? Math.PI : 0) + (flip ? Math.PI : 0); all.add(m); };
+function baseShip(side, num) {
+  const M = materials(), g = new THREE.Group(), b = new Builder(), S = steel(), L = light(), flip = side === 'enemy', team = M.team[side], warm = glow(0xffb060, 2.2);
+  g.add(deckTop(BASE, paintBase(num), 47, flip));
   const b1 = shrink(BASE, 0.99, 0.98, 0, 128), b2 = shrink(BASE, 0.97, 0.955, 0, 128, 4), b3 = shrink(BASE, 0.95, 0.93, 0, 128, 10); shell(b, [[BASE, TOP], [BASE, -1.3, S], [b1, -2.0, L], [b2, -4.6, S], [b3, WATER + 0.7, S], [b3, WATER - 2, keel()]]);
-  nets(b, CARRIER, (a, c) => a[1] < 176 && c[1] < 176); nets(b, BASE, (a, c) => a[1] > 169 && c[1] > 169);
-  // جسور بين السفينتين
-  for (const x of [-58, -30, 0, 30]) { b.box(7, 0.18, 3.4, S, x, TOP + 0.02, 170.8, { r: 0 }); for (const s of [-1, 1]) b.box(0.18, 0.5, 3.4, M.scaffold, x + s * 3.5, 0.4, 170.8, { r: 0 }); }
+  nets(b, BASE, (a, c) => a[1] > 169 && c[1] > 169);
   // واجهة سفينة القاعدة: عنابر مضيئة، وشبابيك مدورة، وسلالم، وحزام لون الفريق
   for (const [x, w] of [[-42, 15], [-14, 15], [14, 15]]) { b.box(w + 1, 3.0, 0.7, S, x, -3.4, 87.0); b.box(w, 2.3, 0.5, M.dark, x, -3.4, 86.75, { r: 0 }); b.box(w - 1, 0.18, 0.12, warm, x, -2.45, 86.45, { r: 0 }); for (let i = 0; i < 5; i++) b.box(0.12, 2.3, 0.2, S, x - w / 2 + (i + 0.5) * w / 5, -3.4, 86.45, { r: 0 }); b.box(1.6, 1.0, 0.3, M.crate, x - 3, -4.0, 86.6); }
   for (let i = 0; i < 26; i++) b.box(0.34, 0.34, 0.12, i % 4 ? warm : M.dark, -62 + i * 4.1, -5.75, 89.2 - 0.1, { r: 0 });
-  b.box(106, 0.45, 0.16, team, -10, -0.55, 84.95, { r: 0 }); b.box(112, 0.45, 0.16, team, -18, -0.55, W + 0.05, { r: 0 });
+  b.box(106, 0.45, 0.16, team, -10, -0.55, 84.95, { r: 0 });
   for (const [x, z] of [[-58, 84.2], [30, 84.2]]) { b.box(5.4, 0.3, 4, S, x, -0.7, z); b.box(4.4, 1.6, 2.4, S, x, -1.6, z + 0.9); gun(b, x, -0.5, z, 0); }
+  // سفينة القاعدة: برج قيادة صغير ورا، وخلايا صواريخ، ورافعة، وأعمدة إضاءة
+  block(b, 9, 3.6, 13, -63, 0, 150, 0.95, S); block(b, 7, 2.8, 9, -63, 3.5, 149, 0.95, L); b.box(6.9, 1.0, 9.0, M.glass, -63, 5.1, 149, { r: 0 }); block(b, 4, 2.0, 4, -63, 6.2, 149, 0.8, S); b.cyl(0.18, 0.3, 7, S, -63, 11.4, 149, { seg: 8 }); b.box(3.6, 0.13, 0.13, S, -63, 12.8, 149, { r: 0 }); b.add(new THREE.SphereGeometry(1.1, 18, 12), M.white, { x: -63, y: 8.0, z: 153 });
+  b.box(11, 0.7, 15, S, -62, 0.4, 108); for (let i = 0; i < 24; i++) b.box(1.5, 0.14, 1.9, L, -66 + (i % 4) * 2.6, 0.8, 102.4 + Math.floor(i / 4) * 2.25, { r: 0 });
+  for (const [x, z] of [[-55, 88.5], [55, 92], [-55, 166], [50, 166]]) { b.cyl(0.13, 0.2, 9, M.steel, x, 4.6, z, { seg: 8 }); b.box(1.8, 0.4, 0.5, M.dark, x, 9.2, z); b.box(1.6, 0.28, 0.1, M.lens, x, 9.1, z - 0.27, { r: 0 }); }
+  const blink = lamp(0xff3020, -63, 15.1, 149, 0.22); g.add(b.build(), blink); const all = flipped(g, flip); plateOn(all, num, flip)(10, 5, 42, -3.6, 85.6, true);
+  KIT.coat(M.paint[side]); const hp = new THREE.Group(); KIT.heli(hp, 0, 0, 0.9); hp.position.set(68.5, -0.28, flip ? -131 : 131); all.add(hp);
+  return { group: all, blink };
+}
+
+// حاملة الطيارات: ما توصل إلا إذا استدعيتها. bridges: الجسور اللي تنفرد إذا وقفت جنب القاعدة
+function carrierShip(side, num) {
+  const M = materials(), g = new THREE.Group(), b = new Builder(), S = steel(), L = light(), flip = side === 'enemy', team = M.team[side], warm = glow(0xffb060, 2.2), W = 206;
+  g.add(deckTop(CARRIER, paintCarrier(num), 31, flip));
+  const c1 = shrink(CARRIER, 0.985, 0.9, 0, 188.5), c2 = shrink(CARRIER, 0.955, 0.66, 0, 188.5, 5), c3 = shrink(CARRIER, 0.93, 0.56, 0, 188.5, 14); shell(b, [[CARRIER, TOP], [CARRIER, -1.1, S], [c1, -2.1, S], [c2, -4.2, S], [c3, WATER + 0.7, S], [c3, WATER - 2, keel()]]);
+  nets(b, CARRIER, (a, c) => a[1] < 176 && c[1] < 176); b.box(112, 0.45, 0.16, team, -18, -0.55, W + 0.05, { r: 0 });
   // عنابر الحاملة الجانبية ومدافعها
   for (const x of [-40, -2]) { b.box(15, 3.2, 1, S, x, -3.0, 203.6); b.box(13.4, 2.6, 1, M.dark, x, -3.0, 203.9, { r: 0 }); b.box(12.6, 0.2, 0.14, warm, x, -1.95, 204.45, { r: 0 }); }
   for (const [x, z, ry] of [[-81, 199, 2.2], [66, 199.2, 3.4]]) { b.cyl(2.2, 1.4, 1.5, S, x, -0.6, z, { seg: 16 }); gun(b, x, TOP, z, ry); }
-
   // برج الحاملة: طوابق ومركز قيادة وسارية ورادارات
   const ix = 20, iz = 200.5; block(b, 22, 4.2, 7.6, ix, 0, iz, 0.97, S); block(b, 18, 3.4, 7.0, ix - 0.5, 4.1, iz, 0.96, S); block(b, 13.5, 2.8, 8.4, ix + 1.5, 7.4, iz, 0.97, L); b.box(13.4, 1.05, 8.3, M.glass, ix + 1.5, 8.9, iz, { r: 0 }); block(b, 10, 2.5, 7.4, ix + 1.0, 10.1, iz, 0.95, S); b.box(9.9, 0.9, 7.35, M.glass, ix + 1, 11.6, iz, { r: 0 }); block(b, 6, 1.5, 5.2, ix, 12.5, iz, 0.85, L);
   for (let i = 0; i < 9; i++) for (const y of [2.2, 5.7]) b.box(0.5, 0.42, 0.1, (i + (y > 3)) % 3 ? warm : M.dark, ix - 8.4 + i * 2, y, iz - (y > 3 ? 3.55 : 3.86), { r: 0 });
@@ -162,24 +181,12 @@ function fleetSide(side, num) {
   b.cyl(0.32, 0.55, 12, S, ix, 19.6, iz, { seg: 10 }); for (const [y, w] of [[17.4, 7], [20.6, 5], [23.4, 3.2]]) { b.box(w, 0.16, 0.16, S, ix, y, iz, { r: 0 }); b.box(0.16, 0.16, w * 0.7, S, ix, y, iz, { r: 0 }); for (const s of [-1, 1]) b.cyl(0.05, 0.05, 1.5, M.steel, ix + s * w / 2, y + 0.75, iz, { seg: 5 }); }
   b.add(new THREE.SphereGeometry(1.5, 20, 14), M.white, { x: ix + 5.6, y: 13.7, z: iz - 1.4 }); b.add(new THREE.SphereGeometry(1.0, 18, 12), M.white, { x: ix + 5.6, y: 13.3, z: iz + 2 }); b.box(3.2, 2.6, 0.3, M.dark, ix + 3.6, 14.6, iz - 3.2, { rx: 0.18 });
   b.box(6, 0.5, 0.12, team, ix + 1.5, 7.0, iz - 4.35, { r: 0 }); for (const s of [-1, 1]) KIT.mast(b, ix + s * 9.6, iz + 3, 9);
-
-  // سفينة القاعدة: برج قيادة صغير ورا، وخلايا صواريخ، ورافعة، وأعمدة إضاءة
-  block(b, 9, 3.6, 13, -63, 0, 150, 0.95, S); block(b, 7, 2.8, 9, -63, 3.5, 149, 0.95, L); b.box(6.9, 1.0, 9.0, M.glass, -63, 5.1, 149, { r: 0 }); block(b, 4, 2.0, 4, -63, 6.2, 149, 0.8, S); b.cyl(0.18, 0.3, 7, S, -63, 11.4, 149, { seg: 8 }); b.box(3.6, 0.13, 0.13, S, -63, 12.8, 149, { r: 0 }); b.add(new THREE.SphereGeometry(1.1, 18, 12), M.white, { x: -63, y: 8.0, z: 153 });
-  b.box(11, 0.7, 15, S, -62, 0.4, 108); for (let i = 0; i < 24; i++) b.box(1.5, 0.14, 1.9, L, -66 + (i % 4) * 2.6, 0.8, 102.4 + Math.floor(i / 4) * 2.25, { r: 0 });
-  for (const [x, z] of [[-55, 88.5], [55, 92], [-55, 166], [50, 166]]) { b.cyl(0.13, 0.2, 9, M.steel, x, 4.6, z, { seg: 8 }); b.box(1.8, 0.4, 0.5, M.dark, x, 9.2, z); b.box(1.6, 0.28, 0.1, M.lens, x, 9.1, z - 0.27, { r: 0 }); }
   g.add(b.build());
-
-  // رادار البرج يدور، وأنوار الطيران
   const r = new Builder(); r.box(5.6, 1.9, 0.18, M.dark, 0, 0.6, 0); for (let i = 0; i < 6; i++) r.box(5.6, 0.05, 0.24, L, 0, -0.2 + i * 0.32, 0, { r: 0 }); r.cyl(0.2, 0.24, 1, S, 0, -0.5, 0.2); const spin = r.build(); spin.position.set(ix, 26.2, iz); g.add(spin);
-  const blink = [lamp(0xff3020, ix, 27.6, iz, 0.28), lamp(0xff3020, -63, 15.1, 149, 0.22)], edge = []; g.add(...blink);
-  for (let i = 0; i < 24; i++) for (const z of [175.2, 188.8]) edge.push([-82 + i * 6.2, z]); const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), glow(0x59a8ff, 3.4), edge.length), m4 = new THREE.Matrix4(); edge.forEach(([x, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, TOP + 0.1, z))); im.computeBoundingSphere(); g.add(im);
-  if (flip) g.scale.z = -1;
-  const all = new THREE.Group(); all.add(g);
-  // الأرقام والمروحية برا المجموعة المعكوسة
-  const Z = flip ? -1 : 1, plate = (w, h, x, y, z, front) => { const m = numberPlate(num, w, h); m.position.set(x, y, z * Z); m.rotation.y = (front ? Math.PI : 0) + (flip ? Math.PI : 0); all.add(m); };
-  plate(10, 5, 42, -3.6, 85.6, true); plate(6.4, 3.2, ix - 6, 6, iz - 3.62, true); plate(11, 5.5, 30, -2.6, W - 0.6, false);
-  KIT.coat(M.paint[side]); const hp = new THREE.Group(); KIT.heli(hp, 0, 0, 0.9); hp.position.set(68.5, -0.28, 131 * Z); all.add(hp);
-  return { group: all, spin, blink };
+  const blink = lamp(0xff3020, ix, 27.6, iz, 0.28), edge = []; g.add(blink);
+  const bridges = new THREE.Group(); { const b = new Builder(); for (const x of [-58, -30, 0, 30]) { b.box(7, 0.18, 3.4, S, x, TOP + 0.02, 170.8, { r: 0 }); for (const s of [-1, 1]) b.box(0.18, 0.5, 3.4, M.scaffold, x + s * 3.5, 0.4, 170.8, { r: 0 }); } bridges.add(b.build()); g.add(bridges); }
+  const all = flipped(g, flip), plate = plateOn(all, num, flip); plate(6.4, 3.2, ix - 6, 6, iz - 3.62, true); plate(11, 5.5, 30, -2.6, W - 0.6, false);
+  return { group: all, spin, blink, bridges };
 }
 
 // ---------- مدمرة مرافقة ----------
@@ -206,7 +213,8 @@ function midPad() {
 
 export function buildFleet({ quality, tools }) {
   const low = quality === 'low', root = new THREE.Group(), sea = ocean(tools, low), M = materials(); root.add(sea);
-  const mine = fleetSide('player', '71'), foe = fleetSide('enemy', '68'), pad = midPad(); root.add(mine.group, foe.group, pad);
+  const bases = [baseShip('player', '71'), baseShip('enemy', '68')], pad = midPad(); root.add(bases[0].group, bases[1].group, pad);
+  for (const [side, num] of [['player', '71'], ['enemy', '68']]) { const c = carrierShip(side, num); root.add(c.group); Object.assign(SHIPS[side] ||= newShip(side), c); c.group.visible = false; c.group.matrixAutoUpdate = false; }
   // المرافقة تتأرجح مع الموج
   const kinds = destroyer().geometries(), ship = () => { const g = new THREE.Group(); for (const [mat, geo] of kinds) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); } return g; };
   const escorts = kinds.map(([mat, geo]) => { const m = new THREE.InstancedMesh(geo, mat, ESCORTS.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); return m; }), guns = ESCORTS.map(() => new THREE.Vector3());
@@ -217,13 +225,12 @@ export function buildFleet({ quality, tools }) {
   return { root, fires: [{ x: hot.x, y: hot.y, z: hot.z, k: 0.9 }], salute(fx, audio) {
     // ثلاث طلقات من كل مدمرة، ورا بعض
     guns.forEach((g, i) => { for (let n = 0; n < 3; n++) fx.after(0.3 + n * 1.15 + i * 0.13, () => { const at = { x: g.x, y: g.y + 1, z: g.z }; fx.flash(at, 26, 0.25); for (let k = 0; k < 7; k++) fx.fire.emit({ ...at, vx: 14 + Math.random() * 10, vy: 9 + Math.random() * 7, vz: (Math.random() - 0.5) * 4, life: 0.22 + Math.random() * 0.2, size: 4, sizeEnd: 8, color: [4, 2.2, 0.9], colorEnd: [1.2, 0.3, 0.05] }); for (let k = 0; k < 14; k++) fx.smoke.emit({ x: at.x + k * 0.5, y: at.y + k * 0.35, z: at.z, vx: 5 + Math.random() * 9, vy: 3 + Math.random() * 5, vz: (Math.random() - 0.5) * 5, life: 3 + Math.random() * 2, size: 3, sizeEnd: 12, color: [0.85, 0.82, 0.80], colorEnd: [0.75, 0.72, 0.72], alpha: 0.7, drag: 1.4 }); if (i % 3 === 0) audio.airBurst(0.45 + (i % 4) * 0.1); }); });
-  }, update(dt, t) {
-    sea.material.uniforms.uTime.value = t;
-    for (const f of [mine, foe]) { f.spin.rotation.y = t * 1.1; for (const l of f.blink) l.visible = t % 1.4 < 0.7; }
+  }, update(dt, t, game) {
+    sea.material.uniforms.uTime.value = t; for (const b of bases) b.blink.visible = t % 1.4 < 0.7;
+    ['player', 'enemy'].forEach((side, i) => sail(SHIPS[side], dt, t, game, sea.material.uniforms.uCar.value[i]));
     ESCORTS.forEach(([x, z, s], i) => { const k = i * 1.9; m4.compose(p.set(x, WATER + Math.sin(t * 0.55 + k) * 0.35, z), q.setFromEuler(eu.set(Math.sin(t * 0.5 + k) * 0.016, -Math.PI / 2, Math.sin(t * 0.42 + k * 2) * 0.03, 'YXZ')), sc.setScalar(s)); for (const m of escorts) m.setMatrixAt(i, m4); guns[i].set(0, 7.6, -25.8).applyMatrix4(m4); }); for (const m of escorts) m.instanceMatrix.needsUpdate = true;
-    // المصاعد ترفع طيارة وتنزلها، والعوامات تبعد بعد ما يخلص شغلها
+    // المصاعد ترفع طيارة وتنزلها، وصحن طيارة الرادار يدور
     for (const l of LIFTS) if (l.root.parent?.parent && !l.root.userData.burnt) { const w = (t + l.ph) % 22, k = w < 5 ? 0 : w < 9 ? (w - 5) / 4 : w < 13 ? 1 : w < 17 ? 1 - (w - 13) / 4 : 0; l.o.position.y = -4.4 * k * k * (3 - 2 * k); if (l.dome) l.dome.rotation.y = t * 1.6; }
-    for (let i = AWAY.length - 1; i >= 0; i--) { const a = AWAY[i]; if (a.o.parent !== root) root.add(a.o); a.t += dt; a.o.position.x -= dt * Math.min(9, a.t * 2); a.o.position.z += dt * a.dir * Math.min(5, a.t * 1.2); a.o.position.y = Math.sin(t * 0.9 + i) * 0.25; if (a.t > 24) { root.remove(a.o); AWAY.splice(i, 1); } }
     B.forEach(([x, y, z, r, w, k], i) => { const a = t * w + k, f = 0.75 + Math.sin(t * 5 + k * 3) * 0.6 * (Math.sin(t * 0.4 + k) > 0 ? 1 : 0.15); birds.setMatrixAt(i, m4.compose(p.set(x + Math.cos(a) * r, y + Math.sin(a * 2) * 1.5, z + Math.sin(a) * r), q.setFromEuler(eu.set(0, -a - Math.PI, 0.3, 'YXZ')), sc.set(0.9, 1.5 * f, 0.9))); }); birds.instanceMatrix.needsUpdate = true;
   } };
 }
@@ -252,15 +259,49 @@ export function navalRail(side) {
   run(-51, -35, -9, -35); run(9, -35, 51, -35); run(51, 35, -51, 35); run(-51, 35, -51, -35); run(51, -35, 51, 35); for (const x of [-9, 9]) { b.box(0.7, 2.2, 0.7, S, x, 1.2, -35); b.box(0.74, 0.3, 0.74, M.team[side], x, 2.0, -35, { r: 0 }); b.box(0.3, 0.3, 0.3, M.lens, x, 2.45, -35); } return b.build();
 }
 
-// رافعة على عوامة: تجي من البحر وتوقف جنب الحاملة، تتمايل مع الموج، وإذا خلص البناء تبعد
-const AWAY = [], LIFTS = [];
-export function floatCrane(parent, x, out, crane) {
-  const M = materials(), S = steel(), DECK = WATER + 2.1, z = out * 33.5, b = get('barge', () => { const n = new Builder(); n.box(18, 3.2, 12, keel(), 0, -2.3, 0, { r: 0.4 }); n.box(18.2, 0.5, 12.2, M.dark, 0, -0.3, 0, { r: 0.1 }); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) n.cyl(0.55, 0.55, 0.5, M.tire, -7.5 + i * 3, -0.9, s * 6.2, { axis: 'z', seg: 14 }); n.box(18, 0.06, 0.06, M.scaffold, 0, 0.95, s * 5.8, { r: 0 }); for (let i = 0; i < 7; i++) n.cyl(0.04, 0.04, 1, M.scaffold, -8.7 + i * 2.9, 0.45, s * 5.8, { seg: 4 }); } n.box(3.4, 2.4, 3, M.white, 6.4, 1.15, 0); n.box(3.5, 0.8, 3.1, M.glass, 6.4, 1.6, 0, { r: 0 }); n.box(3.8, 0.2, 3.4, M.red, 6.4, 2.45, 0); n.cyl(0.05, 0.05, 2.4, M.steel, 6.4, 3.7, 0, { seg: 5 }); for (let i = 0; i < 5; i++) n.box(2.2, 0.9, 1.1, i % 2 ? M.crate : M.container, -6.8 + (i % 2) * 2.5, 0.4 + Math.floor(i / 2) * 0.0, -3.6 + Math.floor(i / 2) * 3.4); for (let i = 0; i < 4; i++) n.cyl(0.12, 0.12, 7, M.steel, -2 + i * 0.3, 0.1, 4.6, { axis: 'x', seg: 6 });
-    // قاطرة لاصقة فيها
-    n.box(9, 2.0, 3.6, S, -2, -1.4, 9.2, { r: 0.6 }); n.box(9.2, 0.35, 3.8, M.red, -2, -0.35, 9.2, { r: 0.1 }); n.box(3, 2, 2.6, M.white, -0.6, 0.8, 9.2); n.box(3.06, 0.7, 2.66, M.glass, -0.6, 1.3, 9.2, { r: 0 }); n.cyl(0.4, 0.45, 1.8, M.dark, -3, 0.9, 9.2, { seg: 12 }); return n; }), boat = b.build();
-  if (out < 0) boat.rotation.y = Math.PI; crane.group.position.set(x, DECK, z); boat.position.set(x, DECK, z); parent.add(boat, crane.group);
-  return { crane, drift(t) { const k = Math.min(1, t / 5), far = (1 - k * k * (3 - 2 * k)) * 46, y = DECK + Math.sin(t * 0.9 + x) * 0.22; for (const o of [boat, crane.group]) { o.position.set(x - far * 0.8, y, z + out * far); o.rotation.z = Math.sin(t * 0.7 + x) * 0.012; } },
-    leave() { if (!boat.parent?.parent?.parent) return; const o = new THREE.Group(); for (const m of [boat, crane.group]) { m.updateWorldMatrix(true, false); const w = m.matrixWorld.clone(); m.removeFromParent(); w.decompose(m.position, m.quaternion, m.scale); o.add(m); } AWAY.push({ o, t: 0, dir: out }); } };
+// ---------- استدعاء الحاملة ----------
+// تجي تبحر من ورا الضباب وتوقف جنب سفينة القاعدة، ومعها كل اللي على سطحها. وإذا تدمرت تميل وتحترق وتغرق
+const LIFTS = [], ARRIVE = 0.8, SINK = 17, EDGE = 189, ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const newShip = (side) => ({ side, Z: side === 'player' ? EDGE : -EDGE, mode: 'none', was: 'none', want: 0, k: 0, sunk: 0, docked: false, model: null, T: new THREE.Matrix4() });
+const shipOf = (side) => (SHIPS[side] ||= newShip(side)), A4 = new THREE.Matrix4(), B4 = new THREE.Matrix4(), E3 = new THREE.Euler(), P3 = new THREE.Vector3();
+// بدل موقع البناء: الوقت نفسه، بس يصير مسافة تقطعها السفينة
+export function summon(model, side) { const s = shipOf(side); s.mode = 'building'; s.want = 0; model.parts.jet.visible = false; return { group: model.group, spot: new THREE.Vector3(), busy: false, update(want) { s.want = want; }, dispose() {} }; }
+export function sinkCarrier(model) { const s = SHIPS[model.side]; if (s) s.mode = 'sink'; }
+
+function burn(s, on) { if (s.burnt === on) return; s.burnt = on; const char = get('hulk', () => { const m = steel().clone(); m.color.set(0x3b3936); m.roughness = 0.95; return m; }); s.group.traverse((m) => { if (!m.isMesh) return; m.userData.clean ||= m.material; m.material = on && m.userData.clean !== keel() ? char : m.userData.clean; }); }
+function sail(s, dt, t, game, wake) {
+  const g = s.model, live = !!g?.parent?.parent, mode = live ? s.mode : 'none', far = -500; let sinking = false;
+  if (mode !== s.was) {
+    if (mode === 'sink') s.sunk = s.was === 'none' ? 99 : 0;
+    if (mode === 'building' && s.was !== 'sink') s.k = s.want;          // الضيف يدخل والحاملة بنص الطريق
+    if (mode === 'active' && s.was !== 'building') { s.k = 1; s.sunk = 0; }
+    if (mode === 'none') { s.k = 0; s.sunk = 0; }
+    s.next = mode === 'building' && s.was === 'sink' && s.sunk < SINK; if (mode === 'building' && !s.next) { if (s.was === 'sink') s.k = 0; s.sunk = 0; }
+    s.was = mode;
+  }
+  if (mode === 'sink' || s.next) { s.sunk += dt * (s.next ? 2.2 : 1); sinking = s.sunk < SINK; if (s.next && !sinking) { s.next = false; s.sunk = 0; s.k = 0; } }
+  else if (mode === 'building') s.k += (s.want - s.k) * Math.min(1, dt * 1.5); else if (mode === 'active') s.k = Math.min(1, s.k + Math.max(dt * 0.12, (1 - s.k) * dt * 0.9));
+  const near = Math.min(1, s.k / ARRIVE), show = mode !== 'none' && (sinking || (mode !== 'sink' && !s.next)), was = s.docked; s.docked = show && !sinking && near > 0.995;
+  if (s.docked && !was && s.side === 'player' && s.came) { game?.audio.ship(0.05, false); } s.came = show && !s.docked;
+  // طيارة راجعة وما لقت حاملتها: تختفي قبل ما توصل الموية
+  if (!s.docked && game) for (const p of game.state.projectiles) if (p.kind === 'JET' && p.owner === s.side && p.pos.y < 12) { const v = game.projVis.get(p.id); if (v) v.mesh.visible = false; }
+  s.group.visible = show; if (g) g.visible = show && !s.next; wake.set(0, s.Z, 0); if (!show) return;
+  burn(s, sinking); s.spin.rotation.y = sinking ? s.spin.rotation.y : t * 1.1; s.blink.visible = !sinking && t % 1.4 < 0.7; s.bridges.visible = s.docked;
+  const q = s.sunk, out = Math.sign(s.Z), x = sinking ? s.stay - 0.55 * q ** 1.75 : far * (1 - near) ** 1.55, y = sinking ? -2.2 * ease(0, 4, q) - 66 * ease(3.5, SINK, q) ** 1.25 : 0; if (!sinking) s.stay = x;
+  const roll = sinking ? out * (0.30 * ease(0, 6, q) + 0.25 * ease(6, 14, q)) : 0, pitch = sinking ? 0.30 * ease(2.5, 12, q) : 0;
+  s.T.makeTranslation(x, y + WATER, s.Z).multiply(A4.makeRotationFromEuler(E3.set(roll, 0, pitch))).multiply(B4.makeTranslation(0, -WATER, -s.Z));
+  s.group.matrix.copy(s.T); s.group.matrixWorldNeedsUpdate = true; wake.set(x, s.Z, sinking ? 1 - ease(0, 6, q) : 1);
+  if (g && !s.next) { const p = g.parent.position; g.matrixAutoUpdate = false; g.matrix.copy(A4.makeTranslation(-p.x, -p.y, -p.z)).multiply(s.T).multiply(B4.makeTranslation(p.x, p.y, p.z)); g.matrixWorldNeedsUpdate = true; }
+  const fx = game?.effects; if (sinking && fx && dt > 0) wreckage(s, fx, q, dt, game);
+}
+// نار ودخان من السطح طول ما هو فوق الموية، وفوران حول البدن، وانفجارات من داخلها
+function wreckage(s, fx, q, dt, game) {
+  s.puff = (s.puff || 0) + dt * 34 * fx.q; while (s.puff > 1) {
+    s.puff--; const lx = -70 + Math.random() * 140, lz = s.Z + (Math.random() - 0.5) * 24, p = P3.set(lx, 1, lz).applyMatrix4(s.T);
+    if (p.y > WATER + 0.5) { if (Math.random() < 0.6) fx.fire.emit({ x: p.x, y: p.y + 0.6, z: p.z, vx: -2, vy: 4 + Math.random() * 5, vz: 0, life: 0.5 + Math.random() * 0.6, size: 3, sizeEnd: 6, color: [2.6, 1.2, 0.35], colorEnd: [0.8, 0.12, 0.02], drag: 1 }); fx.smoke.emit({ x: p.x, y: p.y + 2, z: p.z, vx: -3, vy: 6 + Math.random() * 7, vz: (Math.random() - 0.5) * 3, life: 4 + Math.random() * 3, size: 4, sizeEnd: 17, color: [0.08, 0.075, 0.07], colorEnd: [0.3, 0.28, 0.27], alpha: 0.75, drag: 0.7 }); }
+    const w = P3.set(lx * 1.1, WATER, s.Z + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 7)), a = Math.random() * 6.28; if (q > 1.5) fx.smoke.emit({ x: w.x + s.T.elements[12] * 0.5, y: WATER + 0.4, z: w.z, vx: Math.cos(a) * 3, vy: 2 + Math.random() * 5, vz: Math.sin(a) * 3, life: 1.4 + Math.random() * 1.2, size: 4.5, sizeEnd: 13, color: [0.86, 0.90, 0.94], colorEnd: [0.7, 0.78, 0.84], alpha: 0.11, grav: 3, drag: 1.4 });
+  }
+  const n = Math.floor(q / 1.7); if (n !== s.boom && q < 11) { s.boom = n; const p = P3.set(-55 + (n * 47) % 110, 2, s.Z + (n % 2 ? 5 : -4)).applyMatrix4(s.T); fx.explosion({ x: p.x, y: Math.max(WATER + 2, p.y), z: p.z }, 0.6 + (n % 3) * 0.25, { ground: false }); game.audio.explosion(s.side === 'player' ? 0.3 : 0.7, 0.9); }
 }
 
 // طيارة رادار: مروحتين وصحن كبير فوقها، وأجنحتها مطوية
@@ -272,7 +313,7 @@ function radarPlane(side) {
 }
 
 // ---------- المطار على الحاملة ----------
-// السطح موجود من الخريطة. بناء المطار يجهّزها: مقاتلات واقفة ومعدات وبرج توجيه. نفس أجزاء المطار العادي عشان البناء والانفجار
+// اللي على سطح الحاملة: مقاتلات واقفة ومعدات وبرج توجيه، وتمشي معها. نفس أجزاء المطار العادي عشان باقي اللعبة
 export function seaAirfield(side, team, tag, level) {
   const M = materials(), P = M.paint[side], out = side === 'player' ? 1 : -1, g = new THREE.Group(), part = (key, f) => { const b = get(`sea-${key}-${side}`, () => { const n = new Builder(); f(n); return n; }); return b.build(); };
   const base = part('base', (b) => {
@@ -296,7 +337,8 @@ export function seaAirfield(side, team, tag, level) {
   }
   const tower = new THREE.Group(); tower.position.set(36, 0, out * 19); tower.add(part('tower', (b) => { for (let i = 0; i < 3; i++) b.box(3.2, 1.5, 3.2, light(), 0, 0.85 + i * 1.5, 0, { r: 0 }); b.box(4.2, 0.3, 4.2, steel(), 0, 4.8, 0); b.box(3.7, 1.7, 3.7, M.glass, 0, 5.8, 0, { r: 0.05 }); b.box(4.4, 0.3, 4.4, P, 0, 6.8, 0); b.cyl(0.05, 0.07, 3.4, M.dark, 1.2, 8.6, 1.2, { seg: 5 }); b.box(0.14, 2.6, 1.6, M.dark, -2.4, 3.2, 0); for (let i = 0; i < 4; i++) b.box(0.06, 0.3, 0.3, i ? M.lens : M.red, -2.5, 2.3 + i * 0.55, 0, { r: 0 }); }));
   const l = lamp(0xff3030, 0, 7.2, 0, 0.26); tower.add(l);
-  const tiles = tilesPiece(); tiles.visible = false; const jet = makeJet(team); jet.position.set(-48, 1.62, 0); jet.userData.glow.visible = false;
+  const tiles = new THREE.Object3D(); const jet = makeJet(team); jet.position.set(-48, 1.62, 0); jet.userData.glow.visible = false;
   g.add(base, hangar, tower, tiles, jet); for (let i = LIFTS.length - 1; i >= 0; i--) if (!LIFTS[i].root.parent) LIFTS.splice(i, 1); if (lift) LIFTS.push({ root: g, o: lift, dome, ph: out > 0 ? 0 : 9 });
-  return { group: g, tag: `sea-${tag}`, parts: { hangar, tower, lamp: l, jet, runway: new THREE.Object3D(), tiles, base } };
+  const model = shipOf(side); model.model = g; model.mode = 'active';
+  return { group: g, side, tag: `sea-${tag}`, parts: { hangar, tower, lamp: l, jet, runway: new THREE.Object3D(), tiles, base } };
 }

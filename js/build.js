@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
-import { floatCrane } from './fleet.js';
+import { summon } from './fleet.js';
 
 const SETTLE = 0.05; // كم تاخذ نزلة القطعة من وقت البناء كله
 const cache = new Map();
@@ -140,6 +140,7 @@ export function platformSite(type, model) {
 
 // موقع بناء المطار: المدرج ينفرش بلاطة بلاطة، وبعده الحظيرة والبرج، وكل وحدة لها رافعة
 export function airfieldSite(model, team, out) {
+  if (model.side) return summon(model, model.side); // في البحر: الحاملة تنستدعى وتجي، ما تنبني
   const g = model.group, M = materials(), { hangar, tower, runway, tiles, base } = model.parts, ribs = M.paintDark;
   runway.visible = false; tiles.visible = true; model.parts.jet.visible = false;
   const asm = assemble(`airfield-${team}-${model.tag}`, g, [
@@ -148,10 +149,6 @@ export function airfieldSite(model, team, out) {
     { root: hangar, from: 0.25, to: 1, order: (p) => p.c.y + (p.mat === ribs ? 0 : 9) },
     { root: tower, from: 0.2, to: 0.95, order: (p) => p.c.y },
   ], 5);
-  if (model.tag.startsWith('sea-')) { // على الحاملة: كل رافعة على عوامة في البحر
-    const F = [floatCrane(g, -42, out, makeCrane(25, 34)), floatCrane(g, 38, out, makeCrane(25, 26))], s = site(g, asm, [{ crane: F[0].crane, stages: [2] }, { crane: F[1].crane, stages: [3] }], 2.2), { update, dispose } = s; let t = 0;
-    s.update = (want, dt) => { t += dt; for (const f of F) f.drift(t); update.call(s, want, dt); }; s.dispose = () => { for (const f of F) f.leave(); dispose(); }; return s;
-  }
   const c1 = makeCrane(17, 22), c2 = makeCrane(20, 15);
   c1.group.position.set(-33, 0.1, out * 17); c2.group.position.set(-21, 0.1, out * 15.5); g.add(c1.group, c2.group);
   return site(g, asm, [{ crane: c1, stages: [2] }, { crane: c2, stages: [3] }], 2.2);
