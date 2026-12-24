@@ -423,3 +423,10 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .morale .ours, .morale .theirs { display: inline-flex; align-items: center; gap: 6px; min-width: 0; } .morale i { display: flex; } .morale .flag-pic { width: 34px; height: 20px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); } #name-theirs { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 #hud.port #name-ours, #hud.port #name-theirs { display: none; } #hud.port .morale .flag-pic { width: 29px; height: 17px; }
 #result-vs { display: flex; justify-content: center; align-items: flex-start; gap: 26px; margin: 4px 0 14px; } #result-vs figure { margin: 0; width: 120px; display: grid; justify-items: center; gap: 6px; } #result-vs .flag-pic { width: 84px; height: 50px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); } #result-vs b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+
+/* شريط التمرير بلون اللعبة بدل الأبيض حق المتصفح */
+* { scrollbar-width: thin; scrollbar-color: rgba(159, 214, 118, .4) transparent; }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 9px; height: 9px; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(159, 214, 118, .4); border-radius: 5px; }
+}
