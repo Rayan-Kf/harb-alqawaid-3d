@@ -1,5 +1,5 @@
 // صفحة القاعدة: تجرّب الشكل على قاعدتك أول، وبعدها تشتريه بعملاتك أو تركّبه.
-import { KINDS, ITEMS, itemOf, cleanLook, onSale, isLive } from './base.js';
+import { KINDS, ITEMS, itemOf, cleanLook, onSale, kindOpen, isLive } from './base.js';
 import { COIN, money, renderMissions } from './missions.js';
 import { errorText } from './account.js';
 import { mode } from './admin.js';
@@ -10,7 +10,7 @@ const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 export class Shop {
   // act: { snap(look, kind, w, h) يرسم صورة، audio, go(view) }
   constructor(account, act) {
-    this.account = account; this.act = act; this.kind = 'floor'; this.pick = null; this.thumbs = new Map();
+    this.account = account; this.act = act; this.kind = 'wall'; this.pick = null; this.thumbs = new Map();
     $('shop-tabs').replaceChildren(...KINDS.map(([k, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.kind = k; b.textContent = name; b.onclick = () => { this.kind = k; this.pick = null; this.sure = false; this.render(); }; return b; }));
     $('shop-go').onclick = () => this.submit();
     addEventListener('resize', () => { this.seen = ''; if (this.open) this.draw(); });
@@ -23,7 +23,7 @@ export class Shop {
   bought(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
 
   render() {
-    const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (this.kind === 'tent' && !isLive('tents')) this.kind = 'floor'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = b.dataset.kind === 'tent' && !isLive('tents'); }
+    const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (!kindOpen(this.kind)) this.kind = 'mark'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = !kindOpen(b.dataset.kind); }
     const coins = this.me?.coins || 0; $('coins').textContent = mode.live ? '∞' : money(coins); renderMissions($('missions-list'), this.me?.missions);
     this.open = $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); if (!this.open) return;
     for (const b of $('shop-tabs').children) b.setAttribute('aria-pressed', b.dataset.kind === this.kind);
