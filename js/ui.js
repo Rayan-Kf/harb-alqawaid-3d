@@ -96,6 +96,8 @@ const BLIPS = {
   DRONE: new Path2D('M0-14 17 11 5 9V15H-5V9L-17 11Z'),
   JET: new Path2D('M0-18 3-6 17 6V9L4 6 8 15H-8L-4 6-17 9V6L-3-6Z'),
 };
+// لون كل نوع: على الرادار وفي قائمة التهديدات. قبل تطوير الرادار ما ينعرف النوع، فلونه رمادي
+const THREAT = { MISSILE: '#ff5040', DRONE: '#ffd23f', JET: '#d48cff' }, UNKNOWN = '#cfd8d2';
 const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const UPG = {
   RADAR: { name: 'الرادار' },
@@ -386,6 +388,7 @@ export class HUD {
       const tgt = p.leaveAt ? ' راجعة' : info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
       const text = `${info >= 1 ? ICONS[p.kind.toLowerCase()] : '<b>●</b>'} ${name}${tgt} · ${d} كم`;
       if (row.text !== text) row.label.innerHTML = row.text = text;
+      const color = info >= 1 ? THREAT[p.kind] : UNKNOWN; if (row.color !== color) row.el.style.setProperty('--tc', row.color = color);
       row.el.classList.toggle('engaged', p.engaged > 0);
       const far = p.kind === 'JET' && !p.inReach, bt = far ? 'بعيدة' : p.engaged > 0 ? 'اعتراض إضافي' : 'اعتراض';
       row.btn.disabled = far;
@@ -651,23 +654,24 @@ export class HUD {
     this.radarHit = [];
     const t = performance.now() / 1000;
     // فيه طيارة جاية؟ نرسم المدى اللي يوصلها منه الدفاع
-    if (info >= 1 && S.threatsFor('player').some((p) => p.kind === 'JET')) { ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,90,74,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, S.jetRange('player') * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    if (info >= 1 && S.threatsFor('player').some((p) => p.kind === 'JET')) { ctx.setLineDash([3, 5]); ctx.globalAlpha = 0.6; ctx.strokeStyle = THREAT.JET; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, S.jetRange('player') * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     for (const p of S.threatsFor('player')) {
       const s = toScreen(p.pos);
       this.radarHit.push({ id: p.id, x: s.x, y: s.y });
       const pulse = 0.6 + Math.sin(t * 8) * 0.4;
       if (info >= 2) {
         const tg = toScreen(p.to);
-        ctx.strokeStyle = 'rgba(255,90,74,0.4)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tg.x, tg.y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = THREAT[p.kind]; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tg.x, tg.y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       }
       ctx.save(); ctx.translate(s.x, s.y);
       if (info === 0) {
-        ctx.fillStyle = `rgba(255,220,80,${pulse})`; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1a1300'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1);
+        ctx.globalAlpha = 0.5 + pulse * 0.5; ctx.fillStyle = UNKNOWN; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#10160f'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1);
       } else {
         ctx.rotate(Math.atan2(p.pos.z - p.prev.z, p.pos.x - p.prev.x) + Math.PI / 2);
-        ctx.fillStyle = `rgba(255,80,64,${0.55 + pulse * 0.45})`; ctx.fill(BLIPS[p.kind]);
+        ctx.globalAlpha = 0.6 + pulse * 0.4; ctx.fillStyle = THREAT[p.kind]; ctx.fill(BLIPS[p.kind]);
       }
+      ctx.globalAlpha = 1;
       if (p.engaged > 0) { ctx.strokeStyle = '#4ea4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }
