@@ -429,7 +429,7 @@ class Game {
     const bot = this.mode === 'bot';
     $('paused').classList.toggle('hidden', !on);
     $('pause-title').textContent = bot ? 'اللعبة متوقفة' : 'القائمة';
-    if (on) { const boss = this.home.admin.allowed; $('hide-icons').hidden = !boss; $('admin-end').hidden = !boss || !canTest(this); $('lab-turn').hidden = !!this.lab; $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
+    if (on) { const boss = mode.live || !!this.lab; $('hide-icons').hidden = !boss; $('admin-end').hidden = !boss || !canTest(this); $('popover').classList.add('hidden'); $('confirm').classList.add('hidden'); }
     if (this.paused || (on && bot)) { this.paused = on; this.audio.setPaused(on); }
   }
 
@@ -891,7 +891,7 @@ class Game {
 
   syncAir(side, a, dt) {
     const vis = this.airVis[side], ekey = `${side}-air`, pos = airPos(side);
-    const key = `${a.status}:${a.uid}:${GEN[side].JET}`;
+    const key = `${a.status}:${a.uid}:${GEN[side].JET}${GEN[side].AIR}`;
     if (vis.key !== key) {
       vis.key = key;
       vis.root.clear(); vis.model = null; vis.site?.dispose(); vis.site = null;
