@@ -1,6 +1,6 @@
 // منطق اللعبة كامل، بدون رسم. يشتغل في المتصفح وفي Node للاختبار.
 import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
-import { slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X, BASE_Z, DIR } from './layout.js';
+import { toWorld, slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X, BASE_Z, DIR } from './layout.js';
 import { topAt, droneY, hump } from './clear.js';
 
 export function makeRng(seed = 12345) {
@@ -74,8 +74,8 @@ function sortiePath(from, to) {
     { t: 3.5, x: 58, y: 12, z: rz + D * 10 }, { t: 4.8, x: 62, y: 26, z: rz + D * 52 },
     { t: S - 2.6, x: to.x + (62 - to.x) * 0.28, y: 32, z: to.z - D * 108 },
     { t: S, x: to.x, y: 30, z: to.z },
-    { t: S + 1.1, x: to.x + 18, y: 38, z: to.z + D * 42 }, { t: S + 2.4, x: 66, y: 46, z: to.z + D * 34 },
-    { t: S + 3.6, x: 74, y: 44, z: to.z - D * 20 },
+    // لفة الرجوع نص دائرة بسرعة ثابتة، مو زاوية حادة
+    ...[0, 1, 2, 3, 4].map((i) => { const a = i * Math.PI / 4, r = (80 - to.x) / 2; return { t: S + 0.65 + i * 0.62, x: to.x + r * (1 - Math.cos(a)), y: 32 + i * 3, z: to.z + D * (24 + Math.sin(a) * 25) }; }),
     ...landing(rz, D, S + 9),
   ];
 }
@@ -451,11 +451,61 @@ export class GameState {
     return this.fireInterceptor(side, p) ? { ok: true } : { ok: false, reason: 'ما فيه صواريخ اعتراض جاهزة' };
   }
 
+  hasRadar(side) { return this.activeOf(side, TYPES.RADAR).length > 0; }
+
+  // صيد بالعين. x يمين ويسار، وf قدّام باتجاه العدو، بالكيلو من وسط قاعدتك
+  act_AIM(side, { x, f }) {
+    if (!Number.isFinite(x) || !Number.isFinite(f)) return { ok: false, reason: 'مكان غير صالح' };
+    if (this.hasRadar(side)) return { ok: false, reason: 'رادارك شغّال، اضغط على الهدف نفسه' };
+    if (Math.hypot(x, f) > R.AIM.REACH) return { ok: false, reason: 'أبعد من مدى الدفاع' };
+    if (!this.activeOf(side, TYPES.AIR_DEFENSE).length) return { ok: false, reason: 'ما عندك بطارية دفاع جوي شغّالة' };
+    const spot = toWorld(side, { x, f }), bat = this.pickBattery(side, spot);
+    if (!bat) return { ok: false, reason: 'ما فيه صواريخ اعتراض جاهزة' };
+    const from = slotPos(side, bat.index); from.y = 3;
+    const dur = Math.max(R.BATTERY.INTERCEPTOR_FLIGHT, dist2D(from, spot) / R.BATTERY.JET_CHASE_SPEED), near = this.closest(side, spot, dur);
+    spot.y = near && near.off < 3 ? Math.max(4, near.at.y) : 30; // الارتفاع ينحسب لحاله
+    bat.ready--; this.sides[side].stats.interceptorsFired++;
+    const itc = { id: this.nextId++, owner: side, targetId: null, spot, from, pos: { ...from }, prev: { ...from }, t: 0, dur, willHit: true, offset: { x: 0, y: 0, z: 0 }, batteryIndex: bat.index, done: false };
+    itc.hump = hump(from, () => spot, bat.index, side);
+    this.interceptors.push(itc);
+    this.emit('intercept_launch', { itc, proj: null });
+    return { ok: true, id: itc.id };
+  }
+
+  // أقرب تهديد للمكان بعد كم ثانية. off: بعده بالنسبة لدائرته، وواحد يعني على طرفها
+  closest(side, spot, after) {
+    let best = null;
+    for (const p of this.projectiles) {
+      if (p.owner === side || !this.isThreat(p) || p.t + after / p.dur >= 1) continue;
+      const at = this.projPosAt(p, p.t + after / p.dur), off = dist2D(at, spot) / R.AIM.RADIUS[p.kind];
+      if (!best || off < best.off) best = { p, at, off };
+    }
+    return best;
+  }
+
+  // آخر الرحلة: فيه هدف داخل الدائرة؟ يلحقه إذا صابت النسبة
+  lockOn(itc) {
+    itc.looked = true;
+    const c = this.closest(itc.owner, itc.spot, (1 - itc.t) * itc.dur), A = R.AIM; if (!c) return;
+    itc.near = c.off < 2.2;
+    if (c.off > 1 || this.rng() >= (A.BEST - (A.BEST - A.EDGE) * c.off) * (c.p.kind === 'JET' ? A.JET : 1)) return;
+    itc.targetId = c.p.id; itc.lockAt = itc.t; c.p.engaged++;
+  }
+
+  // وين رايح صاروخ الاعتراض الحين
+  itcBase(itc) {
+    if (!itc.spot) return itc.lastTarget || itc.pos;
+    if (!itc.lastTarget) return itc.spot;
+    const k = Math.min(1, (itc.t - itc.lockAt) / (1 - itc.lockAt)), a = itc.spot, b = itc.lastTarget;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k };
+  }
+
+  pickBattery(side, pos) {
+    return this.activeOf(side, TYPES.AIR_DEFENSE).filter((b) => b.ready > 0).sort((a, b) => dist2D(slotPos(side, a.index), pos) - dist2D(slotPos(side, b.index), pos))[0];
+  }
+
   fireInterceptor(side, p) {
-    const bats = this.activeOf(side, TYPES.AIR_DEFENSE).filter((b) => b.ready > 0);
-    if (bats.length === 0) return false;
-    bats.sort((a, b) => dist2D(slotPos(side, a.index), p.pos) - dist2D(slotPos(side, b.index), p.pos));
-    const bat = bats[0];
+    const bat = this.pickBattery(side, p.pos); if (!bat) return false;
     bat.ready--;
     const s = this.sides[side];
     s.stats.interceptorsFired++;
@@ -609,12 +659,13 @@ export class GameState {
     }
     for (const itc of this.interceptors) {
       if (itc.done) continue;
-      const p = this.projectiles.find((q) => q.id === itc.targetId);
       itc.prev = { ...itc.pos };
       itc.t += dt / itc.dur;
+      if (itc.spot && !itc.looked && itc.t >= R.AIM.LOCK && !visualOnly) this.lockOn(itc);
+      const p = this.projectiles.find((q) => q.id === itc.targetId);
       const live = p && p.state === 'flying';
       if (live) itc.lastTarget = { ...p.pos };
-      const aimBase = itc.lastTarget || itc.pos;
+      const aimBase = this.itcBase(itc);
       const k = itc.willHit ? 0 : Math.min(1, itc.t * 1.2);
       const aim = { x: aimBase.x + itc.offset.x * k, y: aimBase.y + itc.offset.y * k, z: aimBase.z + itc.offset.z * k };
       const e = Math.min(1, itc.t);
@@ -657,7 +708,7 @@ export class GameState {
       itc.prev = { ...itc.pos };
       itc.t = Math.min(0.99, itc.t + dt / itc.dur);
       if (p && p.state === 'flying') itc.lastTarget = { ...p.pos };
-      const base = itc.lastTarget || itc.pos;
+      const base = this.itcBase(itc);
       const k = itc.willHit ? 0 : Math.min(1, itc.t * 1.2);
       const aim = { x: base.x + itc.offset.x * k, y: base.y + itc.offset.y * k, z: base.z + itc.offset.z * k };
       const e = itc.t;

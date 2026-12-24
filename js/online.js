@@ -98,7 +98,7 @@ function mirrorProj(p) {
 }
 function mirrorItc(i) {
   if (!i) return i;
-  return { ...i, owner: swap(i.owner), from: mz(i.from), pos: mz(i.pos), prev: mz(i.prev), offset: mz(i.offset), lastTarget: mz(i.lastTarget) };
+  return { ...i, owner: swap(i.owner), from: mz(i.from), pos: mz(i.pos), prev: mz(i.prev), offset: mz(i.offset), lastTarget: mz(i.lastTarget), spot: mz(i.spot) };
 }
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
