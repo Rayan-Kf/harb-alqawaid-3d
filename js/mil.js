@@ -103,7 +103,6 @@ export const FLOORS = { floor1: () => floor(0), floor2: () => floor(1), floor3: 
 export const WALLS = {
   wall1(b, M, L, g) { start(L, 1); for (const w of ALL) { hesco(b, ...w, { tiers: 2 }); razor(b, ...w, 3.75); } for (const [x, z] of POSTS) tower(g, b, x, z, z < 0 ? 0 : Math.PI); for (const s of [-1, 1]) bunkerPost(b, s * 10.5, -33); pens(b); },
   wall2(b, M, L, g) { start(L, 2); for (const w of ALL) { twall(b, ...w); razor(b, ...w, 5.1); } for (const [x, z] of POSTS) tower(g, b, x, z, z < 0 ? 0 : Math.PI, 1); gate(g, b); pens(b); },
-  wall3(b, M, L, g) { start(L, 3); for (const w of ALL) { twall(b, ...w, 5.2); razor(b, ...w, 5.95); } for (const [x, z] of POSTS) tower(g, b, x, z, z < 0 ? 0 : Math.PI, 1); gate(g, b, 1); jersey(b, -6, -41, -6, -52); jersey(b, 6, -44, 6, -55); for (const x of [-37.4, -20, 20, 37.4]) twall(b, x, -13, x, -2, 2.6); twall(b, -2.8, -14, 2.8, -14, 1.2); pens(b); },
 };
 // المقر: الثلاث متطابقة عشان ما ينكشف وين القائد
 export const HOUSES = {
@@ -116,16 +115,6 @@ export const MARKS = {
   mark2(b, M, L, g) { start(L, 8); const P = coat; for (const [i, x] of [-41, -35, -29].entries()) tank(g, x, -26, R(0.05), P, [0.4, 0.1, -0.1][i]); mrap(g, 28, -26, 0.05, P); mrap(g, 33.5, -26, 0, P); cargo(g, 39, -25, 0.02, P); tanker(g, 45, 3, Math.PI, P); bladder(b, 43, 14); bladder(b, 43, 20.5); crates(b, -46, 8, 12); drums(b, -46, 14, 12); mast(b, -13.3, 28, 19); waterTower(b, 38.5, 30, 6); genset(b, 13, 28); },
   mark3(b, M, L, g) { start(L, 9); const P = coat; helipad(g, -35, -24.5, 6.5); heli(g, -35, -24, 0.5, P); hangar(g, 31.5, -25.5, { w: 13, d: 12, h: 6.4 }); mrap(g, 31.5, -26, 0, P); tank(g, 43.4, -25, 0.02, P); tank(g, -14.6, -25, 0, P, 0.2); radome(b, -13.2, 28.6, 2.9, 3.4); mast(b, 13, 28.6, 23); waterTower(b, 41, 29, 7); for (const z of [4, 15.5]) hangar(g, -43.5, z, { w: 9, d: 10, h: 4.6, ry: Math.PI * 1.5 }); tanker(g, 45, 2, Math.PI, P); cargo(g, 45, 14, Math.PI, P); drums(b, 38.6, 9, 8); crates(b, 37, 20, 12); },
 };
-const SPOTS = [[-14, 13], [14, 13], [-14, -21], [14, -21]];
-export const LIGHTS = {
-  light1(b, M, L) { for (const [x, z] of SPOTS) lightTower(b, x, z); },
-  light2(b, M, L) { for (const [x, z] of SPOTS) lightTower(b, x, z); for (const [x, z, f] of rim()) { b.cyl(0.08, 0.11, 7.4, M.steel, x, 4, z, { seg: 7 }); b.box(1.5, 0.1, 0.1, M.steel, x, 7.7, z, { ry: f }); for (const s of [-0.5, 0.5]) { const X = x + Math.cos(f) * s, Z = z - Math.sin(f) * s; b.box(0.5, 0.34, 0.26, M.dark, X, 7.9, Z, { ry: f }); b.box(0.42, 0.26, 0.05, M.lens, X - Math.sin(f) * 0.15, 7.86, Z - Math.cos(f) * 0.15, { ry: f, rx: 0.3 }); } } },
-  light3(b, M, L) { LIGHTS.light2(b, M, L); for (const [x, z] of PADS) for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) { b.cyl(0.11, 0.15, 0.16, L.neon, x + i * 3.2, 0.78, z + s * 6.75, { seg: 8 }); if (Math.abs(i) < 2) b.cyl(0.11, 0.15, 0.16, L.neon, x + s * 6.75, 0.78, z + i * 3.2, { seg: 8 }); } for (let z = -33; z < -16; z += 2.4) for (const s of [-1, 1]) b.cyl(0.12, 0.17, 0.2, L.neon, s * 7, 0.56, z, { seg: 8 }); },
-};
-const PADS = [[-30, -8], [-10, -8], [10, -8], [30, -8], [-20, 5], [0, 5], [20, 5]];
-const rim = () => { const o = []; for (const x of [-34, -17, 17, 34]) { o.push([x, -32.6, Math.PI], [x, 32.6, 0]); } for (const z of [-14, 14]) o.push([-48.6, z, -Math.PI / 2], [48.6, z, Math.PI / 2]); return o; };
-// وين ينحط وهج الكشافات
-export const GLOWS = { light1: () => SPOTS.map(([x, z]) => [x, 8.3, z, 5]), light2: () => [...SPOTS.map(([x, z]) => [x, 8.3, z, 5]), ...rim().map(([x, z]) => [x, 7.9, z, 4])], light3: () => GLOWS.light2() };
 const coatOf = () => coat;
 export { std, get, R, rnd, seg, dirt, GREY, coatOf, twall, razor, bags, tower, jersey, crates, dish, floor, gate, bunkerPost, start, ALL, POSTS };
 // عدة المطار في air.js
