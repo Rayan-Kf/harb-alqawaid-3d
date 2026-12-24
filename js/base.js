@@ -1,24 +1,22 @@
-// شكل القاعدة: أرضية وسور ومقر وعتاد ودهان وإضاءة ومرافق. كلها شكل بس، وما تغيّر أي قانون في اللعب.
+// شكل القاعدة: أرضية وسور ومقر وعتاد ودهان ومرافق. كلها شكل بس، وما تغيّر أي قانون في اللعب.
 // نفس الأرقام والأسعار في supabase/accounts.sql، والسيرفر هو اللي يبيع. والمجسمات في mil.js وarms.js.
 import * as THREE from 'three';
 import { Builder, GEN } from './models.js';
 import { makeHouse, ruinHouse } from './tents.js';
-import { FLOORS, WALLS, MARKS, LIGHTS, GLOWS } from './mil.js';
+import { FLOORS, WALLS, MARKS } from './mil.js';
 import './camp.js'; // يضيف باقي الأشكال على نفس القوائم
 import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
 // القسم الثالث: التبويب اللي يجمع أكثر من نوع
-export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['air', 'المطار'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
+export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['air', 'المطار'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان']];
 export const ITEMS = [
   { id: 'wall0', kind: 'wall', name: 'أكياس رمل', price: 0 },
   { id: 'wall1', kind: 'wall', name: 'سواتر ميدانية', price: 2500 },
   { id: 'wall4', kind: 'wall', name: 'سلك شبكي مزدوج', price: 3500 },
   { id: 'wall5', kind: 'wall', name: 'ساتر ترابي', price: 4500 },
   { id: 'wall2', kind: 'wall', name: 'جدار خرساني', price: 6000 },
-  { id: 'wall6', kind: 'wall', name: 'سور حاويات', price: 8000 },
   { id: 'wall7', kind: 'wall', name: 'سور فولاذي', price: 10000 },
-  { id: 'wall3', kind: 'wall', name: 'جدار محصّن', price: 12000 },
   { id: 'wall8', kind: 'wall', name: 'جدار بنقاط حراسة', price: 18000 },
   { id: 'tent0', kind: 'tent', name: 'خيمة عسكرية', price: 0 },
   { id: 'tent4', kind: 'tent', name: 'صيوان صغير', price: 2000 },
@@ -72,10 +70,6 @@ export const ITEMS = [
   { id: 'paint2', kind: 'paint', name: 'قطبي', price: 4000 },
   { id: 'paint3', kind: 'paint', name: 'أسود ليلي', price: 7000 },
   { id: 'paint4', kind: 'paint', name: 'تمويه رقمي', price: 15000 },
-  { id: 'light0', kind: 'light', name: 'عادية', price: 0 },
-  { id: 'light1', kind: 'light', name: 'أبراج إنارة', price: 2500 },
-  { id: 'light2', kind: 'light', name: 'كشافات السور', price: 6000 },
-  { id: 'light3', kind: 'light', name: 'لمبات بلون علمك', price: 9000 },
 ];
 const BY = new Map(ITEMS.map((i) => [i.id, i]));
 export const itemOf = (id) => BY.get(id);
@@ -95,7 +89,6 @@ export const seen = (l) => { l = cleanLook(l); for (const k in LOCK) if (!kindOp
 export const robotLook = (name) => { let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return cleanLook(Object.fromEntries(KINDS.map(([k], n) => [k, `${k}${(h >>> (n * 4)) % 3}`]))); };
 
 const once = {}, get = (k, fn) => (once[k] ||= fn()), std = (o) => new THREE.MeshStandardMaterial(o);
-const glowTex = () => get('glow', () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); });
 // تمويه رقمي: مربعات صغيرة بأربع ألوان، وفوقها غبار
 function digital(seed, light = 1) {
   const n = 512, q = 8, a = tileNoise(n / q, 4, seed, 4), d = tileNoise(n, 5, seed + 3, 5), f = tileNoise(n, 60, seed + 5, 2), h = new Float32Array(n * n), C = [[196, 176, 134], [158, 134, 92], [112, 98, 68], [70, 66, 50]];
@@ -121,11 +114,11 @@ function dye(side, id) {
 const GENS = { ad: 'AIR_DEFENSE', rd: 'RADAR', dp: 'DRONE_PAD', ml: 'MISSILE_LAUNCHER', jet: 'JET', air: 'AIR' };
 // قاعدة وحدة: نغيّر شكلها بأي وقت، والقطع القديمة تنرمى
 export class BaseLook {
-  constructor(ground, side) { this.ground = ground; this.side = side; this.now = {}; this.parts = {}; this.drape = std({ color: 0x2f74d8, roughness: 0.85, side: THREE.DoubleSide }); this.lamp = std({ color: 0x3a2a14, emissive: 0xffe2b0, emissiveIntensity: 2.2 }); this.neon = std({ color: 0x101010, emissive: 0x2f74d8, emissiveIntensity: 1.6 }); }
+  constructor(ground, side) { this.ground = ground; this.side = side; this.now = {}; this.parts = {}; this.drape = std({ color: 0x2f74d8, roughness: 0.85, side: THREE.DoubleSide }); this.lamp = std({ color: 0x3a2a14, emissive: 0xffe2b0, emissiveIntensity: 2.2 }); }
 
   apply(look, hex) {
     look = seen(look); setLook(this.side, look);
-    const c = new THREE.Color(hex), peak = Math.max(c.r, c.g, c.b); this.drape.color.copy(c); if (peak < 0.12) c.setRGB(0.75, 0.82, 1); else c.multiplyScalar(Math.min(4, 1 / peak)); this.neon.emissive.copy(c);
+    this.drape.color.set(hex);
     for (const [kind] of KINDS) {
       const id = look[kind]; if (this.now[kind] === id) continue; this.now[kind] = id;
       if (kind === 'floor') { this.ground.floor.material = id === 'floor0' ? materials().concrete : get(id, FLOORS[id]); continue; }
@@ -134,7 +127,7 @@ export class BaseLook {
       if (GENS[kind]) { GEN[this.side][GENS[kind]] = +id.slice(-1); continue; } // main.js يعيد تركيب المنصات والمطار
       if (kind === 'wall') { const plain = id === 'wall0'; this.ground.bags.visible = this.ground.towers.visible = this.ground.blocks.visible = plain; }
       if (kind === 'mark') this.ground.clutter.visible = id === 'mark0';
-      this.swap(kind, id, { wall: WALLS, light: LIGHTS, mark: MARKS }[kind][id]);
+      this.swap(kind, id, { wall: WALLS, mark: MARKS }[kind][id]);
     }
     return this;
   }
@@ -148,7 +141,6 @@ export class BaseLook {
     const old = this.parts[kind]; if (old) { this.ground.inner.remove(old); old.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); delete this.parts[kind]; }
     if (!build) return;
     const b = new Builder(), g = this.parts[kind] = new THREE.Group(); build(b, materials(), this, g); g.add(b.build()); this.ground.inner.add(g);
-    if (kind === 'light') { g.traverse((m) => { m.castShadow = false; }); for (const [x, y, z, s] of GLOWS[id]()) { const f = new THREE.Sprite(get('halo', () => new THREE.SpriteMaterial({ map: glowTex(), color: 0xffe0b0, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))); f.position.set(x, y, z); f.scale.setScalar(s); g.add(f); } }
   }
 
   // في مشهد الفوز ينرفع علم الفايز وسط الساحة
