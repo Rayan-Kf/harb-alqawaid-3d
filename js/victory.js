@@ -1,6 +1,6 @@
 // مشهد الفوز: خيمة القائد تنفجر ببطء، ثم علمك ينرفع وسط قاعدة العدو، ثم سرب طياراتك يمر فوقه ويطلع «انتصار».
 import * as THREE from 'three';
-import { makeJet } from './models.js';
+import { GEN, makeJet } from './models.js';
 import { materials } from './textures.js';
 import { flagHex, flagBg, flagPicture } from './flag.js';
 import { terrainHeight } from './world.js';
@@ -33,7 +33,7 @@ export function victory(game, tent) {
   const old = ground.flags.map((f) => ({ f, y: f.position.y }));
 
   // السرب: ثلاث طيارات ودخان بلون علمك
-  const jets = [[0, 0, 0], [-15, -2.5, 13], [15, -2.5, 13]].map(([x, y, z]) => { const mesh = makeJet(0x3d8bff); mesh.userData.gear.visible = mesh.userData.bomb.visible = false; mesh.visible = false; scene.add(mesh); return { mesh, x, y, z, side: Math.sign(x), pos: new THREE.Vector3(), prev: null }; });
+  const jets = [[0, 0, 0], [-1, -2.5, 13], [1, -2.5, 13]].map(([s, y, z]) => { const x = s * (GEN.player.JET === 5 ? 27 : 15), mesh = makeJet(0x3d8bff); mesh.userData.gear.visible = mesh.userData.bomb.visible = false; mesh.visible = false; scene.add(mesh); return { mesh, x, y, z, side: Math.sign(x), pos: new THREE.Vector3(), prev: null }; });
 
   // الشاشة: شريطين سود وعنوان وزر تخطي
   const box = el('div'), title = el('div', 'v-title'), flash = el('i', 'v-flash'), skip = el('button', 'btn small v-skip', 'تخطَّ'); box.id = 'victory';
