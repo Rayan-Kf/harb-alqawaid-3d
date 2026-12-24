@@ -4,19 +4,31 @@ import * as THREE from 'three';
 import { Builder, GEN } from './models.js';
 import { makeHouse, ruinHouse } from './tents.js';
 import { FLOORS, WALLS, MARKS, LIGHTS, GLOWS } from './mil.js';
+import './camp.js'; // يضيف باقي الأشكال على نفس القوائم
 import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
-export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['arms', 'البطاريات'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
+export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['arms', 'الأسلحة'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
 export const ITEMS = [
   { id: 'wall0', kind: 'wall', name: 'أكياس رمل', price: 0 },
   { id: 'wall1', kind: 'wall', name: 'سواتر ميدانية', price: 2500 },
+  { id: 'wall4', kind: 'wall', name: 'سلك شبكي مزدوج', price: 3500 },
+  { id: 'wall5', kind: 'wall', name: 'ساتر ترابي', price: 4500 },
   { id: 'wall2', kind: 'wall', name: 'جدار خرساني', price: 6000 },
+  { id: 'wall6', kind: 'wall', name: 'سور حاويات', price: 8000 },
+  { id: 'wall7', kind: 'wall', name: 'سور فولاذي', price: 10000 },
   { id: 'wall3', kind: 'wall', name: 'جدار محصّن', price: 12000 },
+  { id: 'wall8', kind: 'wall', name: 'جدار بنقاط حراسة', price: 18000 },
   { id: 'tent0', kind: 'tent', name: 'خيمة عسكرية', price: 0 },
+  { id: 'tent4', kind: 'tent', name: 'صيوان صغير', price: 2000 },
   { id: 'tent1', kind: 'tent', name: 'مقر مموّه', price: 3000 },
+  { id: 'tent8', kind: 'tent', name: 'خيمة هوائية', price: 5000 },
+  { id: 'tent7', kind: 'tent', name: 'بيت شعر', price: 6000 },
   { id: 'tent2', kind: 'tent', name: 'ملجأ قيادة', price: 8000 },
+  { id: 'tent9', kind: 'tent', name: 'قبة عمليات', price: 10000 },
+  { id: 'tent5', kind: 'tent', name: 'صيوان القائد', price: 12000 },
   { id: 'tent3', kind: 'tent', name: 'ملجأ بطابقين', price: 15000 },
+  { id: 'tent6', kind: 'tent', name: 'الصيوان الكبير', price: 25000 },
   { id: 'arms0', kind: 'arms', name: 'الجيل الأول', price: 0 },
   { id: 'arms1', kind: 'arms', name: 'الجيل الجديد', price: 10000 },
   { id: 'mark0', kind: 'mark', name: 'بدون', price: 0 },
@@ -24,9 +36,13 @@ export const ITEMS = [
   { id: 'mark2', kind: 'mark', name: 'دبابات ووقود', price: 6000 },
   { id: 'mark3', kind: 'mark', name: 'هليكوبتر وهناجر', price: 15000 },
   { id: 'floor0', kind: 'floor', name: 'خرسانة', price: 0 },
+  { id: 'floor4', kind: 'floor', name: 'حصى', price: 1500 },
   { id: 'floor1', kind: 'floor', name: 'أرض ترابية', price: 2500 },
+  { id: 'floor5', kind: 'floor', name: 'ألواح حديد', price: 4000 },
   { id: 'floor2', kind: 'floor', name: 'بلاطات خرسانة', price: 6000 },
+  { id: 'floor6', kind: 'floor', name: 'بلاط سداسي', price: 8000 },
   { id: 'floor3', kind: 'floor', name: 'أسفلت بخطوط', price: 12000 },
+  { id: 'floor7', kind: 'floor', name: 'مدرج عسكري', price: 14000 },
   { id: 'paint0', kind: 'paint', name: 'الدهان الأساسي', price: 0 },
   { id: 'paint1', kind: 'paint', name: 'غابات', price: 2000 },
   { id: 'paint2', kind: 'paint', name: 'قطبي', price: 4000 },
