@@ -4,41 +4,35 @@ import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
 import { buildHall, hasHall, topple } from './hall.js';
+import { furnish, STYLES } from './hq.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
-const BOOM = 1.25, CLOSED = 6.0;          // ثواني: متى ينفجر، ومتى تتسكر العيون
-export const DEATH_SECONDS = 8;           // بعدها تطلع النتيجة، وبينهم سواد
-const HALF = 3.4, EAVE = 2.05, RIDGE = 3.9, FRONT = -4.4, BACK = 5.4;
+const BOOM = 3.5, CLOSED = 8.6;           // ثواني: متى ينفجر، ومتى تتسكر العيون. وقبلها القادة يخططون ثم يجي الإنذار
+export const DEATH_SECONDS = 10.6;          // بعدها تطلع النتيجة، وبينهم سواد
+const FRONT = -4.4, BACK = 5.4;
 const HIT = new THREE.Vector3(1.5, 3.1, -1.5); // وين ضرب الصاروخ في السقف
 const rnd = (n) => (Math.random() - 0.5) * 2 * n;
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function paint(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-const mapTex = () => paint(512, 320, (g) => {
-  g.fillStyle = '#d9c79a'; g.fillRect(0, 0, 512, 320);
-  g.strokeStyle = 'rgba(120,88,48,.45)'; for (let k = 0; k < 9; k++) { g.beginPath(); for (let a = 0; a < 6.4; a += 0.2) { const r = 18 + k * 13 + Math.sin(a * 3 + k) * 8; g.lineTo(150 + Math.cos(a) * r * 1.5, 120 + Math.sin(a) * r); } g.stroke(); }
-  g.strokeStyle = 'rgba(40,40,40,.25)'; for (let x = 0; x < 512; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 320); g.stroke(); } for (let y = 0; y < 320; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
-  g.fillStyle = '#23518f'; g.fillRect(196, 262, 120, 34); g.fillStyle = '#a42a1d'; g.fillRect(196, 24, 120, 34);
-  g.strokeStyle = '#a42a1d'; g.lineWidth = 5; g.beginPath(); g.moveTo(256, 256); g.quadraticCurveTo(330, 160, 262, 66); g.stroke(); g.beginPath(); g.moveTo(248, 82); g.lineTo(262, 64); g.lineTo(276, 82); g.stroke();
-});
 const radarTex = () => paint(256, 160, (g) => { g.fillStyle = '#021008'; g.fillRect(0, 0, 256, 160); g.strokeStyle = '#3bd46e'; for (const r of [22, 44, 66]) { g.beginPath(); g.arc(128, 80, r, 0, 7); g.stroke(); } g.fillStyle = '#ff5140'; for (const [x, y] of [[128, 62], [140, 48], [116, 40]]) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } });
 
 // نص السقف وجداره قطعة قماش وحدة: من القمة للحافة للأرض. محاكاة نقاط مربوطة ببعض
 class Cloth {
-  constructor(side, mat) {
-    this.side = side; this.nu = 15; this.nv = 20;
-    const { nu, nv } = this, N = (nu + 1) * (nv + 1), slope = Math.hypot(HALF, RIDGE - EAVE), total = slope + EAVE;
+  constructor(side, mats, shape) {
+    this.side = side; this.nu = 17; this.nv = 20;
+    const { nu, nv } = this, N = (nu + 1) * (nv + 1), total = shape.len, eaveRow = Math.round(shape.bend * nu); this.roofRows = eaveRow;
     this.p = new Float32Array(N * 3); this.q = new Float32Array(N * 3); this.pin = new Float32Array(N).fill(1e9); this.links = [];
     const uv = new Float32Array(N * 2), col = new Float32Array(N * 3);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      const n = j * (nu + 1) + i, d = (i / nu) * total, z = FRONT + (BACK - FRONT) * (j / nv), k = Math.min(1, d / slope);
-      const x = side * HALF * k, y = d <= slope ? RIDGE - (RIDGE - EAVE) * k : EAVE - (d - slope);
+      const n = j * (nu + 1) + i, d = (i / nu) * total, z = FRONT + (BACK - FRONT) * (j / nv);
+      const [ax, y] = shape.at(i < eaveRow ? shape.bend * i / eaveRow : shape.bend + (1 - shape.bend) * (i - eaveRow) / (nu - eaveRow), z), x = side * ax;
       this.p.set([x, y, z], n * 3); uv[n * 2] = d * 0.22; uv[n * 2 + 1] = z * 0.22;
       const h = Math.hypot(x - HIT.x, y - HIT.y, z - HIT.z), burn = 0.18 + 0.82 * smooth(1.0, 2.7, h); col.set([burn, burn * 0.97, burn * 0.93], n * 3);
       // المثبّت: القمة والحافة والأرض. وكل نقطة لها وقت تنفك فيه، والأقرب للضربة أول
-      const eave = Math.abs(d - slope) < total / nu / 2;
-      if (i === 0) this.pin[n] = side > 0 ? 0.02 + h * 0.055 : 0.3 + h * 0.06; else if (eave) this.pin[n] = side > 0 ? 0.18 + h * 0.1 : 0.75 + h * 0.08; else if (i === nu) this.pin[n] = side > 0 && Math.random() < 0.6 ? 0.5 + Math.random() * 0.5 : 1e8;
+      const eave = i === eaveRow;
+      if (shape.rigid && i && i < nu || j < 3) this.pin[n] = (side > 0 ? 0.03 : 0.3) + h * 0.09; else if (i === 0) this.pin[n] = side > 0 ? 0.02 + h * 0.055 : 0.3 + h * 0.06; else if (eave) this.pin[n] = side > 0 ? 0.18 + h * 0.1 : 0.75 + h * 0.08; else if (i === nu) this.pin[n] = side > 0 && Math.random() < 0.6 ? 0.5 + Math.random() * 0.5 : 1e8;
     }
     this.q.set(this.p); this.free = new Uint8Array(N); for (let n = 0; n < N; n++) this.free[n] = this.pin[n] === 1e9 ? 1 : 0;
     const link = (a, b) => { const x = this.p[a * 3] - this.p[b * 3], y = this.p[a * 3 + 1] - this.p[b * 3 + 1], z = this.p[a * 3 + 2] - this.p[b * 3 + 2]; this.links.push([a, b, Math.hypot(x, y, z) * 1.012]); };
@@ -48,18 +42,20 @@ class Cloth {
       if (i < nu) link(n, n + 1); if (j < nv) link(n, n + nu + 1); if (i < nu && j < nv) { link(n, n + nu + 2); idx.push(n, n + nu + 1, n + 1, n + 1, n + nu + 1, n + nu + 2); }
     }
     this.geo = new THREE.BufferGeometry(); this.attr = new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage);
-    this.geo.setAttribute('position', this.attr); this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); this.geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.geo.setIndex(idx);
-    this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    this.geo.setAttribute('position', this.attr); this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); this.geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.paint(idx);
+    this.mesh = new THREE.Mesh(this.geo, mats); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     for (let k = 0; k < 40; k++) this.step(1 / 60, -1, null);
     this.sync();
   }
+  // السقف بقماش والجدار بقماش
+  paint(idx) { const row = this.nu + 1, roof = [], wall = []; for (let k = 0; k < idx.length; k += 3) (Math.min(idx[k] % row, idx[k + 1] % row, idx[k + 2] % row) < this.roofRows ? roof : wall).push(idx[k], idx[k + 1], idx[k + 2]); this.geo.setIndex([...roof, ...wall]); this.geo.clearGroups(); this.geo.addGroup(0, roof.length, 0); this.geo.addGroup(roof.length, wall.length, 1); }
   // فتحة ممزقة مكان الضربة، والقماش حولها ينقذف
   tear() {
     const P = this.p, near = (n) => Math.hypot(P[n * 3] - HIT.x, P[n * 3 + 1] - HIT.y, P[n * 3 + 2] - HIT.z), keep = [];
     // والجزء اللي فوق الباب يتمزق ويطير، فالباقي يطيح عليك وقدامك فتحة تشوف منها
-    const row = this.nu + 1, lost = (n) => near(n) < 0.95 || (P[n * 3 + 2] < -1.15 + Math.sin(n * 12.9) * 0.4 && n % row < this.nu * 0.8);
+    const row = this.nu + 1, lost = (n) => near(n) < 0.95 || (P[n * 3 + 2] < 1.1 + Math.sin(n * 12.9) * 0.5 && n % row < this.nu * 0.8);
     for (let k = 0; k < this.idx.length; k += 3) { const t = this.idx.slice(k, k + 3); if (!t.some(lost)) keep.push(...t); }
-    this.geo.setIndex(keep);
+    this.paint(keep);
     this.links = this.links.filter(([a, b]) => !lost(a) && !lost(b));
     for (let n = 0; n < P.length / 3; n++) {
       const d = near(n), f = (this.side > 0 ? 0.13 : 0.035) * Math.exp(-d * 0.6);
@@ -92,17 +88,18 @@ class Cloth {
 }
 
 // scene مشهد اللعبة، pos مكان الخيمة، flag يرسم علم اللاعب. frame تنادى كل لقطة، وdone لما تتسكر العيون
-export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, frame, done }) {
+export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, feeds, frame, done }) {
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
-  const cloth = own(M.canvas.player.clone()); cloth.side = THREE.DoubleSide; cloth.vertexColors = true; cloth.emissive = new THREE.Color(0x6b5230); cloth.emissiveIntensity = 0.5;
-  const home = dress?.now.tent, grand = hasHall(home);
-  const sheets = grand ? [] : [new Cloth(-1, cloth), new Cloth(1, cloth)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
+  const home = dress?.now.tent, grand = hasHall(home), Z = STYLES[home] || STYLES.tent0, HALF = Z.half, EAVE = Z.eave, RIDGE = Z.top;
+  const fabric = (m) => { const c = own(m.clone()); c.side = THREE.DoubleSide; c.vertexColors = true; c.emissive = new THREE.Color(0x6b5230); c.emissiveIntensity = 0.5; return c; }, roofCloth = fabric(Z.roof?.() || M.canvas.player), cloth = fabric(Z.wall?.() || M.canvas.player);
+  if (Z.shape) HIT.y = Z.shape.at(Z.shape.bend * 1.5 / HALF, HIT.z)[1] - 0.15; else HIT.y = 3.1;
+  const sheets = grand ? [] : [new Cloth(-1, [roofCloth, cloth], Z.shape), new Cloth(1, [roofCloth, cloth], Z.shape)]; for (const s of sheets) { root.add(s.mesh); trash.push(s.geo); }
 
   // الواجهة وفيها الباب، والخلفية. وكل وحدة تطيح من قاعدتها
   const gable = (door) => {
-    const s = new THREE.Shape(); s.moveTo(-HALF, 0); s.lineTo(-HALF, EAVE); s.lineTo(0, RIDGE); s.lineTo(HALF, EAVE); s.lineTo(HALF, 0); s.lineTo(-HALF, 0);
-    if (door) { const h = new THREE.Path(); h.moveTo(-1.25, 0.02); h.lineTo(1.25, 0.02); h.lineTo(0.95, 2.45); h.lineTo(-0.95, 2.45); s.holes.push(h); }
+    const s = new THREE.Shape(); const zz = door ? FRONT : BACK, n = 14, edge = Array.from({ length: n + 1 }, (_, i) => Z.shape.at(i / n < Z.shape.bend ? i / n : i / n, zz)); edge.push(Z.shape.at(1, zz)); s.moveTo(-edge[n][0], 0); for (let i = n; i >= 0; i--) s.lineTo(-edge[i][0], Math.max(0.001, edge[i][1])); for (let i = 1; i <= n; i++) s.lineTo(edge[i][0], Math.max(0.001, edge[i][1])); s.closePath();
+    if (door) { const h = new THREE.Path(), w = Z.wide ? 1.75 : 1.25, dh = Math.min(2.45, EAVE + 0.4); h.moveTo(-w, 0.02); h.lineTo(w, 0.02); h.lineTo(w * 0.78, dh); h.lineTo(-w * 0.78, dh); s.holes.push(h); }
     const g = own(new THREE.ShapeGeometry(s)), uv = g.attributes.uv, white = new Float32Array(uv.count * 3).fill(0.92);
     for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * 0.22, uv.getY(n) * 0.22); g.setAttribute('color', new THREE.BufferAttribute(white, 3));
     const m = new THREE.Mesh(g, cloth); m.castShadow = m.receiveShadow = true; root.add(m); return m;
@@ -111,29 +108,34 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   const built = (fn, shadow = true) => { const b = new Builder(); fn(b); const g = b.build(); g.traverse((m) => { if (m.isMesh) { trash.push(m.geometry); m.castShadow = shadow; } }); root.add(g); return g; };
   if (!grand) built((b) => { b.box(HALF * 2 + 0.6, 0.06, BACK - FRONT + 0.4, M.bag, 0, 0, (BACK + FRONT) / 2, { r: 0 }); b.box(1.9, 0.05, 5, M.paintDark, 0, 0.03, -1.4, { r: 0 }); });
 
-  let hall = null;
+  let hall = null; const away = Z.sofa || Z.majlis;
   // أغراض الخيمة، وكلها تنقذف: { m, v, w, h } السرعة واللف ونص الارتفاع
   const late = [], bodies = [], body = (m, h, push = 1, wait = 0) => { bodies.push({ m, h, push, wait, v: V(0, 0, 0), w: V(0, 0, 0), live: false }); return m; };
   const at = (g, x, y, z, ry = 0) => { g.position.set(x, y, z); g.rotation.y = ry; return g; };
   const std = (o) => own(new THREE.MeshStandardMaterial(o)), plane = (w, h, mat) => { const m = new THREE.Mesh(own(new THREE.PlaneGeometry(w, h)), mat); m.receiveShadow = true; root.add(m); return m; };
-  if (grand) hall = buildHall(home, dress, { built, body: (g, h, push, wait) => { late.push([g, h, push, wait]); return g; } });
+  const later = (g, h, push, wait) => { late.push([g, h, push, wait]); return g; };
+  if (grand) hall = buildHall(home, dress, { built, body: later });
+  const hq = furnish(home, dress, feeds, { built, body: later, plane, std, own, root });
   body(at(built((b) => { b.box(2.5, 0.07, 1.25, M.crate, 0, 0, 0); for (const x of [-1.1, 1.1]) for (const z of [-0.5, 0.5]) b.box(0.07, 0.82, 0.07, M.paintDark, x, -0.44, z, { r: 0 }); }), -0.35, 0.87, -0.7, 0.06), 0.1, 0.55);
-  const map = body(plane(1.35, 0.84, std({ map: own(mapTex()), roughness: 0.9, side: THREE.DoubleSide })), 0.03, 1.5); map.rotation.set(-Math.PI / 2, 0, 0.12); map.position.set(-0.6, 0.915, -0.68);
+  const map = body(hq.map, 0.03, 1.5);
   const laptop = built((b) => { b.box(0.56, 0.035, 0.38, M.dark, 0, 0, 0); b.box(0.56, 0.38, 0.03, M.dark, 0, 0.19, -0.2, { rx: -0.2 }); }); const lcd = plane(0.5, 0.32, std({ color: 0, emissive: 0xffffff, emissiveMap: own(radarTex()), emissiveIntensity: 1.1 })); laptop.add(lcd); lcd.position.set(0, 0.195, -0.178); lcd.rotation.x = -0.2;
-  body(at(laptop, 0.52, 0.93, -0.72, -0.2), 0.06, 1.7);
-  body(at(built((b) => { b.box(0.5, 0.34, 0.32, M.paint.player, 0, 0, 0); b.cyl(0.05, 0.05, 0.05, M.steel, -0.13, 0.03, 0.17, { axis: 'z' }); b.box(0.2, 0.12, 0.02, M.dark, 0.1, 0.04, 0.165); b.cyl(0.008, 0.012, 1.1, M.dark, 0.2, 0.7, -0.08, { seg: 5 }); }), -1.32, 1.08, -0.85, 0.35), 0.18, 1.4);
-  body(at(built((b) => { b.cyl(0.05, 0.045, 0.11, M.steel, 0, 0, 0); }), 0.12, 0.965, -0.35), 0.05, 2);
-  for (const [x, y, z, r] of [[-2.65, 0.42, -2.7, 0.1], [-2.6, 1.13, -2.75, 0.35], [2.6, 0.42, -3.1, -0.2]]) body(at(built((b) => { b.box(1.05, 0.7, 0.75, grand ? hall.chest.box : M.crate, 0, 0, 0); b.box(1.08, 0.06, 0.78, grand ? hall.chest.band : M.paintDark, 0, 0.16, 0); }), x, y, z, r), 0.36, 0.7);
-  body(at(built((b) => { b.box(0.85, 0.1, 2.1, M.bag, 0, 0, 0); b.box(0.7, 0.13, 0.4, M.white, 0, 0.1, 0.8); for (const z of [-0.9, 0.9]) b.box(0.8, 0.36, 0.05, M.steel, 0, -0.2, z, { r: 0 }); }), 2.7, 0.44, 0.1), 0.1, 0.4);
-  // علم اللاعب على سارية جنب الباب
-  const pole = built((b) => { b.cyl(0.025, 0.03, 2.7, M.steel, 0, 0, 0, { seg: 8 }); b.cyl(0.22, 0.26, 0.08, M.dark, 0, -1.32, 0); });
+  body(at(laptop, 0.88, 0.93, -0.5, -0.35), 0.06, 1.7);
+  body(at(built((b) => { b.box(0.5, 0.34, 0.32, M.paint.player, 0, 0, 0); b.cyl(0.05, 0.05, 0.05, M.steel, -0.13, 0.03, 0.17, { axis: 'z' }); b.box(0.2, 0.12, 0.02, M.dark, 0.1, 0.04, 0.165); b.cyl(0.008, 0.012, 1.1, M.dark, 0.2, 0.7, -0.08, { seg: 5 }); }), -1.34, 1.08, -1.0, 0.45), 0.18, 1.4);
+  body(at(built((b) => { b.cyl(0.05, 0.045, 0.11, M.steel, 0, 0, 0); }), 0.55, 0.965, -0.2), 0.05, 2);
+  for (const [x, y, z, r] of [[-HALF + (grand ? 1 : 0.66), 0.42, away ? 4.4 : 0.75, 0.1], [-HALF + (grand ? 1.02 : 0.7), 1.13, away ? 4.4 : 0.7, 0.35], [HALF - 0.68, 0.42, away ? 4.4 : 0.35, -0.2]]) body(at(built((b) => { b.box(1.05, 0.7, 0.75, grand ? hall.chest.box : M.crate, 0, 0, 0); b.box(1.08, 0.06, 0.78, grand ? hall.chest.band : M.paintDark, 0, 0.16, 0); }), x, y, z, r), 0.36, 0.7);
+  body(at(built((b) => { b.box(0.85, 0.1, 2.1, M.bag, 0, 0, 0); b.box(0.7, 0.13, 0.4, M.white, 0, 0.1, 0.8); for (const z of [-0.9, 0.9]) b.box(0.8, 0.36, 0.05, M.steel, 0, -0.2, z, { r: 0 }); }), HALF - 0.7, 0.44, away ? 3.9 : 2.0), 0.1, 0.4);
+  // علم اللاعب معلّق فوق الباب
+  const doorTop = grand ? 3.2 : Math.min(2.45, EAVE + 0.4), room = (grand ? 4.6 : Z.shape.at(0, FRONT)[1]) - doorTop, fh = Math.min(0.86, room * 0.62), pole = built((b) => { b.cyl(0.02, 0.02, fh * 1.68 + 0.2, M.steel, 0, 0, 0, { axis: 'x', seg: 8 }); });
   const cv = document.createElement('canvas'); cv.width = 450; cv.height = 267; flag(cv); const ft = own(new THREE.CanvasTexture(cv)); ft.colorSpace = THREE.SRGBColorSpace;
-  const banner = plane(1.25, 0.74, std({ map: ft, roughness: 0.9, side: THREE.DoubleSide })); pole.add(banner); banner.position.set(-0.64, 0.92, 0); body(at(pole, -1.45, 1.4, -3.5, 0.15), 0.06, 0.8, 0.15);
+  const banner = plane(fh * 1.68, fh, std({ map: ft, roughness: 0.9, side: THREE.DoubleSide })); pole.add(banner); banner.position.set(0, -fh / 2 - 0.02, 0); body(at(pole, 0, doorTop + fh + 0.06, FRONT + 0.3), 0.06, 0.8, 0.15);
   // أعمدة الخيمة
-  if (!grand) for (const [x, z, h, wait] of [[0, -3.9, RIDGE, 0.3], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(0.045, 0.05, h, M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
-  if (!grand) body(at(built((b) => b.cyl(0.05, 0.05, BACK - FRONT, M.steel, 0, 0, 0, { axis: 'z', seg: 8 })), 0, RIDGE - 0.07, (BACK + FRONT) / 2), 0.07, 0.3, 0.12);
+  const ribs = Z.ribs || Z.lattice; if (!grand) for (const [x, z, h, wait] of ribs ? [] : [[-1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.3], [1.42, -4.3, Z.shape.at(Z.shape.bend * 1.42 / HALF, FRONT)[1], 0.12], [0, 4.9, RIDGE, 0.5], [-HALF, -1.5, EAVE, 0.45], [HALF, -1.5, EAVE, 0.05], [-HALF, 2.5, EAVE, 0.6], [HALF, 2.5, EAVE, 0.3]]) body(at(built((b) => b.cyl(Z.wood ? 0.06 : 0.045, Z.wood ? 0.07 : 0.05, h, Z.wood ? M.crate : M.steel, 0, 0, 0, { seg: 8 })), x, h / 2, z), 0.06, 0.25, wait);
+  // أضلاع الخيمة الهوائية وهيكل القبة
+  if (ribs) for (let k = 0; k <= 6; k++) { const z = FRONT + 0.05 + k * (BACK - FRONT - 0.1) / 6, P = []; for (let i = -14; i <= 14; i++) { const [x, y] = Z.shape.at(Math.abs(i) / 14, z); P.push(V(Math.sign(i) * x * 0.975, y * 0.975 - 1.8, 0)); } body(at(built((b) => { b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 44, Z.ribs ? 0.15 : 0.035, 8), Z.ribs ? (k % 6 ? Z.wall() : dress.drape) : M.steel, { uv: 0.2 }); }), 0, 1.8, z), Z.ribs ? 0.4 : 0.2, 0.22, 0.05 + Math.abs(z + 1.5) * 0.12); }
+  if (Z.lattice) for (const s of [-1, 1]) for (const u of [0.26, 0.55, 0.8]) { const P = []; for (let i = 0; i <= 12; i++) { const z = FRONT + (BACK - FRONT) * i / 12, [x, y] = Z.shape.at(Math.max(0.02, u + (i % 4 < 2 ? 0.09 : -0.09) * (u < 0.8)), z); P.push(V(s * x * 0.975, y * 0.975 - 1.8, z)); } body(at(built((b) => { for (let i = 0; i < 12; i++) b.add(new THREE.TubeGeometry(new THREE.LineCurve3(P[i], P[i + 1]), 1, 0.028, 6), M.steel); }), 0, 1.8, 0), 0.2, 0.2, 0.3 + u * 0.4); }
+  if (!grand && !ribs && !Z.majlis && !Z.trim) body(at(built((b) => b.cyl(0.05, 0.05, BACK - FRONT, M.steel, 0, 0, 0, { axis: 'z', seg: 8 })), 0, RIDGE - 0.07, (BACK + FRONT) / 2), 0.07, 0.3, 0.12);
   const paper = std({ color: 0xe9e2cc, roughness: 0.95, side: THREE.DoubleSide }), sheetsOfPaper = [];
-  for (let n = 0; n < 16; n++) { const m = plane(0.21, 0.29, paper); m.position.set(-0.35 + rnd(1.1), 0.915 + n * 0.0015, -0.7 + rnd(0.45)); m.rotation.set(-Math.PI / 2, 0, rnd(1)); sheetsOfPaper.push({ m, v: V(0, 0, 0), s: Math.random() * 9 }); }
+  for (let n = 0; n < 16; n++) { const m = plane(0.21, 0.29, paper); m.position.set((n % 2 ? 0.82 : -1.28) + rnd(0.16), 0.915 + n * 0.0015, -0.7 + rnd(0.45)); m.rotation.set(-Math.PI / 2, 0, rnd(1)); sheetsOfPaper.push({ m, v: V(0, 0, 0), s: Math.random() * 9 }); }
   // الفانوس يتأرجح
   const lamp = new THREE.Group(); lamp.position.set(-0.35, RIDGE - 0.12, -0.9); root.add(lamp);
   const bulb = built((b) => { if (grand) { hall.lamp(b); return; } b.cyl(0.008, 0.008, 0.95, M.dark, 0, -0.47, 0, { seg: 4 }); b.cyl(0.1, 0.12, 0.06, M.dark, 0, -0.96, 0); b.cyl(0.085, 0.085, 0.17, M.lens, 0, -1.08, 0); b.cyl(0.12, 0.1, 0.05, M.dark, 0, -1.19, 0); }, false); lamp.add(bulb);
@@ -142,7 +144,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
 
   const flash = document.createElement('div'), eyes = document.createElement('div'), lids = [document.createElement('i'), document.createElement('i')];
   // الدم يطرطش على كل شي حولك ويبقى مكانه: القماش والواجهة والأرض والأغراض
-  const cut = { value: DRY }, poolCut = { value: DRY }, U = 0.22, slope = Math.hypot(HALF, RIDGE - EAVE) + EAVE, deep = BACK - FRONT, up = -Math.PI / 2;
+  const cut = { value: DRY }, poolCut = { value: DRY }, U = 0.22, slope = Z.shape?.len || 5, deep = BACK - FRONT, up = -Math.PI / 2;
   const stain = (geo, parent, map, c = cut, rough) => { const m = new THREE.Mesh(geo, own(bloodMaterial(own(map), c, rough))); m.frustumCulled = false; m.renderOrder = 2; parent.add(m); return m; };
   const face = (parent, w, h, sprays, place) => { const m = stain(own(new THREE.PlaneGeometry(w, h)), parent, splatMap(w, h, sprays, 220)); place(m); return m; };
   sheets.forEach((s, n) => {
@@ -165,11 +167,11 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   for (const [g, h, push, wait] of late) body(g, h, push, wait);
   const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
-  audio.incoming(BOOM);
+  audio.hqRoom?.(hq.ALARM, BOOM); const whistle = setTimeout(() => audio.incoming(1.35), (BOOM - 1.35) * 1000);
 
   const t0 = performance.now(), head = V(0.35, 1.72, 2.5), look = V(0, 0, 0), world = (v) => root.localToWorld(v.clone()), last = { t: 0 };
   let boomed = false, finished = false, gone = false;
-  const BLINK = [[0, 0], [3.3, 0], [3.65, 0.75], [4.0, 0.2], [4.6, 0.28], [4.95, 0.9], [5.3, 0.45], [CLOSED, 1], [99, 1]], BLUR = [[0, 0], [BOOM, 0], [BOOM + 0.1, 6], [2.0, 5], [2.9, 1], [3.8, 5], [4.5, 2], [5.4, 10], [CLOSED, 14], [99, 14]];
+  const BLINK = [[0, 0], [BOOM + 2.5, 0], [BOOM + 2.75, 0.75], [BOOM + 3, 0.12], [BOOM + 3.9, 0.22], [BOOM + 4.2, 0.9], [BOOM + 4.5, 0.4], [CLOSED, 1], [99, 1]], BLUR = [[0, 0], [BOOM, 0], [BOOM + 0.1, 6], [BOOM + 0.75, 4], [BOOM + 1.4, 0.4], [BOOM + 2.7, 2], [BOOM + 3.4, 1], [BOOM + 4.4, 9], [CLOSED, 14], [99, 14]];
   const curve = (list, t) => { const n = list.findIndex((p) => p[0] > t), [a, x] = list[n - 1], [b, y] = list[n]; return x + (y - x) * smooth(a, b, t); };
 
   function boom() {
@@ -190,14 +192,14 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   }
 
   function clean() {
-    if (gone) return; gone = true;
+    if (gone) return; gone = true; clearTimeout(whistle);
     scene.remove(root); for (const x of trash) x.dispose(); effects.hold = null; view.style.filter = ''; flash.remove();
   }
 
   director.playScene((cam) => {
     if (gone) return false;
     const t = (performance.now() - t0) / 1000, dt = Math.min(0.05, t - last.t), q = t - BOOM; last.t = t;
-    frame();
+    frame(); hq.update(t, q, BOOM);
     if (q >= 0 && !boomed) boom();
     // الطيحة: ترتد من الانفجار، ثم على جنبك
     const fall = smooth(0.12, 1.0, q) ** 1.4, thud = q > 0.95 ? Math.exp(-(q - 0.95) * 6) * Math.abs(Math.sin((q - 0.95) * 13)) * 0.12 : 0, breath = Math.sin(t * 2.1) * 0.012;
@@ -217,19 +219,19 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
       }
       if (hall) for (const f of hall.fallers) topple(f, q);
       const fz = Math.min(1, Math.max(0, q / 1.2)); front.rotation.x = -fz * fz * 1.5; back.rotation.x = -(smooth(0.2, 1.3, q) ** 2) * 1.15;
-      sv += (-swing * 11 - sv * 0.5 + (t > 0.4 && !boomed ? rnd(5) : 0)) * dt; swing += sv * dt; lamp.rotation.z = swing; lamp.rotation.x = swing * 0.6;
+      sv += (-swing * 11 - sv * 0.5 + (t > BOOM - 0.9 && !boomed ? rnd(5) : 0)) * dt; swing += sv * dt; lamp.rotation.z = swing; lamp.rotation.x = swing * 0.6;
       if (boomed) { lamp.position.y = Math.max(0.35, lamp.position.y - Math.max(0, q - 0.12) * dt * 7); if (q < dt * 1.5) sv += 6; }
       if (boomed && Math.random() < 0.5) { const w = world(V(rnd(2.4), 0.3 + Math.random() * 1.6, -1 + rnd(2.6))); effects.smoke.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.25), vy: -0.05 + rnd(0.15), vz: rnd(0.25), life: 1.6 + Math.random() * 1.6, size: 0.5, sizeEnd: 1.7, color: hall ? hall.dust : [0.5, 0.42, 0.32], alpha: 0.2 }); }
       if (q > 0.3 && Math.random() < 0.55) { const w = world(V(rnd(3), 0.2 + Math.random() * 2, -2 + rnd(2.5))); effects.fire.emit({ x: w.x, y: w.y, z: w.z, vx: rnd(0.5), vy: 0.5 + Math.random() * 0.8, vz: rnd(0.4), life: 1 + Math.random() * 1.4, size: 0.045, color: [6, 2.4, 0.6], colorEnd: [2, 0.3, 0.05] }); }
     }
     root.updateMatrixWorld(); bulb.children[0].localToWorld(glow.set(0, -1.05, 0)); if (boomed) glow.copy(world(V(1.6, 1.2, -3)));
-    effects.hold.power = boomed ? 7 + Math.random() * 6 + Math.max(0, 1 - q) * 30 : 9 + rnd(t > 0.5 ? 3 : 0.4);
-    cloth.emissiveIntensity = boomed ? 0.35 + Math.random() * 0.12 : 0.5;
+    effects.hold.power = boomed ? 7 + Math.random() * 6 + Math.max(0, 1 - q) * 30 : 9 + rnd(t > BOOM - 0.9 ? 3 : 0.4);
+    roofCloth.emissiveIntensity = cloth.emissiveIntensity = boomed ? 0.35 + Math.random() * 0.12 : 0.5;
 
     // من الطاولة والباب، لفوق وين الصوت، ثم للأرض
-    const up = smooth(0.4, 0.95, t) * (1 - smooth(0.05, 0.5, q));
-    look.set(-0.35 + 1.75 * up, 1.15 + 1.75 * up, -2.6 + 0.9 * up).lerp(V(-0.9, 0.95, -7), smooth(0.1, 1.1, q));
-    cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 1.05 + Math.sin(t * 1.7) * 0.012 + thud * 0.4);
+    const up = smooth(BOOM - 0.85, BOOM - 0.25, t) * (1 - smooth(0.05, 0.5, q)), side = smooth(hq.ALARM + 0.1, hq.ALARM + 0.6, t) * (1 - smooth(BOOM - 1.0, BOOM - 0.5, t)) * 0.62;
+    eye.z += (1 - smooth(0, 2.2, t)) * 0.45; look.set(-0.3, 1.18, -2.6).lerp(V(...hq.eye), side).lerp(V(1.4, 2.9, -1.7), up).lerp(V(-0.9, 0.95, -7), smooth(0.1, 1.1, q));
+    cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 0.8 + Math.sin(t * 1.7) * 0.012 + thud * 0.4);
 
     // ينرش لحظة الضربة، والبركة تتوسع بعد ما تطيح
     if (q >= 0) { cut.value = DRY - (DRY - WET) * smooth(0.02, 0.42, q); poolCut.value = q < 1 ? DRY : 1 - 0.68 * smooth(1, 5.4, q) ** 0.65; if (dt > 0) drops.step(dt); }

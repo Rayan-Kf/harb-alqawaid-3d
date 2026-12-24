@@ -66,3 +66,5 @@ Object.assign(FLOORS, {
   floor5() { const n = 512, g = tileNoise(n, 4, 761, 5), f = tileNoise(n, 60, 762, 2), h = new Float32Array(n * n); const map = dataTex(n, (i, p, x, y) => { const row = y >> 6, X = (x + (row & 1) * 128) % 256, v = y % 64, u = X % 43 - 21, w = v - 32, hole = Math.hypot(u, w) < 13, rim = Math.abs(Math.hypot(u, w) - 15) < 2, joint = v < 3 || X < 3, rust = Math.max(0, (g[i] - 0.56) * 2.4), l = (0.8 + (f[i] - 0.5) * 0.35) * (rim ? 1.18 : 1) * (joint ? 0.35 : 1); if (hole) { p[0] = 92 * l; p[1] = 74 * l; p[2] = 52 * l; } else { p[0] = Math.min(255, (118 + rust * 34) * l); p[1] = Math.min(255, (112 - rust * 12) * l); p[2] = Math.min(255, (98 - rust * 34) * l); } h[i] = hole ? -1.4 : rim ? 0.8 : joint ? -1 : f[i] * 0.2; }, true); return std({ map, normalMap: normalTex(n, h, 1.4), roughness: 0.62, metalness: 0.45 }); },
   floor7: () => floor(3),
 });
+// أقمشة كل مقر، عشان المشهد من الداخل يكون بنفس قماشه من برا
+export const FABRIC = { sand, olive, stripe, weave };
