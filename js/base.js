@@ -1,6 +1,7 @@
 // شكل القاعدة: أرضية وسور ومقر وعتاد ودهان ومرافق. كلها شكل بس، وما تغيّر أي قانون في اللعب.
 // نفس الأرقام والأسعار في supabase/accounts.sql، والسيرفر هو اللي يبيع. والمجسمات في mil.js وarms.js.
 import * as THREE from 'three';
+import { deckMat, navalHouse, navalRail } from './fleet.js';
 import { Builder, GEN } from './models.js';
 import { makeHouse, ruinHouse } from './tents.js';
 import { FLOORS, WALLS, MARKS } from './mil.js';
@@ -120,16 +121,22 @@ export class BaseLook {
     this.drape.color.set(hex);
     for (const [kind] of KINDS) {
       const id = look[kind]; if (this.now[kind] === id) continue; this.now[kind] = id;
-      if (kind === 'floor') { this.ground.floor.material = id === 'floor0' ? materials().concrete : get(id, FLOORS[id]); continue; }
-      if (kind === 'tent') { const old = this.house; this.house = makeHouse(id, this); this.dress(); old?.traverse((m) => m.geometry?.dispose()); continue; }
+      if (kind === 'floor') { this.plate(); continue; }
+      if (kind === 'tent') { const old = this.house; this.house = this.plain(id); this.dress(); old?.traverse((m) => m.geometry?.dispose()); continue; }
       if (kind === 'paint') { dye(this.side, id); continue; }
       if (GENS[kind]) { GEN[this.side][GENS[kind]] = +id.slice(-1); continue; } // main.js يعيد تركيب المنصات والمطار
-      if (kind === 'wall') { const plain = id === 'wall0'; this.ground.bags.visible = this.ground.towers.visible = this.ground.blocks.visible = plain; }
+      if (kind === 'wall') this.trim();
       if (kind === 'mark') this.ground.clutter.visible = id === 'mark0';
       this.swap(kind, id, { wall: WALLS, mark: MARKS }[kind][id]);
     }
     return this;
   }
+
+  plate() { const id = this.now.floor || 'floor0'; this.ground.floor.material = id !== 'floor0' ? get(id, FLOORS[id]) : this.atSea ? deckMat() : materials().concrete; }
+  trim() { const G = this.ground, plain = (this.now.wall || 'wall0') === 'wall0'; G.towers.visible = plain; G.bags.visible = G.blocks.visible = plain && !this.atSea; if (this.atSea && !this.rail) G.inner.add(this.rail = navalRail(this.side)); if (this.rail) this.rail.visible = plain && !!this.atSea; }
+  plain(id) { return makeHouse(id, this) || (this.atSea ? navalHouse(this.side) : null); } // الخيمة العادية فوق السفينة غرفة قيادة بحرية
+  // فوق السفينة: السطح حديد بدل الخرسانة، وبدون أكياس رمل
+  sea(on) { if (this.atSea === on) return; this.atSea = on; for (const m of this.ground.pads) m.color.setHex(on ? 0x8f9aa3 : 0xffffff); this.plate(); this.trim(); if ((this.now.tent || 'tent0') === 'tent0') { this.house = this.plain('tent0'); this.dress(); } }
 
   // الخيام في الساحة: كل وحدة مجموعة، وأول شي فيها الخيمة العادية
   hold(tents) { this.tents = tents; this.dress(); }
