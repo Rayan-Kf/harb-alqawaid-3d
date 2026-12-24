@@ -7,7 +7,7 @@ import { cleanFlag, cleanLine, isCustom, flagPicture, MAX_WIN } from './flag.js'
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
 import { CAMERA_MODES } from './camera.js';
-import { baseCenter, dist2D } from './layout.js';
+import { baseCenter, dist2D, slotPos } from './layout.js';
 import { cleanMinutes } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,6 +90,12 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
+// شكل كل تهديد على الرادار من فوق، ومقدمته لفوق
+const BLIPS = {
+  MISSILE: new Path2D('M0-19C3-15 4-11 4-6V8L10 16V19L4 16V19H-4V16L-10 19V16L-4 8V-6C-4-11-3-15 0-19Z'),
+  DRONE: new Path2D('M0-14 17 11 5 9V15H-5V9L-17 11Z'),
+  JET: new Path2D('M0-18 3-6 17 6V9L4 6 8 15H-8L-4 6-17 9V6L-3-6Z'),
+};
 const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
 const UPG = {
   RADAR: { name: 'الرادار' },
@@ -106,7 +112,7 @@ export class HUD {
     this.g = game;
     this.lastText = 0;
     this.radarSweep = 0;
-    this.radarHit = [];
+    this.radarHit = []; this.aimMarks = []; // aimMarks: وين رميت بالعين
     this.buildStatic();
   }
 
@@ -184,6 +190,10 @@ export class HUD {
     radar.onclick = (e) => {
       const r = radar.getBoundingClientRect();
       const x = (e.clientX - r.left) * (radar.width / r.width), y = (e.clientY - r.top) * (radar.height / r.height);
+      if (!this.S.hasRadar('player')) { // بدون رادار: المكان نفسه هو الهدف
+        const k = this.aimScale(radar.width), at = { x: (x - radar.width / 2) / k, f: -(y - radar.height / 2) / k }; if (this.S.phase === 'battle' && this.g.act({ type: 'AIM', ...at }).ok) this.aimMarks.push({ ...at, at: performance.now() / 1000 });
+        return;
+      }
       let best = null, bd = Math.max(30, 24 * radar.width / r.width); // الإصبع في الجوال يحتاج مساحة أكبر
       for (const hit of this.radarHit) { const d = Math.hypot(hit.x - x, hit.y - y); if (d < bd) { bd = d; best = hit; } }
       if (best) this.g.act({ type: 'INTERCEPT', targetId: best.id });
@@ -351,12 +361,12 @@ export class HUD {
     const range = S.radarRange('player');
     const info = S.radarInfo('player');
     const hasRadar = S.activeOf('player', TYPES.RADAR).length > 0;
-    $('radar-range').textContent = hasRadar ? `المدى ${range} كم · مستوى ${S.sides.player.radarLevel + 1}` : `⚠ بدون رادار: ${range} كم بالنظر`;
+    $('radar-range').textContent = hasRadar ? `المدى ${range} كم · مستوى ${S.sides.player.radarLevel + 1}` : '⚠ بدون رادار: اضغط قدّام الهدف';
 
     // قائمة التهديدات: كل تهديد له صف ثابت، عشان زر الاعتراض ما يتبدّل وأنت تضغطه
     const list = $('threat-list');
     if (!this.threatRows) { this.threatRows = new Map(); list.innerHTML = ''; this.noThreat = h('div', 'no-threat', 'ما فيه تهديدات على الرادار'); list.appendChild(this.noThreat); }
-    const threats = S.threatsFor('player').sort((a, b) => a.id - b.id).slice(0, 6);
+    const threats = hasRadar ? S.threatsFor('player').sort((a, b) => a.id - b.id).slice(0, 6) : [];
     const ids = new Set(threats.map((p) => p.id));
     for (const [id, row] of this.threatRows) if (!ids.has(id)) { row.el.remove(); this.threatRows.delete(id); }
     for (const p of threats) {
@@ -374,14 +384,14 @@ export class HUD {
       const d = Math.round(dist2D(p.pos, baseCenter('player')));
       const name = info >= 1 ? KIND_SHORT[p.kind] : 'مجهول ؟';
       const tgt = p.leaveAt ? ' راجعة' : info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
-      const text = `<b>●</b> ${name}${tgt} · ${d} كم`;
-      if (row.label.innerHTML !== text) row.label.innerHTML = text;
+      const text = `${info >= 1 ? ICONS[p.kind.toLowerCase()] : '<b>●</b>'} ${name}${tgt} · ${d} كم`;
+      if (row.text !== text) row.label.innerHTML = row.text = text;
       row.el.classList.toggle('engaged', p.engaged > 0);
       const far = p.kind === 'JET' && !p.inReach, bt = far ? 'بعيدة' : p.engaged > 0 ? 'اعتراض إضافي' : 'اعتراض';
       row.btn.disabled = far;
       if (row.btn.textContent !== bt) row.btn.textContent = bt;
     }
-    this.noThreat.classList.toggle('hidden', threats.length > 0);
+    this.noThreat.classList.toggle('hidden', threats.length > 0); const calm = hasRadar ? 'ما فيه تهديدات على الرادار' : 'الأهداف ما تطلع هنا، شفها بعينك في السما'; if (this.noThreat.textContent !== calm) this.noThreat.textContent = calm;
     document.querySelector('#tabs [data-tab=defense]')?.classList.toggle('alert', threats.length > 0);
     // البطاريات
     const bats = S.sides.player.slots.filter((s) => s.type === TYPES.AIR_DEFENSE && s.status !== 'empty');
@@ -571,7 +581,27 @@ export class HUD {
   }
 
   // ---------- الرادار ----------
+  // الشاشة بدون رادار مقرّبة على مدى الدفاع، عشان الضغطة تكون أدق
+  aimScale(W) { return (W / 2 - 8) / (R.AIM.REACH + 6); }
+
+  // بدون رادار: دوائر المسافة وقاعدتك وعلامات ضغطاتك، ولا هدف واحد
+  drawAim() {
+    const ctx = this.rctx, W = ctx.canvas.width, c = W / 2, Rpx = c - 8, k = this.aimScale(W), now = performance.now() / 1000;
+    ctx.clearRect(0, 0, W, W); ctx.save(); ctx.beginPath(); ctx.arc(c, c, Rpx, 0, 7); ctx.clip(); ctx.fillStyle = '#07110b'; ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = 'rgba(150,255,170,.07)'; for (let i = 0; i < 60; i++) ctx.fillRect(Math.random() * W, Math.random() * W, 4, 2); // تشويش خفيف
+    ctx.strokeStyle = 'rgba(110,220,130,.2)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(c - Rpx, c); ctx.lineTo(c + Rpx, c); ctx.moveTo(c, c - Rpx); ctx.lineTo(c, c + Rpx); ctx.stroke();
+    ctx.font = '600 17px Changa, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const km of [40, 80, 120]) { ctx.beginPath(); ctx.arc(c, c, km * k, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(150,235,165,.6)'; ctx.fillText(km, c + km * k * 0.707, c + km * k * 0.707); }
+    ctx.fillStyle = 'rgba(255,110,92,.9)'; ctx.font = '700 22px Changa, sans-serif'; ctx.fillText('▲ العدو', c, 30);
+    ctx.strokeStyle = 'rgba(78,164,255,.8)'; ctx.lineWidth = 2; ctx.strokeRect(c - 42 * k, c - 18 * k, 84 * k, 46 * k);
+    for (const b of this.S.activeOf('player', TYPES.AIR_DEFENSE)) { const p = slotPos('player', b.index); ctx.fillStyle = b.ready ? '#4ea4ff' : '#4a5a66'; ctx.beginPath(); ctx.arc(c + p.x * k, c + (p.z - 130) * k, 6, 0, 7); ctx.fill(); }
+    this.aimMarks = this.aimMarks.filter((m) => now - m.at < 4);
+    for (const m of this.aimMarks) { const a = Math.min(1, 4 - (now - m.at)), x = c + m.x * k, y = c - m.f * k, r = 11 + Math.max(0, 1 - (now - m.at) * 3) * 16; ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.moveTo(x - 17, y); ctx.lineTo(x - 5, y); ctx.moveTo(x + 5, y); ctx.lineTo(x + 17, y); ctx.moveTo(x, y - 17); ctx.lineTo(x, y - 5); ctx.moveTo(x, y + 5); ctx.lineTo(x, y + 17); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.restore(); ctx.strokeStyle = 'rgba(255,181,71,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c, c, Rpx, 0, 7); ctx.stroke();
+  }
+
   drawRadar(dt) {
+    if (!this.S.hasRadar('player')) { this.radarHit = []; this.drawAim(); return; }
     const S = this.S, ctx = this.rctx;
     const W = ctx.canvas.width, cx = W / 2, cy = W / 2, Rpx = W / 2 - 8;
     const scale = Rpx / 280;
@@ -634,15 +664,11 @@ export class HUD {
       if (info === 0) {
         ctx.fillStyle = `rgba(255,220,80,${pulse})`; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#1a1300'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1);
-      } else if (p.kind === 'JET') {
-        ctx.rotate(Math.atan2(p.pos.z - p.prev.z, p.pos.x - p.prev.x) + Math.PI / 2);
-        ctx.fillStyle = `rgba(255,70,55,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(3, -3); ctx.lineTo(13, 5); ctx.lineTo(3, 4); ctx.lineTo(6, 11); ctx.lineTo(-6, 11); ctx.lineTo(-3, 4); ctx.lineTo(-13, 5); ctx.lineTo(-3, -3); ctx.closePath(); ctx.fill();
-      } else if (p.kind === 'MISSILE') {
-        ctx.fillStyle = `rgba(255,70,55,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
       } else {
-        ctx.fillStyle = `rgba(255,170,60,${pulse})`; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8, 0); ctx.lineTo(0, 8); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+        ctx.rotate(Math.atan2(p.pos.z - p.prev.z, p.pos.x - p.prev.x) + Math.PI / 2);
+        ctx.fillStyle = `rgba(255,80,64,${0.55 + pulse * 0.45})`; ctx.fill(BLIPS[p.kind]);
       }
-      if (p.engaged > 0) { ctx.strokeStyle = '#4ea4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke(); }
+      if (p.engaged > 0) { ctx.strokeStyle = '#4ea4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }
     ctx.restore();

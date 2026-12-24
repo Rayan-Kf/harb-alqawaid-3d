@@ -24,7 +24,7 @@ export function reportImpact(e, H, audio, U, S) {
     }
   } else {
     switch (e.result) {
-      case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
+      case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); if (e.ptype === 'RADAR' && !S.hasRadar('player')) H.report('📡 طفى الرادار! شف السما، واضغط على شاشته الخضراء قدّام الهدف عشان تصيده', 'warn'); break;
       case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
       case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
       case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
@@ -34,4 +34,11 @@ export function reportImpact(e, H, audio, U, S) {
     }
     if ((e.result === 'platform' || e.result === 'air') && S.standing('player') === 1) H.report('⚠ باقي لنا شي واحد واقف! ابنِ بسرعة، إذا صارت قاعدتنا كلها ركام نخسر', 'bad');
   }
+}
+
+// صاروخ اعتراض انفجر بدون ما يصيب. الصيد بالعين يعلمك إذا كنت قريب، عشان تعدّل اللي بعدها
+export function reportMiss(e, H, quiet) {
+  const i = e.itc; if (!i || i.owner !== 'player') return;
+  if (i.spot && !i.targetId) { H.report(i.near ? '❌ قريبة! عدّل شوي' : '❌ انفجر وما حوله هدف', 'warn'); return; }
+  if (e.proj && e.proj.state === 'flying' && !quiet()) H.report('❌ صاروخ الاعتراض أخطأ، التهديد مكمّل', 'warn');
 }

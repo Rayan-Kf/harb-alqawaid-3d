@@ -75,6 +75,22 @@ export function drawCargo(side) { const M = materials(), b = new Builder(), P = 
     b.add(wing([[0, 8.8], [s * 4.8, 9.6], [s * 4.8, 10.8], [0, 11.2]], 0.22, 0.05), P, { y: 4.5, uv: 0.16 }); b.box(0.8, 1.1, 5.4, P, s * 1.95, 1.35, 0.4, { r: 0.3 }); for (const z of [-0.8, 0.9]) b.cyl(0.62, 0.62, 0.42, M.tire, s * 1.95, 0.62, z, { axis: 'x', seg: 18 }); b.box(1.6, 0.04, 1.3, T, s * 9.6, 5.25, -0.9, { r: 0 }); b.box(0.06, 0.8, 1.4, T, s * 1.83, 3.9, -3.2, { rz: s * 0.4, r: 0 }); }
   b.add(tail([[6.6, 0], [9.4, 4.9], [11.2, 4.9], [11.6, 0]], 0.26), P, { y: 4.3, uv: 0.16 }); b.box(0.34, 0.9, 1.5, T, 0, 8.4, 10.2, { r: 0 }); for (const s of [-0.24, 0.24]) b.cyl(0.42, 0.42, 0.24, M.tire, s, 0.42, -7.8, { axis: 'x', seg: 16 }); b.cyl(0.1, 0.1, 1, M.steel, 0, 0.9, -7.8, { seg: 8 }); b.box(2.6, 0.12, 4.2, M.paintDark, 0, 0.95, 7.2, { rx: 0.42, r: 0 }); return b.build(); }
 
-// B-2 الحقيقية عرضها أربع مرات المقاتلة. فوق الأرض تاخذ حجمها الكامل، وعلى المدرج ما تلمس الحظاير: أصغر، ومايلة لجهة الساحة
-const B2 = { sky: 1.7, side: 2.6 };
-export function growJet(mesh, id, y, inward) { if (id !== 5) return; const k = Math.max(0, Math.min(1, (y - 2) / 24)), e = k * k * (3 - 2 * k); mesh.scale.setScalar(1 + (B2.sky - 1) * e); mesh.position.z += inward * B2.side * (1 - Math.min(1, k * 2)); }
+// B-2 أعرض طيارة عندنا: على المدرج أصغر ومايلة لجهة الساحة عشان ما تلمس الحظاير، وفوق تكبر شوي شوي
+const B2 = { ground: 0.74, sky: 1.15, side: 2.4, half: 11.8, blend: 0.8 }, soft = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function growJet(mesh, id, y, inward) { if (id !== 5) return; mesh.scale.setScalar(B2.ground + (B2.sky - B2.ground) * soft(4, 32, y)); mesh.position.z += inward * B2.side * (1 - soft(1.6, 12, y)); }
+
+// طيران القاذفة: ثقيلة، فتاخذ اللفة أوسع وأنعم. مكانها متوسط المسار حولها، واتجاهها وميلانها من نفس المتوسط
+// at: مكانها في المسار بعد كم ثانية من الإقلاع. وقرب الأرض ما تميل أكثر من اللي يسمح به جناحها
+// path وdt: إذا تغيّر المسار فجأة (انعطبت، أو وصلت لقطة جديدة في الأونلاين) تنتقل له بالتدريج
+export function flyB2(mesh, at, s, dur, inward, path, dt) {
+  const mid = (q) => { const w = Math.max(0, Math.min(B2.blend, q, dur - q)), o = { x: 0, y: 0, z: 0 }; let n = 0; for (let i = -5; i <= 5; i++) { const k = 1 - Math.abs(i) / 6, a = at(q + i / 5 * w); o.x += a.x * k; o.y += a.y * k; o.z += a.z * k; n += k; } o.x /= n; o.y /= n; o.z /= n; return o; };
+  const yaw = (q) => { const a = mid(Math.max(0, q - 0.5)), b = mid(Math.min(dur, q + 0.5)); return [Math.atan2(b.x - a.x, b.z - a.z), Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z) + 0.01)]; };
+  const P = mid(s), [h, pitch] = yaw(s), turn = Math.atan2(Math.sin(yaw(s + 0.35)[0] - yaw(s - 0.35)[0]), Math.cos(yaw(s + 0.35)[0] - yaw(s - 0.35)[0])) / 0.7;
+  const u = mesh.userData, was = u.path && u.path !== path && Math.hypot(u.at.x - P.x, u.at.y - P.y, u.at.z - P.z) < 25;
+  if (was) u.slip = { x: u.at.x - P.x, y: u.at.y - P.y, z: u.at.z - P.z }; u.path = path;
+  if (u.slip) { const k = Math.exp(-dt * 2.5); for (const a of ['x', 'y', 'z']) P[a] += u.slip[a] *= k; } u.at = { ...P };
+  mesh.position.set(P.x, P.y, P.z); growJet(mesh, 5, P.y, inward); mesh.position.y += 0.32 * (1 - soft(1.6, 4, P.y)); mesh.position.x += 9 * soft(24, 46, P.x) * (1 - soft(20, 32, P.y)); // تطلع أوسع عن أبراج السور
+  const room = Math.max(0, Math.asin(Math.min(1, Math.max(0, P.y - 9) / (B2.half * mesh.scale.x))) - Math.abs(pitch) * 0.3), bank = Math.max(-0.75, Math.min(0.75, turn * 0.6));
+  const old = u.turned && mesh.quaternion.copy(u.turned).clone(); mesh.rotation.set(Math.max(-0.5, Math.min(0.5, pitch)), h + Math.PI, Math.max(-room, Math.min(room, bank)), 'YXZ');
+  if (old) mesh.quaternion.copy(old.slerp(mesh.quaternion, 1 - Math.exp(-dt * 9))); u.turned = mesh.quaternion.clone();
+}
