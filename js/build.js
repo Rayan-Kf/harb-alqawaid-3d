@@ -141,7 +141,7 @@ export function platformSite(type, model) {
 export function airfieldSite(model, team, out) {
   const g = model.group, M = materials(), { hangar, tower, runway, tiles, base } = model.parts, ribs = M.paintDark;
   runway.visible = false; tiles.visible = true; model.parts.jet.visible = false;
-  const asm = assemble(`airfield-${team}`, g, [
+  const asm = assemble(`airfield-${team}-${model.tag}`, g, [
     { root: tiles, from: 0, to: 0.4, order: (p) => p.c.x },
     { root: base, from: 0.12, to: 0.7, order: (p) => p.c.y * 6 + p.c.x * 0.2 },
     { root: hangar, from: 0.25, to: 1, order: (p) => p.c.y + (p.mat === ribs ? 0 : 9) },

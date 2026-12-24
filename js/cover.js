@@ -1,6 +1,6 @@
 // صور القوائم: اللعبة ترسمها بنفسها من مجسماتها وعلمك، مرة وحدة وبدقة شاشتك.
 import * as THREE from 'three';
-import { makePlatform, makeTent, makeJet, makeMissile, makeDroneMesh } from './models.js';
+import { makePlatform, makeTent, makeAirfield, makeJet, makeMissile, makeDroneMesh } from './models.js';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
 
@@ -102,13 +102,14 @@ const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).n
 const SHOTS = {
   all: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NOON }, front: { cam: [-3, 17, 52], at: [0, 1.5, 118], fov: 42, mood: NOON }, night: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NIGHT },
   floor: { cam: [-2, 24, 76], at: [0, 0, 116], fov: 56, mood: NOON }, wall: { cam: [4, 10, 73], at: [23, 1.5, 98], fov: 60, mood: NOON }, paint: { cam: [-19, 5.6, 107], at: [-30.5, 2.4, 121.5], fov: 40, mood: NOON },
-  arms: { cam: [2, 9.5, 99], at: [-2, 3.4, 124], fov: 58, mood: NOON },
+ad: { cam: [40.5, 6.4, 105.5], at: [29.7, 4, 122.8], fov: 44, mood: NOON }, rd: { cam: [20.5, 6.4, 105.5], at: [9.7, 4.6, 122.8], fov: 44, mood: NOON }, dp: { cam: [0.5, 6.4, 105.5], at: [-10.3, 3.2, 122.8], fov: 44, mood: NOON }, ml: { cam: [-19.5, 6.4, 105.5], at: [-30.3, 3.6, 122.8], fov: 44, mood: NOON },
+  jet: { cam: [-11, 5.2, 167], at: [0.4, 1.6, 181], fov: 42, mood: NOON, build(root) { const a = makeAirfield(BLUE), j = makeJet(BLUE); a.group.position.set(48, 0, 182); a.parts.jet.visible = false; j.userData.glow.visible = j.userData.bomb.visible = false; j.position.set(0, 1.85, 182); j.rotation.y = -0.75; root.add(a.group, j); } },
   tent: { cam: [-13, 7.5, 128], at: [-0.5, 4.6, 152], fov: 40, mood: NOON },
   light: { cam: [6, 22, 74], at: [-2, 0, 122], fov: 56, mood: NIGHT }, mark: { cam: [0, 38, 62], at: [0, 0, 118], fov: 62, mood: NOON },
 };
 export function snapBase(game, look, kind, w, h) {
   game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex);
-  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: (root) => base(root, L) }); } finally { L.apply(game.myLook(), hex); }
+  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, build: (root) => (s.build || base)(root, L) }); } finally { L.apply(game.myLook(), hex); }
 }
 
 const urls = {};

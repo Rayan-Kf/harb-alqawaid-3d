@@ -8,7 +8,8 @@ import './camp.js'; // يضيف باقي الأشكال على نفس القوا
 import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
-export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['arms', 'الأسلحة'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
+// القسم الثالث: التبويب اللي يجمع أكثر من نوع
+export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان'], ['light', 'الإضاءة']];
 export const ITEMS = [
   { id: 'wall0', kind: 'wall', name: 'أكياس رمل', price: 0 },
   { id: 'wall1', kind: 'wall', name: 'سواتر ميدانية', price: 2500 },
@@ -29,8 +30,28 @@ export const ITEMS = [
   { id: 'tent5', kind: 'tent', name: 'صيوان القائد', price: 12000 },
   { id: 'tent3', kind: 'tent', name: 'ملجأ بطابقين', price: 15000 },
   { id: 'tent6', kind: 'tent', name: 'الصيوان الكبير', price: 25000 },
-  { id: 'arms0', kind: 'arms', name: 'الجيل الأول', price: 0 },
-  { id: 'arms1', kind: 'arms', name: 'الجيل الجديد', price: 10000 },
+  { id: 'ad0', kind: 'ad', name: 'الجيل الأول', price: 0 },
+  { id: 'ad1', kind: 'ad', name: 'الجيل الجديد', price: 2500 },
+  { id: 'ad2', kind: 'ad', name: 'شاحنة ثقيلة', price: 5000 },
+  { id: 'ad3', kind: 'ad', name: 'مجنزرة مصفّحة', price: 8000 },
+  { id: 'rd0', kind: 'rd', name: 'الجيل الأول', price: 0 },
+  { id: 'rd1', kind: 'rd', name: 'الجيل الجديد', price: 2500 },
+  { id: 'rd2', kind: 'rd', name: 'شاحنة ثقيلة', price: 5000 },
+  { id: 'rd3', kind: 'rd', name: 'مجنزرة مصفّحة', price: 8000 },
+  { id: 'dp0', kind: 'dp', name: 'الجيل الأول', price: 0 },
+  { id: 'dp1', kind: 'dp', name: 'الجيل الجديد', price: 2500 },
+  { id: 'dp2', kind: 'dp', name: 'شاحنة ثقيلة', price: 5000 },
+  { id: 'dp3', kind: 'dp', name: 'مجنزرة مصفّحة', price: 8000 },
+  { id: 'ml0', kind: 'ml', name: 'الجيل الأول', price: 0 },
+  { id: 'ml1', kind: 'ml', name: 'الجيل الجديد', price: 2500 },
+  { id: 'ml2', kind: 'ml', name: 'شاحنة ثقيلة', price: 5000 },
+  { id: 'ml3', kind: 'ml', name: 'مجنزرة مصفّحة', price: 8000 },
+  { id: 'jet0', kind: 'jet', name: 'الطيارة الأساسية', price: 0 },
+  { id: 'jet1', kind: 'jet', name: 'إف-15', price: 6000 },
+  { id: 'jet3', kind: 'jet', name: 'تايفون', price: 9000 },
+  { id: 'jet2', kind: 'jet', name: 'إف-35', price: 12000 },
+  { id: 'jet4', kind: 'jet', name: 'إف-22', price: 15000 },
+  { id: 'jet5', kind: 'jet', name: 'قاذفة شبحية', price: 20000 },
   { id: 'mark0', kind: 'mark', name: 'بدون', price: 0 },
   { id: 'mark1', kind: 'mark', name: 'مدرعات وشاحنات', price: 2500 },
   { id: 'mark2', kind: 'mark', name: 'دبابات ووقود', price: 6000 },
@@ -94,6 +115,7 @@ function dye(side, id) {
   into.forEach((m, i) => { for (const k of MAPS) if (from[i][k]) m[k] = from[i][k]; });
 }
 
+const GENS = { ad: 'AIR_DEFENSE', rd: 'RADAR', dp: 'DRONE_PAD', ml: 'MISSILE_LAUNCHER', jet: 'JET' };
 // قاعدة وحدة: نغيّر شكلها بأي وقت، والقطع القديمة تنرمى
 export class BaseLook {
   constructor(ground, side) { this.ground = ground; this.side = side; this.now = {}; this.parts = {}; this.drape = std({ color: 0x2f74d8, roughness: 0.85, side: THREE.DoubleSide }); this.lamp = std({ color: 0x3a2a14, emissive: 0xffe2b0, emissiveIntensity: 2.2 }); this.neon = std({ color: 0x101010, emissive: 0x2f74d8, emissiveIntensity: 1.6 }); }
@@ -106,7 +128,7 @@ export class BaseLook {
       if (kind === 'floor') { this.ground.floor.material = id === 'floor0' ? materials().concrete : get(id, FLOORS[id]); continue; }
       if (kind === 'tent') { const old = this.house; this.house = makeHouse(id, this); this.dress(); old?.traverse((m) => m.geometry?.dispose()); continue; }
       if (kind === 'paint') { dye(this.side, id); continue; }
-      if (kind === 'arms') { GEN[this.side] = id; continue; } // main.js يعيد تركيب المنصات
+      if (GENS[kind]) { GEN[this.side][GENS[kind]] = +id.slice(-1); continue; } // main.js يعيد تركيب المنصات والمطار
       if (kind === 'wall') { const plain = id === 'wall0'; this.ground.bags.visible = this.ground.towers.visible = this.ground.blocks.visible = plain; }
       if (kind === 'mark') this.ground.clutter.visible = id === 'mark0';
       this.swap(kind, id, { wall: WALLS, light: LIGHTS, mark: MARKS }[kind][id]);
