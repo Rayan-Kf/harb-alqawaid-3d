@@ -22,7 +22,7 @@ export const fleetHeight = (x, z) => (inside(BASE, x, Math.abs(z)) || (SHIPS[z >
 
 export const DUSK_SKY = `
   vec3 sky(vec3 d){
-    float h=max(d.y,0.), mu=max(dot(d,sunDir),0.), side=dot(normalize(d.xz+1e-4),normalize(sunDir.xz))*.5+.5;
+    float h=max(d.y,0.), mu=max(dot(d,sunDir),0.), side=clamp(dot(normalize(d.xz+1e-4),normalize(sunDir.xz))*.5+.5,.0001,1.);
     vec3 hor=mix(vec3(.40,.36,.46),vec3(1.10,.44,.15),pow(side,1.3)), mid=mix(vec3(.24,.27,.40),vec3(.66,.36,.32),side*side), zen=vec3(.075,.125,.25);
     vec3 c=mix(hor,mid,1.-exp(-h*8.)); c=mix(c,zen,1.-exp(-h*2.6));
     c+=vec3(1.,.46,.16)*pow(mu,6.)*.42*exp(-h*1.6)+vec3(1.,.72,.40)*pow(mu,60.)*.9;
@@ -42,7 +42,7 @@ export const DUSK = {
 
 // ---------- البحر ----------
 // foam: خريطة الرغوة حول السفن ووراها. الموج يمشي للخلف كأن الأسطول يبحر
-const ESCORTS = [[-128, 26, 1], [126, -30, 1], [-150, 236, 1], [152, -206, 1], [-250, -120, 1], [262, 118, 1], [-58, -256, 1], [46, 262, 1]], AREA = 760;
+const ESCORTS = [[-128, 26, 1], [126, -30, 1], [-170, 292, 1], [152, -206, 1], [-250, -120, 1], [262, 118, 1], [-60, -322, 1], [150, 286, 1]], AREA = 760;
 function foamMap(car) {
   const N = 1024, c = document.createElement('canvas'), k = N / AREA, g = c.getContext('2d'); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.translate(N / 2, N / 2); g.scale(k, k); g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
   const wake = (x, z, w, L, a) => { for (const [spread, al] of [[0.10, a], [0.03, a * 0.8]]) { const q = g.createLinearGradient(x, 0, x - L, 0); q.addColorStop(0, `rgba(255,255,255,${al})`); q.addColorStop(0.35, `rgba(255,255,255,${al * 0.45})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x, z - w); g.lineTo(x - L, z - w - L * spread); g.lineTo(x - L, z + w + L * spread); g.lineTo(x, z + w); g.fill(); } };
@@ -70,14 +70,14 @@ function ocean(tools, low) {
         float h0=wave(p), hx=wave(p+vec2(e,0.)), hz=wave(p+vec2(0.,e)); vec3 N=normalize(vec3(-(hx-h0)/e*amp,1.,-(hz-h0)/e*amp));
         vec3 body=mix(vec3(.006,.035,.062),vec3(.018,.115,.135),smoothstep(1.4,3.6,h0)); body*=mix(.75,1.25,fb3(p*.010+uTime*.01));
         float back=pow(max(dot(-V,sunDir),0.),3.); body+=vec3(.03,.17,.15)*back*smoothstep(2.2,3.8,h0);
-        float F=.02+.98*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
+        float F=.02+.98*pow(clamp(1.-dot(N,V),0.,1.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
         vec3 col=mix(body,min(sky(R),vec3(1.9))*.92,clamp(F,0.,1.)*.9); vec3 H=normalize(V+sunDir); col+=vec3(1.,.66,.36)*(pow(max(dot(N,H),0.),300.)*9.+pow(max(dot(N,H),0.),40.)*.22);
         vec2 q=p+vec2(uTime*5.,0.), uv=p/${AREA.toFixed(1)}+.5; float near=(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)?texture2D(tFoam,uv).r:0.;
         for(int i=0;i<2;i++) if(uCar[i].z>.01){ vec2 c=(p-uCar[i].xy)/${AREA.toFixed(1)}+.5; if(c.x>0.&&c.x<1.&&c.y>0.&&c.y<1.) near=max(near,texture2D(tCar,c).r*uCar[i].z); }
         float lace=vn(q*.55+uTime*.12)*.5+vn(q*1.7-uTime*.2)*.32+vn(q*4.6)*.18; float cap=smoothstep(3.05,3.7,h0+lace*.55)*smoothstep(.42,.7,fb3(q*.05))*.8*amp;
         float foam=clamp(smoothstep(1.-near*1.05,1.-near*1.05+.34,lace+near*.12)*step(.004,near)+cap*smoothstep(.35,.7,lace),0.,1.);
         col=mix(col,vec3(.86,.80,.80)*(.55+.5*max(dot(N,sunDir),0.)),foam*.9);
-        col=mix(col,uFog,smoothstep(uRange.x,uRange.y,dist)); gl_FragColor=vec4(col,1.);
+        col=mix(col,uFog,smoothstep(uRange.x,uRange.y,dist)); gl_FragColor=vec4(clamp(col,0.,60.),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
@@ -261,47 +261,78 @@ export function navalRail(side) {
 
 // ---------- استدعاء الحاملة ----------
 // تجي تبحر من ورا الضباب وتوقف جنب سفينة القاعدة، ومعها كل اللي على سطحها. وإذا تدمرت تميل وتحترق وتغرق
-const LIFTS = [], ARRIVE = 0.8, SINK = 17, EDGE = 189, ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const newShip = (side) => ({ side, Z: side === 'player' ? EDGE : -EDGE, mode: 'none', was: 'none', want: 0, k: 0, sunk: 0, docked: false, model: null, T: new THREE.Matrix4() });
+const LIFTS = [], SINK = 28, LANE = 34, START = -270, STOP = 0.66, EDGE = 189, ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const newShip = (side) => ({ side, Z: side === 'player' ? EDGE : -EDGE, mode: 'none', was: 'none', want: 0, k: 0, sunk: 0, docked: false, model: null, hits: 0, fire: [], T: new THREE.Matrix4() });
 const shipOf = (side) => (SHIPS[side] ||= newShip(side)), A4 = new THREE.Matrix4(), B4 = new THREE.Matrix4(), E3 = new THREE.Euler(), P3 = new THREE.Vector3();
 // بدل موقع البناء: الوقت نفسه، بس يصير مسافة تقطعها السفينة
 export function summon(model, side) { const s = shipOf(side); s.mode = 'building'; s.want = 0; model.parts.jet.visible = false; return { group: model.group, spot: new THREE.Vector3(), busy: false, update(want) { s.want = want; }, dispose() {} }; }
 export function sinkCarrier(model) { const s = SHIPS[model.side]; if (s) s.mode = 'sink'; }
 
-function burn(s, on) { if (s.burnt === on) return; s.burnt = on; const char = get('hulk', () => { const m = steel().clone(); m.color.set(0x3b3936); m.roughness = 0.95; return m; }); s.group.traverse((m) => { if (!m.isMesh) return; m.userData.clean ||= m.material; m.material = on && m.userData.clean !== keel() ? char : m.userData.clean; }); }
+// قاطرتين تدفها للرصيف: تطلع معها وهي تقرب، وتبعد إذا وقفت
+function tugs(side) {
+  const M = materials(), S = steel(), out = side === 'player' ? 1 : -1, g = new THREE.Group(), b = get('tug', () => { const n = new Builder(); n.box(3.8, 2.2, 9.4, S, 0, 0.3, 0, { r: 0.7 }); n.box(4.0, 0.4, 9.6, M.red, 0, 1.45, 0, { r: 0.15 }); n.box(2.7, 2.1, 3.2, M.white, 0, 2.6, 0.6); n.box(2.76, 0.75, 3.26, M.glass, 0, 3.1, 0.6, { r: 0 }); n.box(2.9, 0.18, 3.4, M.red, 0, 3.75, 0.6); n.cyl(0.42, 0.48, 2.0, M.dark, 0, 2.7, 3.0, { seg: 12 }); n.cyl(0.05, 0.05, 2.4, M.steel, 0, 4.9, 0.4, { seg: 5 }); for (let i = 0; i < 4; i++) n.cyl(0.5, 0.5, 0.4, M.tire, -1.35 + i * 0.9, 1.1, -4.8, { axis: 'z', seg: 14 }); return n; });
+  g.boats = [-46, 44].map((x) => { const o = b.build(); o.position.x = x; o.rotation.y = out > 0 ? 0 : Math.PI; g.add(o); return o; }); return g;
+}
+// أماكن الضربات على السطح: كل ضربة لها حرقها ونارها ودخانها. أول وحدة وين ينزل السلاح
+const SPOTS = [[-34, 182, 1], [-10, 186, 0.8], [-54, 179, 0.8], [40, 183, 0.7], [-68, 192, 0.6], [16, 178, 0.6]];
+function scars(s) {
+  if (s.marks) return; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), rnd = rngOf(91);
+  for (let i = 0; i < 90; i++) { const a = rnd() * 6.28, d = rnd() ** 1.6 * 78, r = 10 + rnd() * 34, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(8,7,6,.34)'); q.addColorStop(1, 'rgba(8,7,6,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }
+  g.fillStyle = 'rgba(2,2,2,.96)'; g.beginPath(); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28, d = 20 + rnd() * 17; g[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * d, 128 + Math.sin(a) * d); } g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = get('scar', () => std({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+  s.marks = SPOTS.map(([x, z, k], i) => { const o = new THREE.Group(), d = new THREE.Mesh(new THREE.PlaneGeometry(17 * k, 15 * k).rotateX(-Math.PI / 2), m); d.position.y = TOP + 0.05; d.renderOrder = 1; const b = new Builder(), M = materials(); for (let n = 0; n < 7; n++) { const a = n * 0.9 + i; b.box(1.5 + rnd(), 0.12, 0.7 + rnd() * 0.8, M.charred, Math.cos(a) * 2.6 * k, TOP + 0.35, Math.sin(a) * 2.4 * k, { ry: -a, rz: 0.5 + rnd() * 0.7, r: 0 }); } o.add(d, b.build()); o.rotation.y = i * 1.3; o.position.set(x, 0, z * Math.sign(s.Z)); o.visible = false; s.group.add(o); return o; });
+}
+
 function sail(s, dt, t, game, wake) {
-  const g = s.model, live = !!g?.parent?.parent, mode = live ? s.mode : 'none', far = -500; let sinking = false;
+  const g = s.model, live = !!g?.parent?.parent, mode = live ? s.mode : 'none', out = Math.sign(s.Z), fx = game?.effects; let sinking = false; scars(s);
+  if (!s.tug) { s.tug = tugs(s.side); s.group.parent?.add(s.tug); }
   if (mode !== s.was) {
-    if (mode === 'sink') s.sunk = s.was === 'none' ? 99 : 0;
-    if (mode === 'building' && s.was !== 'sink') s.k = s.want;          // الضيف يدخل والحاملة بنص الطريق
-    if (mode === 'active' && s.was !== 'building') { s.k = 1; s.sunk = 0; }
-    if (mode === 'none') { s.k = 0; s.sunk = 0; }
-    s.next = mode === 'building' && s.was === 'sink' && s.sunk < SINK; if (mode === 'building' && !s.next) { if (s.was === 'sink') s.k = 0; s.sunk = 0; }
+    if (mode === 'sink') { s.sunk = s.was === 'none' ? 99 : 0; s.boom = 0; }
+    if (mode === 'building') { s.next = s.was === 'sink' && s.sunk < SINK; if (!s.next) { s.k = 0; s.sunk = 0; } }
+    if (mode === 'active' && s.was !== 'building') { s.k = 1; s.sunk = 0; s.next = false; }
+    if (mode === 'none') { s.k = 0; s.sunk = 0; s.next = false; }
     s.was = mode;
   }
-  if (mode === 'sink' || s.next) { s.sunk += dt * (s.next ? 2.2 : 1); sinking = s.sunk < SINK; if (s.next && !sinking) { s.next = false; s.sunk = 0; s.k = 0; } }
-  else if (mode === 'building') s.k += (s.want - s.k) * Math.min(1, dt * 1.5); else if (mode === 'active') s.k = Math.min(1, s.k + Math.max(dt * 0.12, (1 - s.k) * dt * 0.9));
-  const near = Math.min(1, s.k / ARRIVE), show = mode !== 'none' && (sinking || (mode !== 'sink' && !s.next)), was = s.docked; s.docked = show && !sinking && near > 0.995;
-  if (s.docked && !was && s.side === 'player' && s.came) { game?.audio.ship(0.05, false); } s.came = show && !s.docked;
+  if (mode === 'sink' || s.next) { s.sunk += dt * (s.next ? Math.max(1, (SINK - s.sunk) / 5) : 1); sinking = s.sunk < SINK; if (s.next && s.sunk > SINK - 0.2) { s.next = sinking = false; s.sunk = 0; s.k = 0; } }
+  // الوقت يصير مسافة، وسرعتها لها حد: حتى لو سرّعتها ما تنط
+  else if (mode === 'building') s.k += Math.max(0, Math.min(0.075, (s.want - s.k) * 1.6)) * dt; else if (mode === 'active') s.k = Math.min(1, s.k + Math.max(0.03, Math.min(0.09, (1 - s.k) * 1.2)) * dt);
+  const show = mode !== 'none' && (sinking || (mode !== 'sink' && !s.next)), was = s.docked; s.docked = show && !sinking && s.k > 0.985;
+  if (s.docked && !was) s.free = 0; if (s.docked && !was && s.side === 'player' && s.came) game?.audio.ship(0.05, false); s.came = show && !s.docked;
   // طيارة راجعة وما لقت حاملتها: تختفي قبل ما توصل الموية
   if (!s.docked && game) for (const p of game.state.projectiles) if (p.kind === 'JET' && p.owner === s.side && p.pos.y < 12) { const v = game.projVis.get(p.id); if (v) v.mesh.visible = false; }
-  s.group.visible = show; if (g) g.visible = show && !s.next; wake.set(0, s.Z, 0); if (!show) return;
-  burn(s, sinking); s.spin.rotation.y = sinking ? s.spin.rotation.y : t * 1.1; s.blink.visible = !sinking && t % 1.4 < 0.7; s.bridges.visible = s.docked;
-  const q = s.sunk, out = Math.sign(s.Z), x = sinking ? s.stay - 0.55 * q ** 1.75 : far * (1 - near) ** 1.55, y = sinking ? -2.2 * ease(0, 4, q) - 66 * ease(3.5, SINK, q) ** 1.25 : 0; if (!sinking) s.stay = x;
-  const roll = sinking ? out * (0.30 * ease(0, 6, q) + 0.25 * ease(6, 14, q)) : 0, pitch = sinking ? 0.30 * ease(2.5, 12, q) : 0;
-  s.T.makeTranslation(x, y + WATER, s.Z).multiply(A4.makeRotationFromEuler(E3.set(roll, 0, pitch))).multiply(B4.makeTranslation(0, -WATER, -s.Z));
-  s.group.matrix.copy(s.T); s.group.matrixWorldNeedsUpdate = true; wake.set(x, s.Z, sinking ? 1 - ease(0, 6, q) : 1);
+  s.group.visible = show; if (g) g.visible = show && !s.next; wake.set(0, s.Z, 0); s.tug.visible = false; if (!show) { s.fire.length = 0; return; }
+
+  // المشوار: تبحر في خط بعيد شوي عن القاعدة وتهدي لين توقف، ثم القاطرات تدفها على جنب لين تلصق
+  const go = Math.min(1, s.k / STOP), side = ease(STOP - 0.04, 0.985, s.k), slow = 1 - go, q = s.sunk, move = s.docked ? 0 : 1;
+  let x = START * slow ** 1.9, z = out * LANE * (1 - side), y = Math.sin(t * 0.8) * 0.12 * move, roll = out * Math.sin(Math.PI * side) * 0.012 + Math.sin(t * 0.6) * 0.004 * move, pitch = Math.sin(t * 0.7) * 0.0035 * move, yaw = out * 0.05 * Math.sin(Math.PI * side) * (1 - side);
+  if (sinking) { x = s.stay[0] - 0.16 * Math.max(0, q - 6) ** 1.75; z = s.stay[1]; roll = out * (0.05 * ease(5, 11, q) + 0.36 * ease(10, 25, q)); pitch = 0.03 * ease(6, 12, q) + 0.25 * ease(12, 25, q); y = -1.6 * ease(6, 14, q) - 66 * ease(13, SINK, q) ** 1.7; yaw = 0; } else s.stay = [x, z];
+  s.T.makeTranslation(x, y + WATER, s.Z + z).multiply(A4.makeRotationFromEuler(E3.set(roll, yaw, pitch, 'YXZ'))).multiply(B4.makeTranslation(0, -WATER, -s.Z));
+  s.group.matrix.copy(s.T); s.group.matrixWorldNeedsUpdate = true; wake.set(x, s.Z + z, sinking ? (1 + 0.3 * ease(7, 15, q)) * (1 - ease(20, SINK - 0.3, q)) : 1);
   if (g && !s.next) { const p = g.parent.position; g.matrixAutoUpdate = false; g.matrix.copy(A4.makeTranslation(-p.x, -p.y, -p.z)).multiply(s.T).multiply(B4.makeTranslation(p.x, p.y, p.z)); g.matrixWorldNeedsUpdate = true; }
-  const fx = game?.effects; if (sinking && fx && dt > 0) wreckage(s, fx, q, dt, game);
+  const alive = !sinking || q < 9; if (alive) s.spin.rotation.y = t * 1.1; s.blink.visible = alive && t % 1.4 < 0.7;
+  s.free = s.docked ? (s.free || 0) + dt : 0; const plank = ease(0.4, 3, s.free); s.bridges.visible = plank > 0.01 && !sinking; s.bridges.scale.z = Math.max(0.01, plank); s.bridges.position.z = 172.5 * (1 - Math.max(0.01, plank));
+
+  // القاطرات
+  const back = ease(1, 11, s.free), join = ease(STOP - 0.2, STOP - 0.02, s.k); if (!sinking && join > 0.01 && back < 0.99) { s.tug.visible = true; s.tug.boats.forEach((o, i) => { const gap = 5.2 + (1 - join) * 50 + back * 90; o.position.set(x + (i ? 44 : -46) - (1 - join) * 30 - back * 60, WATER - 0.6 + Math.sin(t * 1.1 + i * 2) * 0.2, s.Z + z + out * (17.5 + gap)); o.rotation.z = Math.sin(t * 0.9 + i) * 0.03;
+    if (fx && dt > 0 && side > 0.02 && side < 0.99 && Math.random() < dt * 22 * fx.q) fx.smoke.emit({ x: o.position.x + (Math.random() - 0.5) * 3, y: WATER + 0.4, z: o.position.z + out * 5.5, vx: 0, vy: 0.8, vz: out * 5, life: 1.6, size: 2, sizeEnd: 6, color: [0.86, 0.9, 0.94], colorEnd: [0.75, 0.82, 0.88], alpha: 0.22, drag: 1.2 }); }); }
+  // تطلع من ضباب، ما تطلع من ولا شي
+  if (fx && dt > 0 && !sinking && s.k < 0.12) { s.mist = (s.mist || 0) + dt * 26 * fx.q; while (s.mist > 1) { s.mist--; fx.smoke.emit({ x: x + (Math.random() - 0.35) * 210, y: WATER + 3 + Math.random() * 24, z: s.Z + z + (Math.random() - 0.5) * 60, vx: 3, vy: 0.4, vz: 0, life: 3.5 + Math.random() * 2.5, size: 34, sizeEnd: 62, color: [0.62, 0.56, 0.56], colorEnd: [0.60, 0.52, 0.50], alpha: 0.32, drag: 0.4 }); } }
+  damage(s, fx, sinking, q, dt, game);
 }
-// نار ودخان من السطح طول ما هو فوق الموية، وفوران حول البدن، وانفجارات من داخلها
-function wreckage(s, fx, q, dt, game) {
-  s.puff = (s.puff || 0) + dt * 34 * fx.q; while (s.puff > 1) {
-    s.puff--; const lx = -70 + Math.random() * 140, lz = s.Z + (Math.random() - 0.5) * 24, p = P3.set(lx, 1, lz).applyMatrix4(s.T);
-    if (p.y > WATER + 0.5) { if (Math.random() < 0.6) fx.fire.emit({ x: p.x, y: p.y + 0.6, z: p.z, vx: -2, vy: 4 + Math.random() * 5, vz: 0, life: 0.5 + Math.random() * 0.6, size: 3, sizeEnd: 6, color: [2.6, 1.2, 0.35], colorEnd: [0.8, 0.12, 0.02], drag: 1 }); fx.smoke.emit({ x: p.x, y: p.y + 2, z: p.z, vx: -3, vy: 6 + Math.random() * 7, vz: (Math.random() - 0.5) * 3, life: 4 + Math.random() * 3, size: 4, sizeEnd: 17, color: [0.08, 0.075, 0.07], colorEnd: [0.3, 0.28, 0.27], alpha: 0.75, drag: 0.7 }); }
-    const w = P3.set(lx * 1.1, WATER, s.Z + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 7)), a = Math.random() * 6.28; if (q > 1.5) fx.smoke.emit({ x: w.x + s.T.elements[12] * 0.5, y: WATER + 0.4, z: w.z, vx: Math.cos(a) * 3, vy: 2 + Math.random() * 5, vz: Math.sin(a) * 3, life: 1.4 + Math.random() * 1.2, size: 4.5, sizeEnd: 13, color: [0.86, 0.90, 0.94], colorEnd: [0.7, 0.78, 0.84], alpha: 0.11, grav: 3, drag: 1.4 });
+
+// كل ضربة تفتح مكانها بس: لهب صغير ودخان خفيف يثقل مع الوقت. وإذا انتهت، النار تنتشر على السطح وبعدها تميل وتغرق
+function damage(s, fx, sinking, q, dt, game) {
+  const air = game?.state.sides[s.side].air, lost = sinking ? 3 : air && s.was === 'active' ? Math.max(0, 3 - air.hp) : 0, n = sinking ? 3 + Math.floor(Math.min(3, Math.max(0, q - 2.5) / 2.2)) : lost;
+  s.marks.forEach((m, i) => { m.visible = i < n; if (i < n) s.fire[i] = (s.fire[i] || 0) + dt; }); s.fire.length = Math.min(s.fire.length, n); if (!fx || !(dt > 0)) return;
+  for (let i = 0; i < n; i++) {
+    const [sx, sz, k] = SPOTS[i], grow = ease(0, 7, s.fire[i]), p = P3.set(sx, TOP + 0.4, sz * Math.sign(s.Z)).applyMatrix4(s.T); if (p.y < WATER + 0.3) continue;
+    const heavy = (sinking ? 1 : 0.42 + lost * 0.12) * k, X = p.x, Y = p.y, Z = p.z;
+    s.acc ||= []; s.acc[i] = (s.acc[i] || 0) + dt * (5 + 13 * heavy * grow) * Math.max(0.5, fx.q); while (s.acc[i] > 1) { s.acc[i]--; const w = 1 + 2.2 * heavy * grow; fx.smoke.emit({ x: X + (Math.random() - 0.5) * w * 2, y: Y + 1, z: Z + (Math.random() - 0.5) * w * 2, vx: -2.6 + Math.random(), vy: 4.5 + Math.random() * 4 + heavy * 3, vz: (Math.random() - 0.5) * 1.6, life: 4.5 + Math.random() * 3.5, size: 1.6 + 2.2 * heavy * grow, sizeEnd: 9 + 13 * heavy * grow, color: heavy > 0.7 ? [0.075, 0.07, 0.068] : [0.17, 0.16, 0.155], colorEnd: [0.34, 0.32, 0.31], alpha: 0.42 + 0.28 * heavy, drag: 0.55 }); }
+    if (Math.random() < dt * 26 * Math.max(0.5, fx.q) * (0.5 + heavy * grow)) fx.fire.emit({ x: X + (Math.random() - 0.5) * 3 * k, y: Y + 0.3, z: Z + (Math.random() - 0.5) * 3 * k, vx: -1, vy: 3 + Math.random() * 4, vz: 0, life: 0.45 + Math.random() * 0.5, size: 1.1 + 1.5 * heavy * grow, sizeEnd: 0.6, color: [2.8, 1.35, 0.42], colorEnd: [0.9, 0.16, 0.03], drag: 1 });
   }
-  const n = Math.floor(q / 1.7); if (n !== s.boom && q < 11) { s.boom = n; const p = P3.set(-55 + (n * 47) % 110, 2, s.Z + (n % 2 ? 5 : -4)).applyMatrix4(s.T); fx.explosion({ x: p.x, y: Math.max(WATER + 2, p.y), z: p.z }, 0.6 + (n % 3) * 0.25, { ground: false }); game.audio.explosion(s.side === 'player' ? 0.3 : 0.7, 0.9); }
+  if (!sinking) return;
+  // انفجارات متباعدة من داخلها
+  for (const [i, at] of [3.4, 7.2, 11.5, 15.5].entries()) if (q >= at && s.boom <= i) { s.boom = i + 1; const [sx, sz] = SPOTS[[1, 3, 4, 5][i]], p = P3.set(sx, 1.5, sz * Math.sign(s.Z)).applyMatrix4(s.T); if (p.y > WATER) { fx.explosion({ x: p.x, y: p.y, z: p.z }, 0.42 + i * 0.1, { ground: false }); game.audio.explosion(s.side === 'player' ? 0.35 : 0.75, 0.75); } }
 }
 
 // طيارة رادار: مروحتين وصحن كبير فوقها، وأجنحتها مطوية

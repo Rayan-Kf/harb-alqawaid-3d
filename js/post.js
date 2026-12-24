@@ -15,7 +15,7 @@ const GRADE = {
       vec2 d=vUv-.5; float r=dot(d,d);
       vec2 o=d*r*(.006+uHit*.014);
       vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
-      float l=dot(c,vec3(.299,.587,.114));
+      if(!(c.r>=0.&&c.g>=0.&&c.b>=0.)) c=vec3(.2); float l=dot(c,vec3(.299,.587,.114));
       c=mix(vec3(l),c,.93);
       c=mix(c,c*c*(3.-2.*c),.28);
       c*=mix(vec3(.99,1.,1.03),vec3(1.03,1.,.95),smoothstep(.1,.75,l));
@@ -31,6 +31,8 @@ export class PostFX {
     this.c = new EffectComposer(renderer, rt);
     this.c.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.32, 0.65, 1.15);
+    // لون غير صالح من أي مكان ينقلب مربعات سودا مع التوهج، فنوقفه هنا
+    const hp = this.bloom.materialHighPassFilter, line = 'vec4 texel = texture2D( tDiffuse, vUv );'; hp.fragmentShader = hp.fragmentShader.replace(line, `${line} texel = (texel.r >= 0. && texel.g >= 0. && texel.b >= 0.) ? min(texel, vec4(400.)) : vec4(0.);`); hp.needsUpdate = true;
     this.c.addPass(this.bloom);
     this.c.addPass(new OutputPass());
     this.grade = new ShaderPass(GRADE);
