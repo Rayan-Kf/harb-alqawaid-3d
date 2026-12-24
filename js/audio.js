@@ -107,6 +107,12 @@ export class TacticalAudio {
     for (const at of [0.15, 0.55, 1.05]) setTimeout(() => this.noiseBurst({ dur: 0.22 + Math.random() * 0.2, freq: 1700, freqEnd: 1300, type: 'bandpass', q: 5, gain: 0.1 }), at * 1000);
     for (let t = alarm; t < boom - 0.1; t += 0.42) { this.tone({ freq: 940, dur: 0.17, type: 'square', gain: 0.055, delay: t }); this.tone({ freq: 700, dur: 0.17, type: 'square', gain: 0.055, delay: t + 0.2 }); }
   }
+  // فوق السفينة: بوق السفينة إذا انتهت، أو صفارة «كل واحد لمكانه» قبل الضربة
+  ship(at, alarm) {
+    if (!this.ctx) return;
+    if (alarm) { for (let i = 0; i < 5; i++) this.tone({ freq: 330, freqEnd: 860, dur: 0.34, type: 'sawtooth', gain: 0.07, attack: 0.04, hold: 0.2, delay: at + i * 0.42 }); return; }
+    for (const d of [at, at + 2.4]) for (const [f, g] of [[87, 0.2], [110, 0.15], [131, 0.1], [174, 0.07]]) this.tone({ freq: f, dur: 1.9, type: 'sawtooth', gain: g, attack: 0.18, hold: 1.2, delay: d });
+  }
   // انتهى الوقت: همهمة الأجهزة تنزل، وشاشة ورا شاشة تطفي
   standDown() {
     if (!this.ctx) return; this.tone({ freq: 118, freqEnd: 41, dur: 5.2, type: 'sawtooth', gain: 0.05, attack: 0.5, hold: 1.5 }); this.tone({ freq: 660, dur: 0.5, type: 'sine', gain: 0.12, delay: 0.7 }); this.tone({ freq: 440, dur: 0.9, type: 'sine', gain: 0.12, delay: 1.15 });

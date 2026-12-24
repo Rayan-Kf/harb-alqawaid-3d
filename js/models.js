@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { materials, runwayTex } from './textures.js';
 import { ARMS, useRide } from './arms.js';
 import { drawJet } from './jets.js';
+import { seaAirfield } from './fleet.js';
 import { bigAirfield } from './air.js';
 
 // أي مستوى من كل سلاح وأي طيارة عند كل طرف. يتغير من المتجر، و0 هو الأساسي
@@ -382,7 +383,7 @@ export function tilesPiece() {
 
 // المطار: مدرج وحظيرة وبرج مراقبة. out = اتجاه بعيد عن الساحة على محور z
 export function makeAirfield(team) {
-  const k = TEAM_KEY(team), tag = `${GEN[k].AIR}-${GEN[k].JET}`; if (GEN[k].AIR) return bigAirfield(GEN[k].AIR + 1, k, team, tag);
+  const k = TEAM_KEY(team), tag = `${GEN[k].AIR}-${GEN[k].JET}`; if (GEN.sea) return seaAirfield(k, team, tag, GEN[k].AIR); if (GEN[k].AIR) return bigAirfield(GEN[k].AIR + 1, k, team, tag);
   const M = materials(), P = M.paint[k], out = k === 'player' ? 1 : -1, g = new THREE.Group();
   const rw = new THREE.Mesh(new THREE.BoxGeometry(124, 0.5, 11.6), [M.concrete, M.concrete, runwayMat(), M.concrete, M.concrete, M.concrete]);
   rw.position.y = 0.06; rw.receiveShadow = true; g.add(rw);
@@ -422,6 +423,7 @@ export function makeAirfield(team) {
 }
 
 export function burnAirfield(a) {
+  a.group.userData.burnt = true;
   const M = materials();
   for (const p of [a.parts.hangar, a.parts.tower]) p.traverse((m) => { if (m.isMesh) m.material = M.charred; });
   a.parts.lamp.visible = false;

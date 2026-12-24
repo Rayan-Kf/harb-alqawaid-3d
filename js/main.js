@@ -466,7 +466,7 @@ class Game {
 
   useMap(id) {
     id = pickMap(id); const w = this.world;
-    if (w.use(id)) this.effects.setMood(w.mood);
+    if (w.use(id)) { this.effects.setMood(w.mood); GEN.sea = id === 'sea'; for (const l of this.looks) l.sea(GEN.sea); }
     w.fires.forEach((f, i) => this.effects.setEmitter(`map-${i}`, f, f.k));
     return id;
   }
@@ -894,10 +894,10 @@ class Game {
 
   syncAir(side, a, dt) {
     const vis = this.airVis[side], ekey = `${side}-air`, pos = airPos(side);
-    const key = `${a.status}:${a.uid}:${GEN[side].JET}${GEN[side].AIR}`;
+    const key = `${a.status}:${a.uid}:${GEN[side].JET}${GEN[side].AIR}${GEN.sea}`;
     if (vis.key !== key) {
       vis.key = key;
-      vis.root.clear(); vis.model = null; vis.site?.dispose(); vis.site = null;
+      vis.site?.dispose(); vis.site = null; vis.root.clear(); vis.model = null;
       this.effects.setEmitter(ekey, null); this.effects.setEmitter(ekey + '2', null);
       if (a.status !== 'none') { vis.model = makeAirfield(TEAM[side]); vis.root.add(vis.model.group); growJet(vis.model.parts.jet, GEN[side].JET, 0, DIR[side]); }
       if (a.status === 'building') { vis.site = airfieldSite(vis.model, side, side === 'player' ? 1 : -1); vis.parked = false; }

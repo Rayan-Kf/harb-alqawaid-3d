@@ -5,6 +5,7 @@ import { materials, groundTextures, shrubTex, slotPadTex } from './textures.js';
 import { Builder } from './models.js';
 import { buildCity, cityHeight, CITY_GROUND, NIGHT_SKY, NIGHT } from './city.js';
 import { buildSnow, snowHeight, SNOW_GROUND, SNOW_SKY, WINTER } from './snow.js';
+import { buildFleet, fleetHeight, DUSK, DUSK_SKY } from './fleet.js';
 import { buildIsland, islandHeight, ISLAND_GROUND, SEA, SEA_SKY, TROPIC } from './island.js';
 
 const DAY = { sun: new THREE.Vector3(-0.62, 0.5, 0.42).normalize(), color: 0xffc48c, power: 4.4, exposure: 0.98, sat: 0.98, fog: 0xc7a684, near: 160, far: 1500, smoke: { amb: [0.34, 0.36, 0.42], lit: [1.35, 1.02, 0.72] }, dust: [[0.62, 0.47, 0.32], [0.70, 0.56, 0.41]] };
@@ -241,6 +242,8 @@ export function buildWorld(scene, quality, renderer) {
   }, island() {
     const height = islandHeight(T), mat = groundMaterial(gTex, ISLAND_GROUND), kit = buildIsland({ quality, height, noise, rocks, ground: mat, tools: SKY_TOOLS });
     kit.root.add(land(height, mat, true), under(0x0d3a48, -16)); scene.add(kit.root); return { ...kit, mood: TROPIC, height: (x, z) => Math.max(SEA, height(x, z)), sky: skyMaterial(1, SEA_SKY, TROPIC.sun), env: envOf(SEA_SKY, TROPIC.sun) };
+  }, sea() {
+    const kit = buildFleet({ quality, tools: SKY_TOOLS }); kit.root.add(under(0x061420, -16)); scene.add(kit.root); return { ...kit, mood: DUSK, height: fleetHeight, sky: skyMaterial(1, DUSK_SKY, DUSK.sun), env: envOf(DUSK_SKY, DUSK.sun) };
   }, city() {
     const height = cityHeight(fbm), small = new THREE.IcosahedronGeometry(1, 1); { const a = small.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), d = 0.75 + hash(Math.round(x * 9), Math.round(y * 9 + z * 31)) * 0.45; a.setXYZ(i, x * d, y * d, z * d); } small.computeVertexNormals(); }
     const kit = buildCity({ quality, height, rubble: small }), g = land(height, groundMaterial(gTex, CITY_GROUND)); kit.root.add(g, under(0x15130f));
@@ -264,6 +267,8 @@ export function buildWorld(scene, quality, renderer) {
     },
     // في الليل كشافات قاعدة العدو تلحق علم الفوز
     aim(p) { kits[now].aim?.(p); },
+    // المدمرات تطلق تحية بعد الفوز، في خريطة البحر بس
+    salute(fx, audio) { kits[now].salute?.(fx, audio); },
     update(dt, t) { kits[now].sky.uniforms.uTime.value = t; kits[now].update(dt, t); },
   };
 }

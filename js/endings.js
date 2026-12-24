@@ -6,6 +6,7 @@ import { tentPos } from './layout.js';
 import { drawFlag, flagPicture } from './flag.js';
 import { materials } from './textures.js';
 import { terrainHeight } from './world.js';
+import { deckMat } from './fleet.js';
 import { Officer, POSES, CREW, stride, mixPose } from './crew.js';
 
 const DRAW_SECONDS = 9.2, smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
@@ -34,7 +35,7 @@ function truce(game) {
   root.position.set(0, Y + 0.02, OZ); const men = new THREE.Group(); men.position.y = 0.12; root.add(men); scene.add(root);
   const add = (g, m, x, y, z) => { const o = new THREE.Mesh(own(g), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; root.add(o); return o; };
   // منصة بسيطة وساريتين
-  add(new THREE.CylinderGeometry(6.4, 6.6, 0.24, 48), M.concrete, -1.2, 0.0, 0); add(new THREE.TorusGeometry(6.3, 0.07, 6, 60).rotateX(Math.PI / 2), M.steel, -1.2, 0.13, 0);
+  add(new THREE.CylinderGeometry(6.4, 6.6, 0.24, 48), game.world.map === 'sea' ? deckMat() : M.concrete, -1.2, 0.0, 0); add(new THREE.TorusGeometry(6.3, 0.07, 6, 60).rotateX(Math.PI / 2), M.steel, -1.2, 0.13, 0);
   const cloth = [mine(U), theirs(U)].map((draw, i) => { const z = i ? -2.5 : 2.5; add(new THREE.CylinderGeometry(0.05, 0.085, 8.4, 12), M.steel, -4.6, 4.2, z); add(new THREE.SphereGeometry(0.13, 14, 10), own(new THREE.MeshStandardMaterial({ color: 0xe0b04a, metalness: 0.9, roughness: 0.28 })), -4.6, 8.5, z); add(new THREE.CylinderGeometry(0.5, 0.62, 0.4, 20), M.concrete, -4.6, 0.3, z); const c = document.createElement('canvas'); c.width = 600; c.height = 356; draw(c); const t = own(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = add(new THREE.PlaneGeometry(3.5, 2.08, 22, 8).rotateY(Math.PI / 2), own(new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.DoubleSide })), -4.6, 7.2, z); m.userData.z = z; return m; });
   const chiefs = [{ ...CREW[0], pen: false }, { ...CREW[1], foe: true }].map((l, i) => { const o = own(new Officer({ ...l, seed: i })); men.add(o.root); return { o, s: i ? -1 : 1 }; });
   const guard = [{ ...CREW[2] }, { ...CREW[3], headset: false, hat: 'red', foe: true }].map((l, i) => { const o = own(new Officer({ ...l, seed: i + 2 })); men.add(o.root); return { o, s: i ? -1 : 1 }; });
