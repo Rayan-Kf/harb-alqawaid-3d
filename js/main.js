@@ -13,8 +13,8 @@ import { platformSite, airfieldSite } from './build.js';
 import { paintCovers, snapBase } from './cover.js';
 import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
 import { starHeight } from './tents.js';
-import { tentDeath, DEATH_SECONDS } from './tent.js';
-import { hqFeeds } from './hq.js';
+import { ending } from './endings.js';
+import { warmCrew } from './crew.js';
 import { victory } from './victory.js';
 import { reportImpact } from './reports.js';
 import { ANY, pickMap } from './maps.js';
@@ -471,7 +471,7 @@ class Game {
   }
 
   begin(cfg) {
-    this.audio.unlock(); autoLab(this);
+    this.audio.unlock(); autoLab(this); warmCrew();
     this.applyQuality(cfg.quality); this.useMap(this.random ? ANY : this.setupScreen.map);
     const S = this.state;
     S.autoDefense = cfg.autoDefense;
@@ -1143,20 +1143,6 @@ class Game {
     reportImpact(e, H, this.audio, this.setupScreen);
   }
 
-  // أنا القائد: الضربة تنعاش من داخل الخيمة. والساحة برا هي نفسها الساحة الحقيقية
-  dieInTent(tp, i, kind) {
-    const ekey = `player-tent-${i}`, vis = this.tentVis.player[i], out = (on) => { vis.tent.group.visible = false; if (vis.ruins) vis.ruins.visible = on; };
-    this.state.sides.player.tents[i].destroyed = true;
-    this.effects.clear(); $('hud').classList.add('hidden');
-    this.lastScene?.(); const U = this.setupScreen;
-    this.lastScene = tentDeath({ feeds: hqFeeds(this, tp, kind),
-      scene: this.scene, director: this.director, effects: this.effects, audio: this.audio, view: this.renderer.domElement, blur: this.quality !== 'low', pos: tp, look: this.looks[0],
-      flag: (canvas) => drawFlag(canvas, U.flag, U.savedColor()),
-      frame: () => { out(false); this.effects.emitters.delete(ekey); },
-      done: () => { out(true); this.effects.setEmitter(ekey, { ...tp, y: 1 }, 0.8); this.director.playEnding({ x: tp.x, y: 2, z: tp.z }); },
-    });
-  }
-
   onGameOver(e) {
     if (this.ended) return;
     this.ended = true;
@@ -1165,9 +1151,8 @@ class Game {
     const S = this.state;
     const won = e.winner === 'player', draw = !e.winner, died = !won && e.reason === 'general';
     if (won) { $('hud').classList.add('hidden'); this.lastScene?.(); this.lastScene = victory(this, e.reason === 'general' ? tentPos('enemy', e.tent) : null); }
-    else if (died) this.dieInTent(tentPos('player', e.tent), e.tent, e.kind);
-    else this.director.playEnding({ x: 0, y: 5, z: 130 });
-    if (!won) setTimeout(() => this.audio.defeat(), died ? DEATH_SECONDS * 1000 - 400 : 900);
+    const film = won ? 0 : ending(this, e); // مشهد الهزيمة أو التعادل، وكم ثانية ياخذ
+    if (!won && !draw) setTimeout(() => this.audio.defeat(), film ? film * 1000 - 400 : 900);
     const me = S.sides.player, foe = S.sides.enemy;
     const reason = e.reason === 'general'
       ? (won ? `ضربت خيمة ${this.setupScreen.foeTitle()} (${TENT_NAMES[e.tent]})` : `${this.setupScreen.foeTitle()} ضرب خيمتك (${TENT_NAMES[e.tent]})`)
@@ -1204,9 +1189,9 @@ class Game {
         onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
         onLeave: leave,
       });
-      gain.then((g) => { if (g && this.ended && showGain(g)) this.audio.victory(); });
+      gain.then((g) => { if (g && this.ended && showGain(g, S.time)) this.audio.victory(); });
     };
-    if (won) this.lastScene.over.then(show); else setTimeout(show, e.reason === 'surrender' || e.reason === 'disconnect' ? 1500 : died ? DEATH_SECONDS * 1000 : 6200);
+    if (won) this.lastScene.over.then(show); else setTimeout(show, film ? film * 1000 : 1500);
   }
 }
 
