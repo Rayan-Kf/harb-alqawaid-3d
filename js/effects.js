@@ -179,7 +179,8 @@ export class Effects {
   }
 
   explosion(pos, scale = 1, opts = {}) {
-    const q = this.q, S = this.smoke, F = this.fire, ground = opts.ground !== false && pos.y < 3;
+    const q = this.q, S = this.smoke, F = this.fire, deep = terrainHeight(pos.x, pos.z), wet = opts.ground !== false && pos.y < 3 && deep < -0.6, ground = !wet && opts.ground !== false && pos.y < 3;
+    if (wet) { pos = { x: pos.x, y: deep, z: pos.z }; this.splash(pos, scale); }
     // وميض أبيض ثم كورة نار تصعد
     F.emit({ x: pos.x, y: pos.y + 1, z: pos.z, life: 0.12, size: 26 * scale, sizeEnd: 34 * scale, color: [2.6, 2.1, 1.4] });
     for (let i = 0; i < 18 * scale * q + 6; i++) {
@@ -200,6 +201,12 @@ export class Effects {
     }
     for (let i = 0; i < 26 * scale * q; i++) F.emit({ x: pos.x, y: pos.y + 0.5, z: pos.z, vx: rnd(24 * scale), vy: 6 + Math.random() * 24 * scale, vz: rnd(24 * scale), life: 0.7 + Math.random(), size: 0.75, sizeEnd: 0.3, color: [7, 4, 1.6], colorEnd: [3, 0.7, 0.1], grav: 26, drag: 0.35 });
     this.flash(pos, 45 * scale, 0.55);
+  }
+
+  // عمود موية يطلع وينزل
+  splash(pos, k) {
+    for (let i = 0; i < 60 * k * this.q + 12; i++) { const a = Math.random() * 6.28, up = Math.random(), sp = (2 + Math.random() * 6) * k * (1.3 - up); this.smoke.emit({ x: pos.x + rnd(1.5 * k), y: pos.y + 0.4, z: pos.z + rnd(1.5 * k), vx: Math.cos(a) * sp, vy: (10 + up * 26) * Math.sqrt(k), vz: Math.sin(a) * sp, life: 1.3 + Math.random() * 1.5, size: 1.6 * k, sizeEnd: 6.5 * k, color: [0.86, 0.90, 0.95], colorEnd: [0.78, 0.84, 0.90], alpha: 0.8, grav: 21, drag: 0.35 }); }
+    for (let i = 0; i < 30 * k * this.q + 8; i++) { const a = i / 30 * 6.28 + rnd(0.2), sp = (12 + Math.random() * 7) * k; this.smoke.emit({ x: pos.x, y: pos.y + 0.5, z: pos.z, vx: Math.cos(a) * sp, vy: 0.8, vz: Math.sin(a) * sp, life: 1.6 + Math.random(), size: 1.5 * k, sizeEnd: 5 * k, color: [0.9, 0.94, 0.97], colorEnd: [0.8, 0.86, 0.9], alpha: 0.6, drag: 2 }); }
   }
 
   // ذخيرة تنفجر بعد الإصابة المباشرة

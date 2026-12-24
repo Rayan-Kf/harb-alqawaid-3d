@@ -15,9 +15,11 @@ const dome = (r, base, mid) => ({ rigid: true, bend: 0.8, len: r * 1.5 + base, a
 const low = (half, eave, top) => { const s = Math.hypot(half, top - eave), all = s + eave; return { bend: s / all, len: all, at: (u, z) => { const d = u * all, k = Math.min(1, d / s); return d <= s ? [half * k, eave + (top - eave) * (1 - k ** 1.5) - 0.12 * Math.abs(Math.sin(z * 0.95)) * (1 - k)] : [half, eave - (d - s)]; } }; };
 
 // half نص العرض، top السقف، rug لون السجاد، post أعمدة، seats كم ضابط على الأجهزة
+let gray; const hullGray = () => (gray ||= new THREE.MeshStandardMaterial({ color: 0x8d979e, roughness: 0.6, metalness: 0.3, normalMap: materials().concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) }));
 const F = FABRIC, olive = () => F.olive(), sand = () => F.sand();
 export const STYLES = {
   tent0: { half: 3.4, eave: 2.05, top: 3.9, shape: ridge(3.4, 2.05, 3.9), men: 4 },
+  sea0: { half: 3.4, eave: 2.6, top: 2.95, shape: { ...ridge(3.4, 2.6, 2.95), rigid: true }, roof: hullGray, wall: hullGray, steel: true, men: 4 }, // غرفة القيادة البحرية
   tent1: { half: 3.7, eave: 2.15, top: 3.7, shape: ridge(3.7, 2.15, 3.7), roof: olive, wall: olive, net: true, sacks: true, men: 4 },
   tent4: { half: 3.5, eave: 2.4, top: 4.1, shape: peaked(3.5, 2.4, 4.1, [-1.3, 2.4], 4), roof: sand, wall: sand, trim: true, rug: 1, wood: true, posts: [[-1.3, 0], [2.4, 0]], men: 4 },
   tent5: { half: 4.4, eave: 2.7, top: 5.2, shape: peaked(4.4, 2.7, 5.2, [-2, 2.8], 5), roof: olive, wall: sand, trim: true, rug: 1, wood: true, sofa: true, men: 5 },
