@@ -1,4 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { navy } from './navy.js';
 import { cleanLook, robotLook } from './base.js';
 import { renderEarned } from './missions.js';
 import { MAPS, ANY, cleanMap, mapArt } from './maps.js';
@@ -217,6 +218,7 @@ export class HUD {
 
   // ---------- الأخبار ----------
   report(text, tone = 'info') {
+    text = navy(text);
     const feed = $('feed');
     const m = h('div', `msg ${tone}`, text);
     feed.prepend(m);
@@ -304,11 +306,11 @@ export class HUD {
       state = { ready: 'جاهزة', flying: 'بالجو', prep: `تتجهز ${left}ث`, repair: `تتصلح ${left}ث`, buying: `توصل بعد ${left}ث` }[a.jet];
       if (a.jet !== 'ready') on = false;
     }
-    const { btn } = this.jetEl;
+    const { btn } = this.jetEl; state = navy(state); label = navy(label);
     if (this.jetEl.state.textContent !== state) this.jetEl.state.textContent = state;
     if (btn.textContent !== label) btn.textContent = label;
     btn.classList.toggle('danger', fire);
-    btn.title = a.status === 'none' || a.status === 'ruins' ? `المطار خلف القاعدة، بناؤه ياخذ ${A.BUILD} ثانية` : fire ? 'القنبلة تهد أقوى خيمة محصّنة من ضربة وحدة' : '';
+    btn.title = a.status === 'none' || a.status === 'ruins' ? navy(`المطار خلف القاعدة، بناؤه ياخذ ${A.BUILD} ثانية`) : fire ? 'القنبلة تهد أقوى خيمة محصّنة من ضربة وحدة' : '';
     btn.disabled = !on || me.money < price;
   }
 
@@ -385,7 +387,7 @@ export class HUD {
       }
       const d = Math.round(dist2D(p.pos, baseCenter('player')));
       const name = info >= 1 ? KIND_SHORT[p.kind] : 'مجهول ؟';
-      const tgt = p.leaveAt ? ' راجعة' : info >= 2 ? ` → ${p.target.kind === 'air' ? 'المطار' : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
+      const tgt = p.leaveAt ? ' راجعة' : info >= 2 ? ` → ${p.target.kind === 'air' ? navy('المطار') : p.target.kind === 'tent' ? TENT_NAMES[p.target.index] : 'خانة ' + (p.target.index + 1)}` : '';
       const text = `${info >= 1 ? ICONS[p.kind.toLowerCase()] : '<b>●</b>'} ${name}${tgt} · ${d} كم`;
       if (row.text !== text) row.label.innerHTML = row.text = text;
       const color = info >= 1 ? THREAT[p.kind] : UNKNOWN; if (row.color !== color) row.el.style.setProperty('--tc', row.color = color);
@@ -540,7 +542,7 @@ export class HUD {
     if (!r) return;
     if (r.rushed) { this.report(`${r.name}: سرّعته خلاص، والتسريع مرة وحدة لكل عملية`, 'warn'); return; }
     this.popSlot = undefined; this.popRush = what; pop.innerHTML = '';
-    pop.appendChild(h('h5', '', `تبغى تسرّع ${r.name}؟`));
+    pop.appendChild(h('h5', '', navy(`تبغى تسرّع ${r.name}؟`)));
     this.rushBtn = h('button', 'btn primary opt', `سرّع بـ ${r.price}⚡`);
     this.rushBtn.onclick = (e) => { e.stopPropagation(); if (this.g.act({ type: 'RUSH', what }).ok) this.closePopover(); };
     this.popNote = h('p', 'note'); pop.append(this.rushBtn, this.popNote);
