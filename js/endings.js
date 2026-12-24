@@ -1,7 +1,7 @@
 // نهايات الجولة غير الفوز: ضربة المقر، وانهيار المعنويات، والتعادل.
 import * as THREE from 'three';
 import { tentDeath, DEATH_SECONDS, CALM_SECONDS } from './tent.js';
-import { hqFeeds } from './hq.js';
+import { hqFeeds, quiet } from './hq.js';
 import { tentPos } from './layout.js';
 import { drawFlag, flagPicture } from './flag.js';
 import { materials } from './textures.js';
@@ -16,12 +16,12 @@ export function ending(game, e) {
   if (e.reason === 'surrender' || e.reason === 'disconnect') { game.director.playEnding({ x: 0, y: 5, z: 130 }); return 0; }
   document.getElementById('hud').classList.add('hidden'); game.effects.clear(); game.lastScene?.();
   if (!e.winner) { game.lastScene = truce(game); return DRAW_SECONDS; }
-  const hit = e.reason === 'general', i = hit ? e.tent : game.state.sides.player.general; inTent(game, tentPos('player', i), i, hit ? e.kind : 'MORALE'); return hit ? DEATH_SECONDS : CALM_SECONDS;
+  const hit = e.reason === 'general', i = hit ? e.tent : game.state.sides.player.general; inTent(game, tentPos('player', i), i, hit ? e.kind : e.reason === 'wiped' ? 'RUINS' : 'MORALE'); return hit ? DEATH_SECONDS : CALM_SECONDS;
 }
 
 // أنت القائد داخل المقر، والساحة برا هي نفسها الساحة الحقيقية
 export function inTent(game, tp, i, kind) {
-  const calm = kind === 'MORALE', ekey = `player-tent-${i}`, vis = game.tentVis.player[i], U = game.setupScreen, out = (on) => { vis.tent.group.visible = calm && on; if (vis.ruins) vis.ruins.visible = on && !calm; };
+  const calm = quiet(kind), ekey = `player-tent-${i}`, vis = game.tentVis.player[i], U = game.setupScreen, out = (on) => { vis.tent.group.visible = calm && on; if (vis.ruins) vis.ruins.visible = on && !calm; };
   if (!calm) game.state.sides.player.tents[i].destroyed = true; game.effects.clear(); document.getElementById('hud').classList.add('hidden'); game.lastScene?.();
   game.lastScene = tentDeath({ feeds: hqFeeds(game, tp, kind), scene: game.scene, director: game.director, effects: game.effects, audio: game.audio, view: game.renderer.domElement, blur: game.quality !== 'low', pos: tp, look: game.looks[0], flag: mine(U), foeFlag: theirs(U),
     frame: () => { out(false); game.effects.emitters.delete(ekey); },
