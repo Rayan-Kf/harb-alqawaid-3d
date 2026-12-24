@@ -97,7 +97,7 @@ export function victory(game, tent) {
             for (let i = 0, n = Math.min(14, Math.ceil(L / 1.5 * fx.q)); i < n; i++) { const m = i / n; fx.smoke.emit({ x: j.pos.x - d.x * m, y: j.pos.y - d.y * m, z: j.pos.z - d.z * m + 6, vx: 0.8, vy: 0.2, vz: 0, life: 5 + Math.random() * 2, size: 1.7, sizeEnd: 6.5, color: rgb, colorEnd: rgb.map((c) => mix(c, 0.8, 0.25)), alpha: 0.85, drag: 0.5 }); } } }
           (j.prev ||= new THREE.Vector3()).copy(j.pos);
         }
-        once(TITLE, 'fan', () => { showTitle(); fanfare(); });
+        once(TITLE, 'fan', () => { showTitle(); fanfare(); game.world.salute(fx, audio); });
         for (let i = 0; i < 8; i++) once(TITLE + 0.25 + i * 0.42, `f${i}`, () => { if (t < END + 1) burst(POLE.x + [-22, 24, -9, 15, -28, 30, 2, -16][i], 27 + (i * 7) % 12, POLE.z - 14 - (i % 3) * 9); });
         if (t >= END) finish();
       }
