@@ -916,7 +916,7 @@ class Game {
       vis.site.update(1 - a.buildLeft / R.AIR.BUILD, dt); this.weld(vis, dt);
       return;
     }
-    if (a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4);
+    if (!GEN.sea && a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4);
     m.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
     vis.parked = a.jet === 'ready' || a.jet === 'prep' || a.jet === 'repair';
     m.jet.visible = vis.parked;
