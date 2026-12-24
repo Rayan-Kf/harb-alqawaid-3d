@@ -962,13 +962,13 @@ export function showResult({ title, cls, reason, vs, words, stats, onAgain, onLe
 export function friendLeftResult(name = 'صديقك') { $('result-again').classList.add('hidden'); $('result-note').textContent = `${name} طلع من الغرفة`; $('result-note').classList.remove('hidden'); }
 
 // النقاط اللي كسبتها والرتبة، وإذا ترقيت
-export function showGain({ before, gain, coins, done }) {
+export function showGain({ before, gain, coins, done }, seconds = 99) {
   renderEarned($('result-coins'), { coins, done });
   const box = $('result-rank'), i = rankIndex(before + gain), up = i > rankIndex(before), next = RANKS[i + 1], [title, note] = [box.querySelector('b'), box.querySelector('div').lastElementChild];
   box.classList.remove('hidden'); box.classList.toggle('up', up);
   box.querySelector('.badge-slot').replaceChildren(epaulette(i));
   title.textContent = up ? `ترقيت إلى ${RANKS[i].name}` : RANKS[i].name;
-  note.textContent = `${gain ? `+${gain} نقطة` : 'بدون نقاط هالمرة'}${next ? `، باقي ${(next.at - before - gain).toLocaleString('en-US')} على ${next.name}` : ''}`;
+  note.textContent = `${gain ? `+${gain} نقطة` : seconds < 30 ? 'بدون نقاط، لأن الجولة أقل من 30 ثانية' : 'بدون نقاط هالمرة'}${next ? `، باقي ${(next.at - before - gain).toLocaleString('en-US')} على ${next.name}` : ''}`;
   const bar = box.querySelector('u');
   bar.style.transition = 'none'; bar.style.width = `${(up ? 0 : rankProgress(before)) * 100}%`; bar.getBoundingClientRect();
   bar.style.transition = ''; bar.style.width = `${rankProgress(before + gain) * 100}%`;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder, piece as raw, truck, wheel, jacks, lamp, makeDroneMesh } from './models.js';
 import { materials } from './textures.js';
+import { SAMS } from './sams.js';
 
 // شاحنة ثقيلة: أعرض وأطول، بكابينة مصفّحة وكفرات كبيرة
 function rig(b, M, P, { front: f, rear, axles }) {
@@ -64,5 +65,5 @@ function drones(k, team) {
   const cell = (r, c) => { const d = makeDroneMesh(team, 0.72); d.userData.disc.visible = false; d.scale.x = 0.36; d.position.set((c - 0.5) * 1.5, 0.62 + r * 0.95, -3.9); return d; }, drone = new THREE.Group(), rack = new THREE.Group(); drone.add(cell(2, 0)); for (const [r, c] of [[2, 1], [1, 0], [1, 1], [0, 0], [0, 1]]) rack.add(cell(r, c)); pivot.add(drone, rack);
   pivot.rotation.x = 0.28; g.add(pivot); const l = lamp(0x40ff70, 1.1, 3.3, -4.2); g.add(l); return { group: g, parts: { pivot, drone, lamp: l, rack }, kind: 'DRONE_PAD' };
 }
-export const useRide = (gen) => { ride = RIDE[gen]; tag = `g${gen}-`; };
-export const ARMS = { MISSILE_LAUNCHER: launcher, AIR_DEFENSE: defense, RADAR: radar, DRONE_PAD: drones };
+let level = 0; export const useRide = (gen) => { level = gen; ride = RIDE[gen] || truck; tag = `g${gen}-`; };
+export const ARMS = { MISSILE_LAUNCHER: launcher, AIR_DEFENSE: (k) => (SAMS[level] || defense)(k), RADAR: radar, DRONE_PAD: drones };

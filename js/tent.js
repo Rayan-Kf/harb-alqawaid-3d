@@ -8,8 +8,8 @@ import { furnish, STYLES } from './hq.js';
 import { makeMissile, makeDroneMesh, makeJet } from './models.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
-const BOOM = 3.5, CLOSED = 8.6;           // ثواني: متى ينفجر، ومتى تتسكر العيون. وقبلها القادة يخططون ثم يجي الإنذار
-export const DEATH_SECONDS = 10.6;          // بعدها تطلع النتيجة، وبينهم سواد
+const STRIKE_AT = 3.5, SHUT_AT = 8.6;           // ثواني: متى ينفجر، ومتى تتسكر العيون. وقبلها القادة يخططون ثم يجي الإنذار
+export const DEATH_SECONDS = 10.6, CALM_SECONDS = 9.4;          // بعدها تطلع النتيجة، وبينهم سواد
 const FRONT = -4.4, BACK = 5.4;
 const HIT = new THREE.Vector3(1.5, 3.1, -1.5); // وين ضرب الصاروخ في السقف
 const rnd = (n) => (Math.random() - 0.5) * 2 * n;
@@ -89,7 +89,9 @@ class Cloth {
 }
 
 // scene مشهد اللعبة، pos مكان الخيمة، flag يرسم علم اللاعب. frame تنادى كل لقطة، وdone لما تتسكر العيون
-export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, feeds, frame, done }) {
+export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, feeds, foeFlag, frame, done }) {
+  // calm: انتهى الوقت والمعنويات انهارت. نفس الغرفة بس بدون ضربة
+  const calm = feeds.kind === 'MORALE', BOOM = calm ? 1e6 : STRIKE_AT, CLOSED = calm ? 8.7 : SHUT_AT;
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
   const home = dress?.now.tent, grand = hasHall(home), Z = STYLES[home] || STYLES.tent0, HALF = Z.half, EAVE = Z.eave, RIDGE = Z.top;
@@ -171,11 +173,13 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   if (jetIn) for (const k of ['gear', 'bomb']) if (weapon.userData[k]) weapon.userData[k].visible = false; weapon.visible = false; root.add(weapon);
   const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
-  audio.hqRoom(hq.ALARM, BOOM); const lead = feeds.kind === 'DRONE' ? 1.9 : feeds.kind === 'BOMB' ? 1.7 : 1.35, whistle = setTimeout(() => audio.incoming(lead, feeds.kind), (BOOM - lead) * 1000);
+  if (calm) audio.standDown(); else audio.hqRoom(hq.ALARM, BOOM); const lead = feeds.kind === 'DRONE' ? 1.9 : feeds.kind === 'BOMB' ? 1.7 : 1.35, whistle = calm ? 0 : setTimeout(() => audio.incoming(lead, feeds.kind), (BOOM - lead) * 1000);
+  // برا الباب: علمك ينزل وعلم الخصم يرتفع مكانه
+  let mast = null; if (calm) { mast = new THREE.Group(); root.add(mast); mast.position.set(-1.75, 0, -18); const stick = built((b) => { b.cyl(0.07, 0.11, 10.5, M.steel, 0, 5.25, 0, { seg: 12 }); b.cyl(0.7, 0.85, 0.5, M.concrete, 0, 0.2, 0, { seg: 20 }); }); mast.add(stick); mast.cloth = [flag, foeFlag].map((draw, i) => { const c = document.createElement('canvas'); c.width = 450; c.height = 267; draw(c); const t = own(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; const g = own(new THREE.PlaneGeometry(3.5, 2.08, 18, 6)), m = new THREE.Mesh(g, std({ map: t, roughness: 0.9, side: THREE.DoubleSide })); m.castShadow = true; mast.add(m); return m; }); }
 
   const t0 = performance.now(), head = V(0.35, 1.72, 2.5), look = V(0, 0, 0), world = (v) => root.localToWorld(v.clone()), last = { t: 0 };
   let boomed = false, finished = false, gone = false;
-  const BLINK = [[0, 0], [BOOM + 2.5, 0], [BOOM + 2.75, 0.75], [BOOM + 3, 0.12], [BOOM + 3.9, 0.22], [BOOM + 4.2, 0.9], [BOOM + 4.5, 0.4], [CLOSED, 1], [99, 1]], BLUR = [[0, 0], [BOOM, 0], [BOOM + 0.1, 6], [BOOM + 0.75, 4], [BOOM + 1.4, 0.4], [BOOM + 2.7, 2], [BOOM + 3.4, 1], [BOOM + 4.4, 9], [CLOSED, 14], [99, 14]];
+  const BLINK = calm ? [[0, 0], [99, 0]] : [[0, 0], [BOOM + 2.5, 0], [BOOM + 2.75, 0.75], [BOOM + 3, 0.12], [BOOM + 3.9, 0.22], [BOOM + 4.2, 0.9], [BOOM + 4.5, 0.4], [CLOSED, 1], [99, 1]], BLUR = calm ? [[0, 0], [99, 0]] : [[0, 0], [BOOM, 0], [BOOM + 0.1, 6], [BOOM + 0.75, 4], [BOOM + 1.4, 0.4], [BOOM + 2.7, 2], [BOOM + 3.4, 1], [BOOM + 4.4, 9], [CLOSED, 14], [99, 14]];
   const curve = (list, t) => { const n = list.findIndex((p) => p[0] > t), [a, x] = list[n - 1], [b, y] = list[n]; return x + (y - x) * smooth(a, b, t); };
 
   function boom() {
@@ -204,7 +208,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     if (gone) return false;
     const t = (performance.now() - t0) / 1000, dt = Math.min(0.05, t - last.t), q = t - BOOM; last.t = t;
     frame(); hq.update(t, q, BOOM);
-    { const k = (t - (BOOM - trip - (jetIn ? 0.12 : 0))) / trip; weapon.visible = k > 0 && k < 1; if (weapon.visible) { weapon.position.lerpVectors(way[0], way[1], jetIn ? k : k ** (droneIn ? 1.1 : 1.35)); if (droneIn) weapon.position.x += Math.sin(k * 9) * 1.6 * (1 - k); const to = root.localToWorld(way[1].clone()), at = root.localToWorld(weapon.position.clone()); weapon.lookAt(at.multiplyScalar(2).sub(to)); } }
+    if (!calm) { const k = (t - (BOOM - trip - (jetIn ? 0.12 : 0))) / trip; weapon.visible = k > 0 && k < 1; if (weapon.visible) { weapon.position.lerpVectors(way[0], way[1], jetIn ? k : k ** (droneIn ? 1.1 : 1.35)); if (droneIn) weapon.position.x += Math.sin(k * 9) * 1.6 * (1 - k); const to = root.localToWorld(way[1].clone()), at = root.localToWorld(weapon.position.clone()); weapon.lookAt(at.multiplyScalar(2).sub(to)); } }
     if (q >= 0 && !boomed) boom();
     // الطيحة: ترتد من الانفجار، ثم على جنبك
     const fall = smooth(0.12, 1.0, q) ** 1.4, thud = q > 0.95 ? Math.exp(-(q - 0.95) * 6) * Math.abs(Math.sin((q - 0.95) * 13)) * 0.12 : 0, breath = Math.sin(t * 2.1) * 0.012;
@@ -235,7 +239,12 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
 
     // من الطاولة والباب، لفوق وين الصوت، ثم للأرض
     const up = smooth(BOOM - 0.85, BOOM - 0.25, t) * (1 - smooth(0.05, 0.5, q)), side = smooth(hq.ALARM + 0.1, hq.ALARM + 0.6, t) * (1 - smooth(BOOM - 1.0, BOOM - 0.5, t)) * 0.62;
-    eye.z += (1 - smooth(0, 2.2, t)) * 0.45; look.set(-0.3, 1.18, -2.6).lerp(V(...hq.eye), side).lerp(V(1.4, 2.9, -1.7), up).lerp(V(-0.9, 0.95, -7), smooth(0.1, 1.1, q));
+    if (!calm) eye.z += (1 - smooth(0, 2.2, t)) * 0.45; look.set(-0.3, 1.18, -2.6).lerp(V(...hq.eye), side).lerp(V(1.4, 2.9, -1.7), up).lerp(V(-0.9, 0.95, -7), smooth(0.1, 1.1, q));
+    if (calm) {
+      // تمشي بهدوء جنب الطاولة لين الباب، وترفع نظرك للعلم
+      const g = smooth(3.9, 6.6, t), s = Math.sin(t * 5.2) * 0.018 * Math.sin(g * Math.PI); eye.set(0.35 + 1.5 * smooth(3.7, 4.8, t) - 1.75 * smooth(5.0, 6.4, t), 1.72 + s, 2.75 - 6.75 * g); look.set(-0.45, 1.22, -2.4).lerp(V(0, 5.0, -18), smooth(4.2, 6.2, t));
+      mast.cloth.forEach((m, i) => { const k = smooth(5.4, 8.3, t), y = i ? 2 + 6.9 * k : 8.9 - 6.9 * k, p = m.geometry.attributes.position; m.position.set(1.85, y, i ? 0.3 : -0.12); m.visible = i ? k > 0.02 : k < 0.985; for (let n = 0; n < p.count; n++) { const x = p.getX(n) + 1.75; p.setZ(n, Math.sin(t * 3.6 - x * 1.7 + i) * 0.16 * Math.min(1, x)); } p.needsUpdate = true; m.geometry.computeVertexNormals(); });
+    }
     cam.position.copy(world(eye)); cam.up.set(0, 1, 0); cam.lookAt(world(look)); cam.rotateZ(-fall * 0.8 + Math.sin(t * 1.7) * 0.012 + thud * 0.4);
 
     // ينرش لحظة الضربة، والبركة تتوسع بعد ما تطيح
@@ -243,7 +252,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     flash.style.opacity = q < 0 ? 0 : Math.max(0, q < 0.07 ? 1 : 0.9 * (1 - (q - 0.07) / 0.6) ** 2 * (q < 0.67));
     if (blur) view.style.filter = q < 0 ? '' : `blur(${curve(BLUR, t).toFixed(1)}px) saturate(${(1 - smooth(BOOM, CLOSED, t) * 0.7).toFixed(2)})`;
     const v = curve(BLINK, t); lids.forEach((e, n) => { e.style.transform = `translateY(${(n ? 1 : -1) * (1 - v) * 100}%)`; });
-    eyes.style.backgroundColor = `rgba(${40 * (1 - smooth(4, CLOSED, t))},0,0,${q < 0 ? 0 : 0.1 + 0.28 * smooth(2.6, CLOSED, t)})`;
+    eyes.style.backgroundColor = calm ? `rgba(0,0,0,${smooth(7.9, CLOSED, t)})` : `rgba(${40 * (1 - smooth(4, CLOSED, t))},0,0,${q < 0 ? 0 : 0.1 + 0.28 * smooth(2.6, CLOSED, t)})`;
     if (t > CLOSED + 0.3) { finished = true; clean(); done(); return false; }
     return true;
   });
