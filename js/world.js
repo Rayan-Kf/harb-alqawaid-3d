@@ -269,7 +269,7 @@ export function buildWorld(scene, quality, renderer) {
     aim(p) { kits[now].aim?.(p); },
     // المدمرات تطلق تحية بعد الفوز، في خريطة البحر بس
     salute(fx, audio) { kits[now].salute?.(fx, audio); },
-    update(dt, t) { kits[now].sky.uniforms.uTime.value = t; kits[now].update(dt, t); },
+    update(dt, t, game) { kits[now].sky.uniforms.uTime.value = t; kits[now].update(dt, t, game); },
   };
 }
 
