@@ -1,6 +1,7 @@
 // اللعب العشوائي: ندوّر على لاعب حقيقي والأعلام تدور في مربعين، وإذا ما لقينا خلال مدة قصيرة يوقف على روبوت.
 import { flagPicture, cleanFlag } from './flag.js';
 import { rankName, insignia } from './ranks.js';
+import { MapVote } from './vote.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,16 +23,16 @@ const ROBOTS = [
 ].map((r) => ({ ...r, color: r.bg, flag: cleanFlag(r), robot: true }));
 
 export class Matchmaker {
-  // game: { open(room, host), drop(), startOnline(), startRobot(robot, cfg), me() , cancel(), tick(), chime() }
+  // game: { open(room, host), drop(), startOnline(map), startRobot(robot, cfg, map), send(vote), me() , cancel(), tick(), chime() }
   constructor(account, game) {
-    this.account = account; this.game = game; this.on = false; this.turn = 0;
+    this.account = account; this.game = game; this.on = false; this.turn = 0; this.vote = new MapVote(game);
     $('match-cancel').onclick = () => { this.stop(); game.cancel(); };
   }
 
   async start(cfg) {
     const turn = ++this.turn;
     this.cfg = cfg; this.on = true; this.found = false; this.t0 = performance.now();
-    $('match').classList.remove('hidden', 'landed');
+    $('match').classList.remove('hidden', 'landed', 'voted');
     $('match-title').textContent = 'ندوّر لك على خصم'; $('match-rule').textContent = cfg.autoDefense ? 'جولة بدفاع آلي' : 'جولة بدون دفاع آلي';
     for (const s of ['mine', 'foe']) { this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
     this.clock = setInterval(() => { if (!this.found) $('match-time').textContent = `${Math.floor((performance.now() - this.t0) / 1000)} ث`; }, 250);
@@ -56,7 +57,7 @@ export class Matchmaker {
   }
 
   join(turn, r) {
-    this.game.open(r.room, r.host);
+    this.host = !!r.host; this.game.open(r.room, r.host);
     this.joinTimer = setTimeout(() => { if (this.live(turn) && !this.found) this.lost(); }, JOIN);
   }
 
@@ -72,14 +73,18 @@ export class Matchmaker {
     if (!this.on || this.found) return;
     const turn = this.turn;
     clearTimeout(this.joinTimer);
-    if (await this.reveal(turn, foe)) this.game.startOnline();
+    if (!await this.reveal(turn, foe)) return;
+    const map = await this.vote.run(this.host ? 'host' : 'guest');
+    if (this.live(turn)) this.game.startOnline(map);
   }
 
   async robot(turn) {
     const pool = ROBOTS.filter((r) => r.name !== this.lastRobot);
     const r = pool[Math.floor(Math.random() * pool.length)];
     this.lastRobot = r.name;
-    if (await this.reveal(turn, r)) this.game.startRobot(r, this.cfg);
+    if (!await this.reveal(turn, r)) return;
+    const map = await this.vote.run('robot');
+    if (this.live(turn)) this.game.startRobot(r, this.cfg, map);
   }
 
   async reveal(turn, foe) {
@@ -92,12 +97,12 @@ export class Matchmaker {
     await this.land('mine', me); if (!this.live(turn)) return false;
     await this.land('foe', foe); if (!this.live(turn)) return false;
     $('match').classList.add('landed'); this.game.chime();
-    await wait(2400);
+    await wait(1300);
     return this.live(turn);
   }
 
   stop() {
-    this.on = false; this.turn++;
+    this.on = false; this.turn++; this.vote.reset();
     clearInterval(this.clock); clearTimeout(this.joinTimer);
     for (const s of ['mine', 'foe']) $(`${s}-reel`).getAnimations({ subtree: true }).forEach((a) => a.cancel());
   }
