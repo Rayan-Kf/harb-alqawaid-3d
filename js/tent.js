@@ -5,6 +5,7 @@ import { materials } from './textures.js';
 import { Builder } from './models.js';
 import { buildHall, hasHall, topple } from './hall.js';
 import { furnish, STYLES } from './hq.js';
+import { makeMissile, makeDroneMesh, makeJet } from './models.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
 const BOOM = 3.5, CLOSED = 8.6;           // ثواني: متى ينفجر، ومتى تتسكر العيون. وقبلها القادة يخططون ثم يجي الإنذار
@@ -165,9 +166,12 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
   face(cot, 0.85, 2.1, [[0.3, 1.2, up, 1.1, 110, 1.3, 1]], flat(0, 0.056, 0));
   const pool = stain(own(new THREE.PlaneGeometry(2.3, 2.3)), root, poolMap(), poolCut, 0.45); flat(-1.25, 0.082, 1.75)(pool);
   for (const [g, h, push, wait] of late) body(g, h, push, wait);
+  // السلاح نفسه ينشاف من الباب وهو جاي: صاروخ نازل، أو مسيّرة واطية، أو طيارة تعدي وترمي
+  const jetIn = feeds.kind === 'BOMB', droneIn = feeds.kind === 'DRONE', weapon = jetIn ? makeJet(0xc23a2c) : droneIn ? makeDroneMesh(0xc23a2c, 1.4) : makeMissile(0xc23a2c), way = jetIn ? [V(-9, 12, -190), V(2, 12, 30)] : droneIn ? [V(2.5, 5.6, -70), HIT.clone()] : [V(5, 9, -140), HIT.clone()], trip = jetIn ? 1.7 : droneIn ? 1.95 : 1.3;
+  if (jetIn) for (const k of ['gear', 'bomb']) if (weapon.userData[k]) weapon.userData[k].visible = false; weapon.visible = false; root.add(weapon);
   const drops = own(new Drops(root, 420, 0.085));
   flash.className = 'death-flash'; eyes.className = 'death-eyes'; eyes.append(...lids); document.body.append(eyes, flash);
-  audio.hqRoom?.(hq.ALARM, BOOM); const whistle = setTimeout(() => audio.incoming(1.35), (BOOM - 1.35) * 1000);
+  audio.hqRoom(hq.ALARM, BOOM); const lead = feeds.kind === 'DRONE' ? 1.9 : feeds.kind === 'BOMB' ? 1.7 : 1.35, whistle = setTimeout(() => audio.incoming(lead, feeds.kind), (BOOM - lead) * 1000);
 
   const t0 = performance.now(), head = V(0.35, 1.72, 2.5), look = V(0, 0, 0), world = (v) => root.localToWorld(v.clone()), last = { t: 0 };
   let boomed = false, finished = false, gone = false;
@@ -200,6 +204,7 @@ export function tentDeath({ scene, director, effects, audio, view, blur, pos, fl
     if (gone) return false;
     const t = (performance.now() - t0) / 1000, dt = Math.min(0.05, t - last.t), q = t - BOOM; last.t = t;
     frame(); hq.update(t, q, BOOM);
+    { const k = (t - (BOOM - trip - (jetIn ? 0.12 : 0))) / trip; weapon.visible = k > 0 && k < 1; if (weapon.visible) { weapon.position.lerpVectors(way[0], way[1], jetIn ? k : k ** (droneIn ? 1.1 : 1.35)); if (droneIn) weapon.position.x += Math.sin(k * 9) * 1.6 * (1 - k); const to = root.localToWorld(way[1].clone()), at = root.localToWorld(weapon.position.clone()); weapon.lookAt(at.multiplyScalar(2).sub(to)); } }
     if (q >= 0 && !boomed) boom();
     // الطيحة: ترتد من الانفجار، ثم على جنبك
     const fall = smooth(0.12, 1.0, q) ** 1.4, thud = q > 0.95 ? Math.exp(-(q - 0.95) * 6) * Math.abs(Math.sin((q - 0.95) * 13)) * 0.12 : 0, breath = Math.sin(t * 2.1) * 0.012;
