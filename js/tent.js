@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
 import { buildHall, hasHall, topple } from './hall.js';
-import { furnish, STYLES } from './hq.js';
+import { furnish, quiet, STYLES } from './hq.js';
 import { makeMissile, makeDroneMesh, makeJet } from './models.js';
 import { bloodMaterial, splatMap, poolMap, Drops, DRY, WET } from './blood.js';
 
@@ -91,7 +91,7 @@ class Cloth {
 // scene مشهد اللعبة، pos مكان الخيمة، flag يرسم علم اللاعب. frame تنادى كل لقطة، وdone لما تتسكر العيون
 export function tentDeath({ scene, director, effects, audio, view, blur, pos, flag, look: dress, feeds, foeFlag, frame, done }) {
   // calm: انتهى الوقت والمعنويات انهارت. نفس الغرفة بس بدون ضربة
-  const calm = feeds.kind === 'MORALE', BOOM = calm ? 1e6 : STRIKE_AT, CLOSED = calm ? 8.7 : SHUT_AT;
+  const calm = quiet(feeds.kind), BOOM = calm ? 1e6 : STRIKE_AT, CLOSED = calm ? 8.7 : SHUT_AT;
   const M = materials(), root = new THREE.Group(), trash = [], own = (x) => { trash.push(x); return x; };
   root.position.set(pos.x, 0.46, pos.z); scene.add(root);
   const home = dress?.now.tent, grand = hasHall(home), Z = STYLES[home] || STYLES.tent0, HALF = Z.half, EAVE = Z.eave, RIDGE = Z.top;

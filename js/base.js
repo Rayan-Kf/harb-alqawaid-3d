@@ -51,7 +51,7 @@ export const ITEMS = [
   { id: 'jet3', kind: 'jet', name: 'تايفون', price: 13000 },
   { id: 'jet2', kind: 'jet', name: 'إف-35', price: 17000 },
   { id: 'jet4', kind: 'jet', name: 'إف-22', price: 21000 },
-  { id: 'jet5', kind: 'jet', name: 'قاذفة شبحية', price: 28000 },
+  { id: 'jet5', kind: 'jet', name: 'القاذفة الشبحية B-2', price: 28000 },
   { id: 'air0', kind: 'air', name: 'المطار الأساسي', price: 0 },
   { id: 'air1', kind: 'air', name: 'قاعدة جوية', price: 10000 },
   { id: 'air2', kind: 'air', name: 'مطار حربي كبير', price: 25000 },

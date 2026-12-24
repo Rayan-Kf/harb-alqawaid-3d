@@ -95,6 +95,7 @@ export class GameState {
     this.winner = null;
     this.endReason = null;
     this.incomeAcc = 0;
+    this.wipeWins = true; // التدريب يوقفها
   }
 
   setMinutes(m) { this.matchSeconds = cleanMinutes(m) * 60; }
@@ -718,6 +719,7 @@ export class GameState {
       this.earn(att, R.AIR.BOUNTY);
       D.morale = Math.max(0, D.morale - R.AIR.MORALE);
       this.emit('impact', { proj: p, result: 'air', side: def, jetLost });
+      this.checkWipe(def);
       return;
     }
     if (tg.kind === 'slot') {
@@ -737,6 +739,7 @@ export class GameState {
         D.morale = Math.max(0, D.morale - info.morale);
         result = 'platform';
         this.emit('impact', { proj: p, result, ptype: type, slot: tg.index, side: def });
+        this.checkWipe(def);
       } else {
         this.emit('impact', { proj: p, result: 'ruins', slot: tg.index, side: def });
       }
@@ -768,6 +771,14 @@ export class GameState {
       }
     }
   }
+
+  // كم شي باقي واقف في القاعدة: المنصات والمطار، واللي تحت البناء محسوب
+  standing(side) {
+    const up = (x) => x.status === 'active' || x.status === 'building', s = this.sides[side];
+    return s.slots.filter(up).length + (up(s.air) ? 1 : 0);
+  }
+  // القاعدة صارت كلها ركام؟ صاحبها خسر
+  checkWipe(side) { if (this.wipeWins && this.phase === 'battle' && this.standing(side) === 0) this.finish(other(side), 'wiped'); }
 
   autoEngage(side) {
     const threats = this.projectiles

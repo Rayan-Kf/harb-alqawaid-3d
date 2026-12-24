@@ -329,7 +329,7 @@ label.setup-misc { justify-content: flex-start; }
 .admin-only[hidden], #shop-tabs button[hidden] { display: none; }
 .admin-row { padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, .1); } .admin-row .toggle { min-height: 44px; } .admin-row .note { margin: 6px 0 0; }
 .admin-state { margin-inline-start: auto; color: #e8a08f; } .admin-state.on { color: #a9d98a; }
-.admin-end[hidden] { display: none; } .admin-end .line { display: flex; gap: 8px; } .admin-end .btn { flex: 1; } .admin-end > .btn { width: 100%; } .end-by { margin: 12px 0 8px; font-weight: 600; } .admin-end .end-by { margin: 8px 0 6px; font-size: 14px; text-align: center; } .ends { display: flex; gap: 8px; } .ends .btn { flex: 1; }
+.admin-end[hidden] { display: none; } .admin-end .line { display: flex; gap: 8px; } .admin-end .btn { flex: 1; } .admin-end > .btn { width: 100%; } .end-by { margin: 12px 0 8px; font-weight: 600; } .admin-end .end-by { margin: 8px 0 6px; font-size: 14px; text-align: center; } .ends { display: flex; gap: 8px; } .ends .btn { flex: 1; } .ends + .ends { margin-top: 8px; } .admin-end .ends .btn { min-height: 34px; }
 .mode-card { padding: 14px 16px; margin: 6px 0 18px; border: 1px solid #f2c14e88; border-radius: 12px; background: rgba(242, 193, 78, .07); } .mode-card .toggle { min-height: 44px; } .mode-card .toggle b { font-size: 19px; } .mode-card .note { margin: 4px 0 0 !important; } .mode-card .btn { margin-top: 12px; }
 .admin-mode .purse { border-color: #f2c14e; box-shadow: 0 0 0 1px #f2c14e; }
 /* الأدمن قفل قسم: الباقي يتوزع بدون فراغ */

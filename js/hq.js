@@ -2,7 +2,7 @@
 // شاشة القمر الصناعي وكاميرات المطار والساحة صور حقيقية من قاعدة اللاعب في نفس اللحظة.
 import * as THREE from 'three';
 import { materials } from './textures.js';
-import { makeJet } from './models.js';
+import { GEN, makeJet } from './models.js';
 import { FABRIC } from './camp.js';
 import { Officer, POSES, CREW, mixPose } from './crew.js';
 
@@ -39,8 +39,11 @@ export const STRIKE = {
   MISSILE: { name: 'صواريخ', radar: 'إنذار: صاروخ قادم', sat: 'تم استهداف المقر بصاروخ' },
   DRONE: { name: 'مسيّرات', radar: 'إنذار: مسيّرة تقترب', sat: 'تم استهداف المقر بمسيّرة' },
   MORALE: { name: '', radar: 'انتهى الوقت', sat: 'المعنويات انهارت' },
+  RUINS: { name: '', radar: 'كل المنصات ركام', sat: 'القاعدة تدمّرت بالكامل' },
   BOMB: { name: 'طيارات', radar: 'إنذار: طيارة معادية', sat: 'تم استهداف المقر بقنبلة' },
 };
+// نهاية بدون ضربة على المقر
+export const quiet = (kind) => kind === 'MORALE' || kind === 'RUINS';
 function mark(g, kind, x, y, a, s = 1) {
   g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.beginPath();
   if (kind === 'MISSILE') { g.moveTo(14, 0); g.lineTo(5, -4); g.lineTo(-9, -4); g.lineTo(-14, -9); g.lineTo(-11, 0); g.lineTo(-14, 9); g.lineTo(-9, 4); g.lineTo(5, 4); }
@@ -55,7 +58,7 @@ class Screen {
 }
 const photo = (img, green) => (g) => { g.drawImage(img, 0, 0, W, H); if (green) { g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#9dffb8'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } };
 function makeScreens(feeds) {
-  const kind = STRIKE[feeds.kind] ? feeds.kind : 'MISSILE', K = STRIKE[kind], calm = kind === 'MORALE', sat = photo(feeds.sat), field = photo(feeds.air), yard = photo(feeds.yard, true), air = photo(feeds.jet);
+  const kind = STRIKE[feeds.kind] ? feeds.kind : 'MISSILE', K = STRIKE[kind], calm = quiet(kind), sat = photo(feeds.sat), field = photo(feeds.air), yard = photo(feeds.yard, true), air = photo(feeds.jet);
   return {
     // القمر الصناعي: قاعدتك من فوق، والصاروخ يقرب على مقرك
     sat: new Screen((g, t, hot) => {
@@ -147,14 +150,14 @@ export function furnish(id, dress, feeds, { built, body, plane, std, own, root }
 
   // ---------- الضباط ----------
   const crew = [], add = (look, x, z, ry, base, jobs) => { const o = new Officer({ ...look, seed: crew.length }); root.add(o.root); own(o); crew.push({ o, x, z, ry, base: { ...POSES[base], x, z, ry }, seed: crew.length * 1.7, delay: 0, ...jobs }); };
-  add({ ...CREW[0], pen: feeds.kind !== 'MORALE' }, -0.6, -1.62, 0.12, 'plan', { chief: true, delay: 0.32, to: [-0.95, -2.2], fly: 'fly', fall: 'supine', land: [-1.5, -3.1, 0.5] });
+  add({ ...CREW[0], pen: !quiet(feeds.kind) }, -0.6, -1.62, 0.12, 'plan', { chief: true, delay: 0.32, to: [-0.95, -2.2], fly: 'fly', fall: 'supine', land: [-1.5, -3.1, 0.5] });
   add(CREW[1], 0.64, -1.66, -0.2, 'lean', { second: true, delay: 0.42, fly: 'fly', fall: 'side', land: [1.7, -2.9, -0.7] });
   add(CREW[2], -1.66, -0.45, Math.PI / 2 - 0.25, 'arms', { hero: true, delay: 0.36, to: [-1.15, 0.45], fly: 'flyFwd', fall: 'prone', land: [-1.12, 0.78, 0.1] });
   add(CREW[3], s1[0], s1[1], s1[2], 'sit', { seat: true, spotter: true, delay: 0.02, fly: 'fly', fall: 'prone2', land: [-bx + 0.5, -1.35, 0.7] });
   if (S.men > 4) add({ face: 1, headset: true, hat: 'red', skin: 0, beard: true }, s2[0], s2[1], s2[2], 'sit', { seat: true, delay: 0.2, fly: 'fly', fall: 'side', land: [bx - 0.2, -1.2, -0.9] });
   if (S.men > 5) add({ face: 0, hat: 'green', skin: 1, mustache: true, hair: 2 }, 1.74, -0.5, -Math.PI / 2 + 0.3, 'belt', { watch: true, delay: 0.48, fly: 'fly', fall: 'supine', land: [2.7, 0.3, -1.2] });
 
-  let drawn = -1, last = 0; const calm = feeds.kind === 'MORALE', ALARM = calm ? 0.7 : 1.55, order = [screens.yard, screens.jet, screens.data, screens.air, screens.radar, screens.sat], OFF = (i) => 2.1 + i * 0.42;
+  let drawn = -1, last = 0; const calm = quiet(feeds.kind), ALARM = calm ? 0.7 : 1.55, order = [screens.yard, screens.jet, screens.data, screens.air, screens.radar, screens.sat], OFF = (i) => 2.1 + i * 0.42;
   return {
     S, map, screens, ALARM, eye: [-bx + 0.5, by - 0.1, -3.5],
     update(t, q, boom) {
@@ -215,6 +218,6 @@ export function hqFeeds(game, tp, kind) {
   const r = game.renderer, w = 512, h = 288, c = new THREE.PerspectiveCamera(40, w / h, 0.5, 3000), size = r.getSize(new THREE.Vector2()), jet = makeJet(0x3d8bff), dpr = r.getPixelRatio(), vw = Math.floor(Math.min(size.x, w / dpr)), vh = Math.floor(vw * h / w);
   const snap = (from, at, fov, up = [0, 1, 0]) => { c.fov = fov; c.up.set(...up); c.position.set(...from); c.lookAt(...at); c.updateProjectionMatrix(); c.updateMatrixWorld(); r.setRenderTarget(null); r.setScissorTest(true); r.setScissor(0, 0, vw, vh); r.setViewport(0, 0, vw, vh); r.render(game.scene, c); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - vh * dpr, vw * dpr, vh * dpr, 0, 0, w, h); return o; };
   const sat = snap([0, 150, 131], [0, 0, 130.9], 29, [0, 0, -1]), p = new THREE.Vector3(tp.x, 2, tp.z).project(c), field = game.state.sides.player.air.status === 'active', air = field ? snap([-30, 13, 158], [6, 1, 186], 48) : snap([-16, 15, 118], [4, 0, 40], 46), yard = snap([44, 9, 88], [-4, 1, 128], 50);
-  jet.position.set(0, 90, 60); jet.rotation.set(0.05, 0.7, 0.25, 'YXZ'); if (jet.userData.gear) jet.userData.gear.visible = false; if (jet.userData.bomb) jet.userData.bomb.visible = false; game.scene.add(jet); const fly = snap([-13, 94, 72], [0, 90, 60], 38); game.scene.remove(jet);
+  jet.position.set(0, 90, 60); jet.rotation.set(0.05, 0.7, 0.25, 'YXZ'); if (jet.userData.gear) jet.userData.gear.visible = false; if (jet.userData.bomb) jet.userData.bomb.visible = false; if (GEN.player.JET === 5) jet.scale.setScalar(0.8); game.scene.add(jet); const fly = snap([-13, 94, 72], [0, 90, 60], 38); game.scene.remove(jet);
   return { kind, sat, air, field, yard, jet: fly, spot: [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h] };
 }

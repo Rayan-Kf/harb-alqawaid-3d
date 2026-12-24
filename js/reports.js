@@ -7,7 +7,7 @@
 import { GAME_RULES as R, TYPE_INFO } from './rules.js';
 import { esc, TENT_NAMES } from './ui.js';
 
-export function reportImpact(e, H, audio, U) {
+export function reportImpact(e, H, audio, U, S) {
   const mine = e.proj.owner === 'player';
   const tn = e.tent !== undefined ? TENT_NAMES[e.tent] : '';
   const pn = e.ptype ? TYPE_INFO[e.ptype].name : '';
@@ -32,5 +32,6 @@ export function reportImpact(e, H, audio, U) {
       case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
       case 'general': H.report('☠ انضربت خيمتك!', 'bad'); break;
     }
+    if ((e.result === 'platform' || e.result === 'air') && S.standing('player') === 1) H.report('⚠ باقي لنا شي واحد واقف! ابنِ بسرعة، إذا صارت قاعدتنا كلها ركام نخسر', 'bad');
   }
 }

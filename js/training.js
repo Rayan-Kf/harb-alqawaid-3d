@@ -73,7 +73,7 @@ function lessons(t) {
       text: `قنبلتها تهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو. وبعد كل طلعة تتجهز ${R.AIR.PREP} ثانية.` },
 
     { part: 'الفوز', title: 'الفلوس والمعنويات', glow: () => q('.money, .morale .ours, .morale .theirs'), next: true,
-      text: `فلوسك تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وتكسب زيادة إذا دمّرت أو صديت.\nوإذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى.` },
+      text: `فلوسك تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وتكسب زيادة إذا دمّرت أو صديت.\nوإذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى.\nوإذا صارت كل قاعدة العدو ركام، تفوز على طول.` },
     { part: 'الفوز', title: 'دوّر على القائد!', tab: 'attack', glow: () => (g.sat ? markers((x) => x.kind === 'tent' && !foe().tents[x.index].destroyed) : [...weapon('MISSILE', '.w-fire:not(:disabled)')(), ...weapon('DRONE', '.w-fire:not(:disabled)')()]),
       init: () => t.finale(), end: () => { foe().general = -1; }, dim: () => !!g.sat, tick: () => t.supply(), done: () => false,
       text: 'آخر خطوة: قائد العدو في وحدة من خيامه وما تدري أي وحدة. اضربها لين تلقاه وتفوز!' },
@@ -104,7 +104,7 @@ export class Training {
     S.setMinutes(R.MAX_MINUTES); S.autoDefense = false;
     g.net.dispatch('player', { type: 'SETUP', platforms: START, general: 1 });
     g.net.dispatch('enemy', { type: 'SETUP', platforms: ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'DRONE_PAD'], general: 0 });
-    S.sides.enemy.general = -1; S.startBattle();
+    S.sides.enemy.general = -1; S.wipeWins = false; S.startBattle();
     this.steps = lessons(this); this.move(1);
   }
 
