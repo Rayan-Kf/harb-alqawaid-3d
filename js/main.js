@@ -4,6 +4,7 @@ import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { makeBot } from './personas.js';
+import { Rematch } from './rematch.js';
 import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
 import { navy } from './navy.js';
 import { growJet, flyB2 } from './jets.js';
@@ -116,6 +117,7 @@ class Game {
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
+    this.rematch = new Rematch(this);
     this.match = new Matchmaker(this.account, {
       me: () => { const U = this.setupScreen; return { name: U.name || 'أنت', flag: U.flag, color: U.color, points: this.account.me?.points }; },
       open: (room, host) => this.openRandomRoom(room, host),
@@ -301,6 +303,7 @@ class Game {
   }
 
   leaveRoom() {
+    this.rematch?.reset();
     this.account?.clearInvites();
     if (this.session) this.session.close();
     this.session = null;
@@ -357,7 +360,7 @@ class Game {
       this.setupScreen.setRoom({ state: 'error', text: `${esc(this.setupScreen.peerName())} طلع من الغرفة أو انقطع اتصاله` });
       return;
     }
-    if (this.ended) { if (!this.random) friendLeftResult(this.setupScreen.peerName()); return; }
+    if (this.ended) { if (this.random) this.rematch.left(); else friendLeftResult(this.setupScreen.peerName()); return; }
     if (this.mode === 'host') S.finish('player', 'disconnect');
     else this.onGameOver({ type: 'game_over', winner: 'player', reason: 'disconnect' });
   }
@@ -382,6 +385,7 @@ class Game {
         this.hud.report('صاحب الغرفة طلّعك منها', 'warn');
         if (S.phase === 'setup') { this.newMatch(); this.setupScreen.setRoom({ state: 'error', text: 'صاحب الغرفة طلّعك منها' }); }
         break;
+      case 'again': this.rematch.asked(); break;
       case 'vote': this.match.vote.net(m); break;
       case 'me':
         this.setupScreen.setPeer(m);
@@ -1194,6 +1198,7 @@ class Game {
         onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
         onLeave: leave,
       });
+      this.rematch.show();
       gain.then((g) => { if (g && this.ended && showGain(g, S.time)) this.audio.victory(); });
     };
     if (won) this.lastScene.over.then(show); else setTimeout(show, film ? film * 1000 : 1500);
