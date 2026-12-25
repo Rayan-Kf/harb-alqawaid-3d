@@ -175,12 +175,11 @@ class Game {
     try { await sess.start(); } catch { if (this.session === sess) this.match.lost(); }
   }
 
-  // مستوى الروبوت يرتفع إذا فزت وينزل إذا خسرت
+  // روبوتات العشوائي كلها نخبة، ونقاطها كاملة
   beginRobot(robot, cfg) {
-    const level = Math.round(Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5))));
     this.random = 'robot'; this.mode = 'bot';
     this.setupScreen.mode = 'bot'; this.setupScreen.rival = robot;
-    this.begin({ ...cfg, difficulty: ['training', 'field', 'elite'][level], minutes: R.DEFAULT_MINUTES });
+    this.begin({ ...cfg, difficulty: 'elite', minutes: R.DEFAULT_MINUTES });
     this.match.hide();
   }
 
@@ -1171,8 +1170,7 @@ class Game {
         : `خلص الوقت والمعنويات متساوية (${Math.round(me.morale)}%)`;
     const vs = this.mode === 'bot' && this.bot ? `${this.random ? ` خصمك الروبوت ${this.setupScreen.peerName()}.` : ''} أسلوبه: ${this.bot.says}.` : this.mode !== 'bot' ? ` جولة أونلاين مع ${this.setupScreen.peerName()}.` : '';
     const foeCard = this.setupScreen.foe(), random = this.random;
-    if (random === 'robot' && !draw) store.set('7rb.robot', Math.min(2, Math.max(0, Number(store.get('7rb.robot') ?? 0.5) + (won ? 0.5 : -0.5))));
-    const gain = S.tested ? Promise.resolve() : this.account.result(this.mode !== 'bot' ? 'human' : random ? 'robot' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
+    const gain = S.tested ? Promise.resolve() : this.account.result(this.mode !== 'bot' ? 'human' : this.difficulty, draw ? 'draw' : won ? 'win' : 'loss', S.time, { plat: me.stats.plat, tent: me.stats.tent, stop: me.stats.intercepts, jet: me.stats.jet });
     const leave = () => {
       this.leaveRoom();
       this.mode = 'bot';
