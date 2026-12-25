@@ -289,7 +289,8 @@ begin
   if not found then return jsonb_build_object('error', 'no_account'); end if;
   gain := case p_outcome when 'win' then 100 when 'draw' then 50 when 'loss' then 20 else 0 end;
   gain := case when p_mode in ('human', 'elite') then gain when p_mode in ('field', 'robot') then gain / 2 else 0 end;
-  if coalesce(p_seconds, 0) < 30 or p.last_result > now() - interval '30 seconds' then gain := 0; end if;
+  -- الفايز ياخذ نقاطه مهما كانت الجولة قصيرة. وعشر ثواني بين النتيجتين عشان ما تنحسب الجولة مرتين
+  if (p_outcome is distinct from 'win' and coalesce(p_seconds, 0) < 30) or p.last_result > now() - (case when p_outcome = 'win' then interval '10 seconds' else interval '30 seconds' end) then gain := 0; end if;
   if gain > 0 then
     cash := gain * 10;
     if p.daily_on is distinct from app.today() then p.daily := '{}'; p.daily_paid := '{}'; p.daily_on := app.today(); end if;
