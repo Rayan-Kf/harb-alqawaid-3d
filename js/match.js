@@ -32,7 +32,7 @@ export class Matchmaker {
 
   async start(cfg) {
     const turn = ++this.turn;
-    this.cfg = cfg; this.on = true; this.found = false; this.t0 = performance.now();
+    this.vote.reset(); this.cfg = cfg; this.on = true; this.found = false; this.t0 = performance.now();
     $('match').classList.remove('hidden', 'landed', 'voted');
     $('match-title').textContent = 'ندوّر لك على خصم'; $('match-rule').textContent = cfg.autoDefense ? 'جولة بدفاع آلي' : 'جولة بدون دفاع آلي';
     for (const s of ['mine', 'foe']) { this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
@@ -73,7 +73,7 @@ export class Matchmaker {
   async peer(foe) {
     if (!this.on || this.found) return;
     const turn = this.turn;
-    clearTimeout(this.joinTimer);
+    clearTimeout(this.joinTimer); this.vote.hello();
     if (!await this.reveal(turn, foe)) return;
     const map = await this.vote.run(this.host ? 'host' : 'guest');
     if (this.live(turn)) this.game.startOnline(map);
@@ -132,7 +132,8 @@ export class Matchmaker {
     if (!this.still()) {
       const a = s.animate([{ transform: `translateY(${-100 * (flags.length - 1) / flags.length}%)` }, { transform: 'translateY(1.2%)', offset: 0.88 }, { transform: 'translateY(0)' }], { duration: side === 'mine' ? 1100 : 1700, easing: 'cubic-bezier(.12,.7,.25,1)' });
       const tick = setInterval(() => this.game.tick(), 130);
-      await a.finished.catch(() => {}); clearInterval(tick);
+      // النافذة المغطاة توقف حركتها، فما ننتظرها أكثر من وقتها
+      await Promise.race([a.finished.catch(() => {}), wait(side === 'mine' ? 1400 : 2000)]); a.finish(); clearInterval(tick);
     }
     $(`${side}-name`).textContent = who.name;
     $(`${side}-rank`).replaceChildren(...(who.robot ? ['روبوت'] : who.points == null ? [] : [insignia(who.points), rankName(who.points)]));
