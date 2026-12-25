@@ -79,6 +79,20 @@ export class Matchmaker {
     if (this.live(turn)) this.game.startOnline(map);
   }
 
+  // جيم ثاني مع نفس الخصم: على التصويت على طول
+  async again(foe) {
+    this.stop();
+    const turn = this.turn, me = this.game.me();
+    this.on = this.found = true;
+    $('match').classList.remove('hidden', 'voted'); $('match').classList.add('landed');
+    $('match-rule').textContent = ''; $('match-cancel').classList.add('hidden');
+    for (const [side, who] of [['mine', me], ['foe', foe]]) { $(`${side}-reel`).replaceChildren(this.strip([who])); this.label(side, who); }
+    if (!foe.robot) this.vote.hello();
+    const map = await this.vote.run(foe.robot ? 'robot' : this.host ? 'host' : 'guest', foe.robot && PERSONAS[foe.name]);
+    if (!this.live(turn)) return;
+    if (foe.robot) this.game.startRobot(foe, this.cfg, map); else this.game.startOnline(map);
+  }
+
   async robot(turn) {
     const pool = ROBOTS.filter((r) => r.name !== this.lastRobot);
     const r = pool[Math.floor(Math.random() * pool.length)];
@@ -135,6 +149,10 @@ export class Matchmaker {
       // النافذة المغطاة توقف حركتها، فما ننتظرها أكثر من وقتها
       await Promise.race([a.finished.catch(() => {}), wait(side === 'mine' ? 1400 : 2000)]); a.finish(); clearInterval(tick);
     }
+    this.label(side, who);
+  }
+
+  label(side, who) {
     $(`${side}-name`).textContent = who.name;
     $(`${side}-rank`).replaceChildren(...(who.robot ? ['روبوت'] : who.points == null ? [] : [insignia(who.points), rankName(who.points)]));
   }
