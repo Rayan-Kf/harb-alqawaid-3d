@@ -92,40 +92,35 @@
   <!-- الصفحة الرئيسية -->
   <div id="home" data-view="play" data-account="none">
     <header id="home-top">
-      <button id="brand" data-go="play" aria-label="الصفحة الرئيسية"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path class="ring" d="M24 3.5 42 11v13c0 11-7.6 17.4-18 20.5C13.6 41.4 6 35 6 24V11Z"/><path class="m1" d="M34.5 11.5c-6 .4-10.6 2.8-14 6.8l-6.6 7.8 6 6 7.8-6.6c4-3.4 6.4-8 6.8-14Z"/><path class="m2" d="m18.2 20.4-6.4.7-3 4.7 5.6.4ZM25.6 27.8l-.7 6.4-4.7 3-.4-5.6Z"/><path class="m3" d="m13.6 29.2 3.2 3.2c-1.7 2.6-4.5 3.8-7.8 4 .2-3.3 2-5.5 4.6-7.2Z"/></svg><span><b>حرب القواعد</b><small>BASE WAR</small></span></button>
+      <button id="brand" data-go="play" aria-label="الصفحة الرئيسية"><img class="logo" src="logo.svg" alt="" width="54" height="54" /><span><b>حرب القواعد</b><small>BASE WAR</small></span></button>
       <nav id="home-nav" aria-label="القائمة الرئيسية">
         <button data-view="play">الرئيسية</button>
-        <button data-view="modes">اللعب</button>
-        <button data-view="upgrade">الترقية</button>
-        <button data-view="settings">الإعدادات</button>
+        <button class="with-ic" data-view="friends"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2 19c0-3.6 3-5.6 7-5.6s7 2 7 5.6v.6H2zM16.4 11.4a3.1 3.1 0 1 0-1.2-6 5.4 5.4 0 0 1 0 5.8c.4.2.8.2 1.2.2zM17.8 19.6H22V19c0-3-2-4.8-5-5.2 1 1.2 1.4 3.2.8 5.8z"/></svg>الأصدقاء</button>
+        <button data-view="base">المتجر</button>
+        <button data-view="stats">الإحصائيات</button>
         <button class="admin-only" data-view="admin" hidden>الأدمن</button>
       </nav>
       <div id="home-side">
-        <button class="round" data-go="friends" aria-label="الأصدقاء" title="الأصدقاء"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2 19c0-3.6 3-5.6 7-5.6s7 2 7 5.6v.6H2zM16.4 11.4a3.1 3.1 0 1 0-1.2-6 5.4 5.4 0 0 1 0 5.8c.4.2.8.2 1.2.2zM17.8 19.6H22V19c0-3-2-4.8-5-5.2 1 1.2 1.4 3.2.8 5.8z"/></svg></button>
         <button id="bell" class="round" aria-label="الإشعارات" aria-expanded="false" title="الإشعارات"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a1.5 1.5 0 0 0-1.5 1.5v.7C7.6 5.4 6 7.8 6 11v4l-2 2.5v1h16v-1L18 15v-4c0-3.2-1.6-5.6-4.5-6.3V4A1.5 1.5 0 0 0 12 2.5zM9.7 20a2.4 2.4 0 0 0 4.6 0z"/></svg><i id="nav-count" class="hidden"></i></button>
         <button class="purse" data-go="base" title="عملاتك. اضغط وطوّر شكل قاعدتك"><svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.4"/><path d="m12 5.6 1.8 3.9 4.3.5-3.2 2.9.9 4.2-3.8-2.1-3.8 2.1.9-4.2-3.2-2.9 4.3-.5z"/></svg><b id="coins">0</b><span>+</span></button>
         <button id="me-chip" data-go="account"><canvas id="me-flag" width="90" height="53"></canvas><span><b id="me-name"></b><small id="me-rank"></small></span></button>
+        <button id="gear" class="round" data-go="settings" aria-label="الإعدادات" title="الإعدادات"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="m10.300 1.800-.5 2.900-1.700.7L5.700 3.700 3.300 6.100l1.700 2.400-.7 1.700-2.900.5v3.400l2.900.5.7 1.700-1.700 2.400 2.400 2.400 2.400-1.700 1.700.7.5 2.900h3.400l.5-2.900 1.700-.7 2.400 1.700 2.400-2.400-1.700-2.400.7-1.700 2.900-.5v-3.400l-2.900-.5-.7-1.700 1.700-2.400-2.400-2.400-2.400 1.700-1.700-.7-.5-2.900zM12 8.600a3.800 3.800 0 1 1 0 7.600 3.800 3.800 0 0 1 0-7.600z"/></svg></button>
       </div>
       <div id="alerts" class="hidden" role="region" aria-label="الإشعارات"></div>
     </header>
     <div id="home-body">
       <section class="view" data-is="play">
         <div class="hero-art art-hero"></div>
-        <div class="season"><b>الموسم الأول</b><em class="soon">قريباً</em></div>
         <div class="hero-text">
           <h1>حرب القواعد</h1>
           <p>لعبة استراتيجية عسكرية</p>
           <button id="play-random" class="play main"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><b>لعب عشوائي</b></button>
           <button id="play-friend" class="play"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2 19c0-3.6 3-5.6 7-5.6s7 2 7 5.6v.6H2zM16.4 11.4a3.1 3.1 0 1 0-1.2-6 5.4 5.4 0 0 1 0 5.8c.4.2.8.2 1.2.2zM17.8 19.6H22V19c0-3-2-4.8-5-5.2 1 1.2 1.4 3.2.8 5.8z"/></svg><b>لعب مع صديق</b></button>
-          <button id="play-bot" class="play"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2h2v3h4.5A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9A2.5 2.5 0 0 1 6.5 5H11zM1.5 10H3v5H1.5zM21 10h1.5v5H21zM8.7 9.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zm6.6 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM8.5 15v1.5h7V15z"/></svg><b>ضد البوت</b></button>
-          <button id="play-train" class="play train"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4 1.5 9 12 14l8.5-4.1V16h2V9zM5.5 12.6V17c0 1.7 3 3 6.5 3s6.5-1.3 6.5-3v-4.4L12 15.8z"/></svg><b>مود التدريب</b></button>
+          <button id="play-more" data-go="modes">ضد البوت أو تدريب</button>
         </div>
         <div class="tiles">
           <button class="tile rank-tile" data-go="stats"><span id="tile-badge"></span><span class="tile-text"><small>رتبتك الحالية</small><b id="tile-rank"></b><i class="meter"><u id="tile-bar"></u></i><small id="tile-points"></small></span></button>
-          <button class="tile" data-go="stats"><i class="art-stats"><svg viewBox="0 0 204 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="g" d="M8 100.5H198M8 75.5H198M8 50.5H198M8 25.5H198"/><g class="b"><rect x="18" y="78" width="19" height="22" rx="2"/><rect x="48" y="66" width="19" height="34" rx="2"/><rect x="78" y="70" width="19" height="30" rx="2"/><rect x="108" y="50" width="19" height="50" rx="2"/><rect x="138" y="38" width="19" height="62" rx="2"/><rect x="168" y="16" width="19" height="84" rx="2"/></g><path class="l" d="m27 66 30-14 30 4 30-20 30-10 30-18"/><g class="d"><circle cx="27" cy="66" r="3.2"/><circle cx="57" cy="52" r="3.2"/><circle cx="87" cy="56" r="3.2"/><circle cx="117" cy="36" r="3.2"/><circle cx="147" cy="26" r="3.2"/><circle cx="177" cy="8" r="4.5"/></g></svg></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
-          <button class="tile" data-go="upgrade"><i class="art-plans"></i><span class="tile-text"><b>الترقية</b><small>طوّر قاعدتك وقدراتك</small></span><em class="soon">قريباً</em></button>
-        </div>
-        <div class="tiles wide">
+          <button class="tile stats-tile" data-go="stats"><i class="art-stats"><svg viewBox="0 0 204 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="g" d="M8 100.5H198M8 75.5H198M8 50.5H198M8 25.5H198"/><g class="b"><rect x="18" y="78" width="19" height="22" rx="2"/><rect x="48" y="66" width="19" height="34" rx="2"/><rect x="78" y="70" width="19" height="30" rx="2"/><rect x="108" y="50" width="19" height="50" rx="2"/><rect x="138" y="38" width="19" height="62" rx="2"/><rect x="168" y="16" width="19" height="84" rx="2"/></g><path class="l" d="m27 66 30-14 30 4 30-20 30-10 30-18"/><g class="d"><circle cx="27" cy="66" r="3.2"/><circle cx="57" cy="52" r="3.2"/><circle cx="87" cy="56" r="3.2"/><circle cx="117" cy="36" r="3.2"/><circle cx="147" cy="26" r="3.2"/><circle cx="177" cy="8" r="4.5"/></g></svg></i><span class="tile-text"><b>الإحصائيات</b><small>تابع أداءك وسجلك</small></span></button>
           <button class="tile board-tile" data-go="board"><span class="board-head"><b>ترتيب اللاعبين</b><small>شف الكل</small></span><ol id="board-mini" class="board"></ol></button>
           <button class="tile base-tile" data-go="base"><i class="art-base"></i><span class="tile-text"><b>تطوير القاعدة</b><small>اشترِ أسوار وأسلحة وطيارات بعملاتك، ويشوفها خصمك</small></span></button>
           <div class="tile missions"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>المهام اليومية</h2>
@@ -153,7 +148,6 @@
         <p id="board-note" class="note"></p>
         <ol id="board-list" class="board"></ol>
       </section>
-      <section class="view sheet" data-is="upgrade"><div class="later art-plans"></div><h2>الترقية <em class="soon">قريباً</em></h2><p>هنا بتطوّر أسلحتك ودفاعك وتفتح قدرات جديدة تبقى معك بين الجولات. ترقيات الجولة نفسها موجودة الحين داخل اللعب.</p></section>
       <section class="view sheet broad" data-is="base">
         <h2>قاعدتك</h2>
         <p class="note">شكل بس، وما يعطيك أفضلية في اللعب. يشوفه خصمك في كل جولة، وتجمع العملات من الجولات والمهام اليومية.</p>

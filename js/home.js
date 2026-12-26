@@ -14,7 +14,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
 const SETTINGS = ['settings', 'account', 'flag', 'graphics', 'sound', 'screen'];
 // صفحات يقدر الأدمن يقفلها عند الكل: أي زر يوديك لها يختفي
-const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board', upgrade: 'upgrade' }, shut = (view) => !!GATE[view] && !isLive(GATE[view]);
+const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board' }, shut = (view) => !!GATE[view] && !isLive(GATE[view]);
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
 export class Home {
@@ -27,7 +27,7 @@ export class Home {
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
-    for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online'], ['play-bot', 'bot'], ['play-train', 'train']]) $(id).onclick = () => start(mode);
+    for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
@@ -277,7 +277,7 @@ export class Home {
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view;
     $('home').dataset.account = s;
-    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['base', 'stats', 'board'].includes(this.view) ? 'play' : this.view;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
     const count = A.requests.length + (this.shown ? 1 : 0);
