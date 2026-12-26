@@ -94,12 +94,14 @@ export class CameraDirector {
     if (deg > now) this.shock = { deg, dur, t: 0, seed: Math.random() * 6 };
   }
 
-  // لقطة البداية: تطير من قاعدتك فوق الساحة لقاعدة العدو وترجع
+  // لقطة البداية: تبدأ فوق قاعدة العدو وترجع لورا بهدوء لين قاعدتك. النظر قدام طول الوقت، ما تلف
   playIntro(dur = 4) {
-    this.controls.enabled = false;
-    const path = [V(0, 40, 215), V(70, 95, 60), V(40, 85, -95), V(-60, 110, 40), PRESETS.free.pos.clone()];
-    const look = [V(0, 0, 120), V(0, 0, -40), V(0, 0, -130), V(0, 0, 20), PRESETS.free.target.clone()];
-    this.script = { kind: 'intro', t: 0, dur, path: new THREE.CatmullRomCurve3(path), look: new THREE.CatmullRomCurve3(look) };
+    const c = this.controls;
+    c.enabled = false; this.trans = null; this.shock = null;
+    // لو كان يحرّك الكاميرا بإصبعه آخر الجيم الماضي، نوقف باقي الحركة
+    c.enableDamping = false; c.update(); c.enableDamping = true;
+    const path = [V(44, 78, -36), V(62, 128, 100), PRESETS.free.pos.clone()];
+    this.script = { kind: 'intro', t: 0, dur, path: new THREE.QuadraticBezierCurve3(...path), look: new THREE.LineCurve3(V(0, 0, -128), PRESETS.free.target.clone()) };
   }
 
   // لقطة النهاية: تلف ببطء حول خيمة القائد
@@ -131,7 +133,7 @@ export class CameraDirector {
         cam.position.copy(s.path.getPoint(e));
         this._look.copy(s.look.getPoint(e));
         cam.lookAt(this._look);
-        if (k >= 1) { this.script = null; this.controls.enabled = this.mode !== 'follow' && this.mode !== 'cine'; this.controls.target.copy(PRESETS.free.target); }
+        if (k >= 1) { this.script = null; this.trans = null; this.controls.enabled = this.mode !== 'follow' && this.mode !== 'cine'; this.controls.target.copy(PRESETS.free.target); }
       } else if (s.kind === 'scene') {
         if (!s.play(cam, s.t, dt) && this.script === s) this.script = null;
       } else if (s.kind === 'ending') {
