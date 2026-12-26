@@ -203,7 +203,7 @@ class Game {
     this.state = new GameState({ seed: Math.floor(Math.random() * 1e9) });
     this.net = new NetworkSyncManager(this.state);
     this.bot = null;
-    this.clearVisuals();
+    this.clearVisuals(); this.hud?.fresh();
     this.ended = false;
     this.director.script = null;
     this.director.setMode('free');
@@ -462,7 +462,7 @@ class Game {
     this.setupScreen.hide(); this.match.hide();
     $('hud').classList.remove('hidden');
     this.director.playIntro(4);
-    this.snapTimer = 0; this.outbox = [];
+    this.snapTimer = 1; this.outbox = [];
     this.countdown(['3', '2', '1', 'ابدأ!'], () => {
       if (this.mode === 'host') S.startBattle();
       this.hud.report(`المعركة بدأت ضد ${esc(this.setupScreen.peerName())}. الدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info');
@@ -733,7 +733,7 @@ class Game {
     
     this.director.setFollowList([...this.projVis.values()].filter((v) => v.owner === 'player' && v.kind !== 'BOMB').map((v) => ({ pos: v.mesh.position, dir: v.dir })));
     this.director.update(dt);
-    if (S.phase !== 'setup') this.hud.update(dt, this.t);
+    this.hud.update(dt, this.t);
     this.updateSatellite(); this.training?.update();
     this.audio.approach(this.nearby(dt));
     this.camera.updateMatrixWorld(); this.effects.setCamera(this.camera);
@@ -768,7 +768,7 @@ class Game {
       this.outbox.push(...eventsForGuest(events));
       this.snapTimer += dt;
       const urgent = events.some((e) => e.type === 'game_over');
-      if ((this.snapTimer >= 0.2 || urgent) && S.phase !== 'setup') {
+      if (this.snapTimer >= 0.2 || urgent) {
         this.snapTimer = 0;
         this.session.send('snap', { s: makeSnapshot(S), ev: this.outbox });
         this.outbox = [];

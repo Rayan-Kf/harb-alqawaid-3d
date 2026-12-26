@@ -227,6 +227,12 @@ export class HUD {
     setTimeout(() => m.remove(), 4800);
   }
 
+  // جيم جديد: ولا شيء من الجيم اللي قبله يبقى على الشاشة
+  fresh() {
+    $('feed').replaceChildren(); this.g.closeSatellite(); this.closePopover(); $('confirm').classList.add('hidden');
+    this.radarHit = []; this.aimMarks = []; this.lastText = 0;
+  }
+
   // ---------- التحديث كل إطار ----------
   update(dt, now) {
     this.drawRadar(dt);

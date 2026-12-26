@@ -152,7 +152,7 @@ export class Effects {
   }
   setScale(h) { this.smoke.mat.uniforms.uScale.value = this.fire.mat.uniforms.uScale.value = h * 1.07; }
   setCamera(cam) { this.smoke.mat.uniforms.uSun.value.copy(SUN_DIR).transformDirection(cam.matrixWorldInverse); }
-  reset() { this.emitters.clear(); this.later = []; this.deb = []; for (const s of this.scorch) s.visible = false; }
+  reset() { this.emitters.clear(); this.clear(); for (const s of this.lights) s.life = 0; for (const s of this.scorch) s.visible = false; }
   clear() { this.smoke.n = this.fire.n = 0; this.later = []; this.deb = []; }
   after(sec, fn) { this.later.push({ t: sec, fn }); }
 
