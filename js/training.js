@@ -2,6 +2,7 @@
 // كل الأرقام من القواعد، فإذا تغيّر شي في اللعبة يتغيّر الشرح معه.
 import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { store, uiScale } from './ui.js';
+import { lang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -22,7 +23,8 @@ export function welcome(game) {
   const box = el('div', 'screen'), card = el('div', 'hello-text'), logo = el('img'), go = el('button', 'play main'), skip = el('button', 'hello-skip', 'أعرف ألعب، تخطَّ التدريب');
   box.id = 'hello'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'التدريب'); logo.src = 'logo.svg'; logo.alt = ''; go.append(el('b', '', 'ابدأ التدريب'));
   card.append(logo, el('h1', '', 'حرب القواعد'), el('p', '', 'دمّر خيمة قائد العدو قبل ما يدمّر خيمتك'), go, el('small', '', 'نعلمك اللعبة خطوة خطوة'), skip);
-  box.append(el('div', 'art-hero'), card); document.body.append(box);
+  const other = el('button', 'hello-lang', lang === 'en' ? 'العربية' : 'English'); other.dataset.lang = lang === 'en' ? 'ar' : 'en'; other.lang = other.dataset.lang;
+  box.append(el('div', 'art-hero'), card, other); document.body.append(box);
   go.onclick = () => { box.remove(); game.train(); }; skip.onclick = () => { store.set('7rb.trained', 'on'); box.remove(); game.goHome(); }; go.focus({ preventScroll: true });
 }
 
@@ -78,7 +80,7 @@ function lessons(t) {
       done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
       text: `اضغط خانة فاضية واختر. تاخذ ${R.BUILD_SECONDS} ثانية، وإذا مستعجل اضغطها وهي تنبني وادفع مرة ثانية فتصير أسرع ${R.RUSH} مرات.` },
 
-    { part: 'الطيران', brief: 'منه تطلع طيارتك القاذفة. اضغط «ابنه».', title: 'ابنِ المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
+    { part: 'الطيران', brief: 'منه تطلع طيارتك القاذفة. اضغط «بناء».', title: 'بناء المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
       done: () => me().air.status !== 'none', text: `ينفتح بعد أول دقيقة في الجولة، وينبني في ${R.AIR.BUILD} ثانية ومعه طيارة. هنا نخلّصه لك على طول.` },
     { part: 'الطيران', brief: 'قنبلتها تهد أي خيمة. اضغط «إطلاق» واختر خيمة.', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed), hold: 1500, tick: () => t.ride(), watch: 'شف طيارتك وهي رايحة تقصف',
       text: `قنبلتها تهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو. وبعد كل طلعة تتجهز ${R.AIR.PREP} ثانية.` },
