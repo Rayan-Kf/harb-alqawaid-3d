@@ -1,5 +1,6 @@
 // غرفة العمليات داخل المقر: شكل كل نوع من الداخل، وشاشات المراقبة، وأجهزة التحكم، والضباط على خريطة الخطة.
 // شاشة القمر الصناعي وكاميرات المطار والساحة صور حقيقية من قاعدة اللاعب في نفس اللحظة.
+import { tr } from './i18n.js';
 import * as THREE from 'three';
 import { materials } from './textures.js';
 import { GEN, makeJet } from './models.js';
@@ -33,7 +34,7 @@ export const STYLES = {
 // ---------- الشاشات ----------
 const W = 512, H = 288;
 function frame(g, name, tag, hot) {
-  g.fillStyle = hot ? 'rgba(150,20,12,.92)' : 'rgba(3,12,8,.78)'; g.fillRect(0, 0, W, 30); g.fillStyle = '#d9ffe4'; g.font = '600 18px Changa, sans-serif'; g.textAlign = 'right'; g.direction = 'rtl'; g.fillText(hot || name, W - 12, 22); g.direction = 'ltr'; g.textAlign = 'left'; g.font = '14px monospace'; g.fillStyle = hot ? '#fff' : '#6fe39a'; g.fillText(tag, 12, 20);
+  g.fillStyle = hot ? 'rgba(150,20,12,.92)' : 'rgba(3,12,8,.78)'; g.fillRect(0, 0, W, 30); g.fillStyle = '#d9ffe4'; g.font = '600 18px Changa, sans-serif'; g.textAlign = 'right'; g.direction = 'rtl'; g.fillText(tr(hot || name), W - 12, 22); g.direction = 'ltr'; g.textAlign = 'left'; g.font = '14px monospace'; g.fillStyle = hot ? '#fff' : '#6fe39a'; g.fillText(tag, 12, 20);
 }
 const lines = (g) => { g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); };
 // وش اللي ضربك: الكلام والعلامة على الشاشات تتغير معه
@@ -78,14 +79,14 @@ function makeScreens(feeds) {
       for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(90,255,150,${0.24 * (1 - i / 26)})`; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - (i + 1) * 0.045, a - i * 0.045); g.fill(); }
       for (const [d, q] of [[0.72, 0.6], [0.5, 2.5], [0.84, 4.1]]) { const f = 1 - ((a - q) % 6.283 + 6.283) % 6.283 / 6.283; g.fillStyle = `rgba(150,255,190,${0.25 + 0.75 * f * f})`; g.beginPath(); g.arc(x + Math.cos(q) * r * d, y + Math.sin(q) * r * d, 5, 0, 7); g.fill(); }
       if (hot && !calm) { const k = 1 - Math.min(1, hot / 1.85), q = -1.1 + (kind === 'DRONE' ? Math.sin(hot * 5) * 0.14 * k : 0); g.fillStyle = g.strokeStyle = '#ff4a35'; mark(g, kind, x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, q + Math.PI, 1.05); g.lineWidth = 2.5; g.beginPath(); g.arc(x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, 12 + (t * 40) % 14, 0, 7); g.stroke(); }
-      g.textAlign = 'right'; g.direction = 'rtl'; g.font = '600 18px Changa, sans-serif'; [...Object.values(STRIKE).filter((v) => v.name).map((v) => [v.name, hot && v === K ? '1' : '0']), ['المدى', '٪100']].forEach(([n, v], i) => { g.fillStyle = hot && n === K.name ? '#ff6a50' : '#8dffb4'; g.fillText(n, W - 16, 76 + i * 44); g.fillText(v, W - 104, 76 + i * 44); g.fillStyle = 'rgba(141,255,180,.22)'; g.fillRect(W - 170, 86 + i * 44, 154, 4); }); g.direction = 'ltr';
+      g.textAlign = 'right'; g.direction = 'rtl'; g.font = '600 18px Changa, sans-serif'; [...Object.values(STRIKE).filter((v) => v.name).map((v) => [v.name, hot && v === K ? '1' : '0']), ['المدى', '٪100']].forEach(([n, v], i) => { g.fillStyle = hot && n === K.name ? '#ff6a50' : '#8dffb4'; g.fillText(tr(n), W - 16, 76 + i * 44); g.fillText(v, W - 104, 76 + i * 44); g.fillStyle = 'rgba(141,255,180,.22)'; g.fillRect(W - 170, 86 + i * 44, 154, 4); }); g.direction = 'ltr';
       frame(g, 'رادار الإنذار', 'RDR-1', hot && K.radar); lines(g);
     }),
     // كاميرا تتبع الطيارة، وعليها مربع تصويب
     jet: new Screen((g, t) => { const s = 1.08 + Math.sin(t * 0.7) * 0.03; g.translate(W / 2, H / 2); g.scale(s, s); g.rotate(Math.sin(t * 0.9) * 0.02); g.translate(-W / 2, -H / 2); air(g); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#9dffc0'; g.lineWidth = 2.5; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = W / 2 + a * 120, y = H / 2 + 10 + b * 68; g.beginPath(); g.moveTo(x, y - b * 24); g.lineTo(x, y); g.lineTo(x - a * 24, y); g.stroke(); } g.font = '15px monospace'; g.fillStyle = '#9dffc0'; g.fillText(`ALT ${(8420 + Math.sin(t) * 60) | 0}`, 18, H - 18); g.fillText(`SPD ${(910 + Math.sin(t * 2) * 8) | 0}`, W - 120, H - 18); frame(g, 'تتبع الطيران', 'CAM-1'); lines(g); }),
     air: new Screen((g, t) => { field(g); frame(g, feeds.field ? 'كاميرا المطار' : 'كاميرا البوابة', `CAM-2 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
     yard: new Screen((g, t) => { yard(g); g.strokeStyle = 'rgba(190,255,214,.6)'; g.lineWidth = 2; const x = W / 2 + Math.sin(t * 0.6) * 60, y = H / 2 + 14; g.beginPath(); g.moveTo(x - 26, y); g.lineTo(x + 26, y); g.moveTo(x, y - 26); g.lineTo(x, y + 26); g.stroke(); frame(g, 'كاميرا الساحة', `NV-3 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
-    data: new Screen((g, t, hot) => { g.fillStyle = '#071018'; g.fillRect(0, 0, W, H); g.direction = 'rtl'; g.textAlign = 'right'; g.font = '600 19px Changa, sans-serif'; ['الدفاع الجوي', 'الصواريخ', 'المسيّرات', 'الرادار', 'المطار'].forEach((n, i) => { const v = (0.55 + 0.4 * Math.sin(i * 2.1 + t * 0.6)) * (calm ? Math.max(0.03, 1 - hot * (0.5 + i * 0.12)) : 1); g.fillStyle = '#cfe6ff'; g.fillText(n, W - 16, 72 + i * 44); g.fillStyle = 'rgba(120,180,255,.2)'; g.fillRect(24, 58 + i * 44, 320, 16); g.fillStyle = hot ? '#ff6a50' : i % 2 ? '#f2c14e' : '#6fe39a'; g.fillRect(24, 58 + i * 44, 320 * v, 16); }); g.direction = 'ltr'; frame(g, 'حالة القاعدة', 'SYS'); lines(g); }),
+    data: new Screen((g, t, hot) => { g.fillStyle = '#071018'; g.fillRect(0, 0, W, H); g.direction = 'rtl'; g.textAlign = 'right'; g.font = '600 19px Changa, sans-serif'; ['الدفاع الجوي', 'الصواريخ', 'المسيّرات', 'الرادار', 'المطار'].forEach((n, i) => { const v = (0.55 + 0.4 * Math.sin(i * 2.1 + t * 0.6)) * (calm ? Math.max(0.03, 1 - hot * (0.5 + i * 0.12)) : 1); g.fillStyle = '#cfe6ff'; g.fillText(tr(n), W - 16, 72 + i * 44); g.fillStyle = 'rgba(120,180,255,.2)'; g.fillRect(24, 58 + i * 44, 320, 16); g.fillStyle = hot ? '#ff6a50' : i % 2 ? '#f2c14e' : '#6fe39a'; g.fillRect(24, 58 + i * 44, 320 * v, 16); }); g.direction = 'ltr'; frame(g, 'حالة القاعدة', 'SYS'); lines(g); }),
   };
 }
 // خريطة الخطة على الطاولة: قاعدتك وقاعدته وأسهم الهجوم
@@ -96,7 +97,7 @@ function planTex() {
   const base = (y, col) => { g.strokeStyle = col; g.lineWidth = 5; g.strokeRect(264, y, 240, 78); g.fillStyle = col; for (let i = 0; i < 4; i++) g.fillRect(284 + i * 56, y + 14, 24, 18); for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(300 + i * 72, y + 66); g.lineTo(314 + i * 72, y + 44); g.lineTo(328 + i * 72, y + 66); g.fill(); } }; base(352, '#1f4c8a'); base(28, '#9c2417');
   const arrow = (p, col) => { g.strokeStyle = g.fillStyle = col; g.lineWidth = 7; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); const a = Math.atan2(p[5] - p[3], p[4] - p[2]); g.beginPath(); g.moveTo(p[4] + Math.cos(a) * 22, p[5] + Math.sin(a) * 22); g.lineTo(p[4] + Math.cos(a + 2.4) * 18, p[5] + Math.sin(a + 2.4) * 18); g.lineTo(p[4] + Math.cos(a - 2.4) * 18, p[5] + Math.sin(a - 2.4) * 18); g.fill(); };
   arrow([300, 344, 150, 230, 288, 128], '#a42a1d'); arrow([470, 344, 640, 220, 484, 128], '#a42a1d'); g.setLineDash([16, 10]); arrow([384, 344, 420, 230, 384, 130], '#1f4c8a'); g.setLineDash([]);
-  g.strokeStyle = '#a42a1d'; g.lineWidth = 5; g.beginPath(); g.arc(384, 66, 62, 0, 7); g.stroke(); g.fillStyle = '#2a2417'; g.font = '700 30px Changa, sans-serif'; g.textAlign = 'center'; g.fillText('خطة الهجوم', 150, 48); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  g.strokeStyle = '#a42a1d'; g.lineWidth = 5; g.beginPath(); g.arc(384, 66, 62, 0, 7); g.stroke(); g.fillStyle = '#2a2417'; g.font = '700 30px Changa, sans-serif'; g.textAlign = 'center'; g.fillText(tr('خطة الهجوم'), 150, 48); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // سجاد بنقشة، ولونه من لون علمك بس غامق
