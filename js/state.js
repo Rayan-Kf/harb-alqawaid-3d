@@ -35,7 +35,7 @@ function newSide(name) {
   return {
     name, money: R.ECONOMY.START, morale: R.MORALE.START, general: 0, ready: false,
     slots, tents, expanded: false,
-    air: { status: 'none', hp: 0, buildLeft: 0, uid: 0, jet: 'none', left: 0, paid: 0, rushed: false }, // الطيارة: none, ready, flying, prep, repair, lost, buying
+    air: { status: 'none', hp: 0, buildLeft: 0, uid: 0, jet: 'none', left: 0, paid: 0, rushed: false }, // الطائرة: none, ready, flying, prep, repair, lost, buying
     radarLevel: 0, batteryCap: 0, batteryReload: 0, launchSpeed: 0,
     mags: {
       MISSILE: { level: 0, ammo: R.MAGAZINE.START.MISSILE, restockLeft: 0 },
@@ -116,7 +116,7 @@ export class GameState {
     if (n === 0) return R.RADAR.OPTICAL_RANGE;
     return R.RADAR.RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.SECOND_BONUS : 1);
   }
-  // من كم كم يقدر الدفاع يصيد طيارة الخصم. الرادار يشوفها قبل بكثير
+  // من كم كم يقدر الدفاع يصيد طائرة الخصم. الرادار يشوفها قبل بكثير
   jetRange(side) {
     const n = this.activeOf(side, TYPES.RADAR).length;
     return n === 0 ? R.RADAR.OPTICAL_RANGE : R.RADAR.JET_RANGE[this.sides[side].radarLevel] * (n > 1 ? R.RADAR.JET_SECOND : 1);
@@ -141,7 +141,7 @@ export class GameState {
     if (kind === 'JET') {
       const a = s.air;
       if (a.status !== 'active') return { ok: false, reason: 'ما عندك مطار شغال' };
-      if (a.jet !== 'ready') return { ok: false, reason: { flying: 'الطيارة بالجو', prep: 'الطيارة تتجهز', repair: 'الطيارة تتصلح', lost: 'ما عندك طيارة', buying: 'الطيارة الجديدة بالطريق' }[a.jet] || 'ما عندك طيارة', wait: a.left || undefined };
+      if (a.jet !== 'ready') return { ok: false, reason: { flying: 'الطائرة بالجو', prep: 'الطائرة تتجهز', repair: 'الطائرة تتصلح', lost: 'ما عندك طائرة', buying: 'الطائرة الجديدة بالطريق' }[a.jet] || 'ما عندك طائرة', wait: a.left || undefined };
       if (s.money < R.AIR.SORTIE) return { ok: false, reason: `الطلعة تحتاج ${R.AIR.SORTIE}⚡` };
       return { ok: true };
     }
@@ -254,7 +254,7 @@ export class GameState {
   act_BUY_JET(side) {
     const a = this.sides[side].air;
     if (a.status !== 'active') return { ok: false, reason: 'ما عندك مطار شغال' };
-    if (a.jet !== 'lost') return { ok: false, reason: 'عندك طيارة' };
+    if (a.jet !== 'lost') return { ok: false, reason: 'عندك طائرة' };
     if (!this.spend(side, R.AIR.NEW_JET)) return { ok: false, reason: `تحتاج ${R.AIR.NEW_JET}⚡` };
     a.jet = 'buying'; a.left = R.AIR.NEW_JET_WAIT; a.rushed = false;
     this.emit('jet_bought', { side });
@@ -281,7 +281,7 @@ export class GameState {
     return { ok: true, proj: p };
   }
 
-  // الطيارة تبقى هدف حتى وهي راجعة، لين تطلع من مدى رادار الخصم أو توصل قاعدتها
+  // الطائرة تبقى هدف حتى وهي راجعة، لين تطلع من مدى رادار الخصم أو توصل قاعدتها
   isThreat(p) {
     if (p.state !== 'flying' || p.kind === 'BOMB') return false;
     const def = other(p.owner);
@@ -360,14 +360,14 @@ export class GameState {
     return { ok: true };
   }
 
-  // التسريع. what: رقم خانة، أو 'air' للمطار وطيارته. ترجع null إذا ما فيه شي يتسرّع
+  // التسريع. what: رقم خانة، أو 'air' للمطار وطائرته. ترجع null إذا ما فيه شي يتسرّع
   rushInfo(side, what) {
     const s = this.sides[side], a = s.air, it = what === 'air' ? a : s.slots[what];
     if (!it) return null;
     const info = (name, price, left) => ({ it, name, price, left: left / (it.rushed ? R.RUSH : 1), after: left / R.RUSH, rushed: it.rushed });
     if (it.status === 'building') return info(what === 'air' ? 'المطار' : TYPE_INFO[it.type].name, it.paid, it.buildLeft);
-    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'repair') return info('تصليح الطيارة', R.AIR.SORTIE, a.left);
-    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'buying') return info('الطيارة الجديدة', R.AIR.NEW_JET, a.left);
+    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'repair') return info('تصليح الطائرة', R.AIR.SORTIE, a.left);
+    if (what === 'air' && a.status === 'active' && a.left > 0 && a.jet === 'buying') return info('الطائرة الجديدة', R.AIR.NEW_JET, a.left);
     return null;
   }
 
@@ -446,7 +446,7 @@ export class GameState {
     const p = this.projectiles.find((q) => q.id === targetId);
     if (!p || p.owner === side || !this.isThreat(p)) return { ok: false, reason: 'الهدف مو موجود' };
     if (!p.detected) return { ok: false, reason: 'الهدف مو ظاهر على الرادار' };
-    if (p.kind === 'JET' && !p.inReach) return { ok: false, reason: 'الطيارة بعيدة عن الدفاع. استنّها تقرب' };
+    if (p.kind === 'JET' && !p.inReach) return { ok: false, reason: 'الطائرة بعيدة عن الدفاع. اصبر حتى تقترب' };
     if (p.kind !== 'JET' && p.t > 0.97) return { ok: false, reason: 'متأخر' };
     return this.fireInterceptor(side, p) ? { ok: true } : { ok: false, reason: 'ما فيه صواريخ اعتراض جاهزة' };
   }
