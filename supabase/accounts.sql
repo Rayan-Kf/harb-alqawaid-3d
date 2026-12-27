@@ -394,6 +394,7 @@ alter table app.players add column admin boolean not null default false;
 create table app.switches (name text primary key, live boolean not null default true, changed timestamptz not null default now());
 alter table app.switches enable row level security;
 insert into app.switches (name) values ('walls'), ('tents'), ('store'), ('missions'), ('stats'), ('board'), ('upgrade');
+insert into app.switches (name, live) values ('direct', false), ('direct_all', false); -- الاتصال المباشر بين الجهازين: مقفل لين يشغّله الأدمن. الأول للأصدقاء، ومعه الثاني للكل
 insert into app.items (id, kind, price) values ('ad4','ad',3000), ('ad5','ad',6000), ('ad3','ad',8000), ('ad2','ad',8500), ('ad6','ad',9500), ('rd1','rd',2500), ('rd2','rd',5000), ('rd3','rd',8000), ('dp1','dp',2500), ('dp2','dp',5000), ('dp3','dp',8000), ('ml1','ml',2500), ('ml2','ml',5000), ('ml3','ml',8000), ('jet1','jet',10000), ('jet3','jet',13000), ('jet2','jet',17000), ('jet4','jet',21000), ('jet5','jet',28000), ('air1','air',10000), ('air2','air',25000), ('wall4','wall',3500), ('wall5','wall',4500), ('wall7','wall',10000), ('wall8','wall',18000), ('tent4','tent',2000), ('tent8','tent',5000), ('tent7','tent',6000), ('tent9','tent',10000), ('tent5','tent',12000), ('tent6','tent',25000), ('floor4','floor',1500), ('floor5','floor',4000), ('floor7','floor',14000), ('tent1','tent',3000), ('tent2','tent',8000), ('tent3','tent',15000);
 create function app.live() returns jsonb language sql stable set search_path = '' as $$ select jsonb_object_agg(name, live) from app.switches $$;
 create function public.game_switches(p_key text default null) returns jsonb
@@ -404,6 +405,25 @@ begin
   if not exists (select 1 from app.players where key_hash = app.hash_key(p_key) and admin) then return jsonb_build_object('error', 'not_admin'); end if;
   update app.switches set live = coalesce(p_on, live), changed = now() where name = p_name;
   return case when found then app.live() else jsonb_build_object('error', 'not_found') end;
+end $$;
+
+-- عدّاد جولات الأونلاين في اليوم: مباشرة بين الجهازين، أو عن طريق السيرفر، أو بدأت مباشرة وانقطعت. بدون أسماء
+create table app.links (day date primary key default (now() at time zone 'Asia/Riyadh')::date, direct int not null default 0, server int not null default 0, fell int not null default 0);
+alter table app.links enable row level security;
+create function public.game_link(p_key text, p_how text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if app.me(p_key) is null then return jsonb_build_object('error', 'no_account'); end if;
+  if p_how is null or p_how not in ('direct', 'server', 'drop') then return jsonb_build_object('error', 'not_found'); end if;
+  insert into app.links as l (direct, server, fell) values ((p_how = 'direct')::int, (p_how = 'server')::int, (p_how = 'drop')::int)
+    on conflict (day) do update set direct = l.direct + excluded.direct, server = l.server + excluded.server, fell = l.fell + excluded.fell;
+  return '{}'::jsonb;
+end $$;
+create function public.game_admin_links(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from app.players where key_hash = app.hash_key(p_key) and admin) then return jsonb_build_object('error', 'not_admin'); end if;
+  return coalesce((select jsonb_build_object('direct', direct, 'server', server, 'fell', fell) from app.links where day = (now() at time zone 'Asia/Riyadh')::date), '{"direct":0,"server":0,"fell":0}');
 end $$;
 
 -- الأعلام نفسها: تنجاب مرة وحدة بالبصمة، والمتصفح يحتفظ فيها
