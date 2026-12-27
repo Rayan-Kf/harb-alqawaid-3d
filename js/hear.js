@@ -14,7 +14,7 @@ export function hear(g, dt) {
     const near = Math.max(byBase, byCam);
     if (near <= 0) continue;
     g.audioDist(p.pos);
-    out.push({ id: p.id, kind: p.kind, near: Math.min(1, near), speed, pan: g.audio.pan });
+    out.push({ id: p.id, kind: p.kind, side: p.owner, near: Math.min(1, near), speed, pan: g.audio.pan });
   }
   return out;
 }

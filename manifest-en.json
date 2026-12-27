@@ -1,0 +1,19 @@
+{
+  "name": "Base War 3D",
+  "short_name": "Base War",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0a0d0c",
+  "theme_color": "#0a0d0c",
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "orientation": "landscape"
+}
