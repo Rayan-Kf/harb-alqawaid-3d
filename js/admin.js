@@ -34,7 +34,23 @@ export class Admin {
       row.className = 'admin-row'; label.className = 'toggle'; box.type = 'checkbox'; box.id = `admin-${key}`; title.textContent = name; state.className = 'admin-state'; note.className = 'note'; note.textContent = about;
       label.append(box, knob, title, state); row.append(label, note); this.boxes[key] = { box, state };
       box.onchange = () => this.flip(key, box.checked); return row;
-    }));
+    }), this.directRow());
+  }
+
+  // الاتصال المباشر له ثلاث حالات بدل مفتاح
+  directRow() {
+    const row = document.createElement('div'), title = document.createElement('b'), note = document.createElement('p'), line = document.createElement('div');
+    row.className = 'admin-row'; title.textContent = 'الاتصال المباشر بين الأجهزة'; note.className = 'note'; line.className = 'line direct-pick'; line.setAttribute('role', 'radiogroup'); line.setAttribute('aria-label', title.textContent);
+    note.textContent = 'رسائل الجولة تمشي بين الجهازين على طول وتخفف على السيرفر. وإذا ما ضبط بينهم أو انقطع، ترجع على السيرفر لحالها. ومع الاتصال المباشر يقدر الخصم الخبير يعرف عنوان الإنترنت حق خصمه. التغيير يمشي من الجولة الجاية.';
+    this.picks = [['off', 'مقفل'], ['friends', 'الأصدقاء بس'], ['all', 'الكل']].map(([to, name]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = name; b.dataset.to = to; b.id = `direct-${to}`; b.setAttribute('role', 'radio'); b.onclick = () => this.pick(to); return b; });
+    this.links = document.createElement('p'); this.links.id = 'admin-links'; this.links.className = 'note'; line.append(...this.picks); row.append(title, line, note, this.links); return row;
+  }
+
+  async pick(to) {
+    if (this.busy || to === this.account.direct) return; this.busy = 'link'; this.want = to; $('admin-error').textContent = ''; this.render();
+    const r = await this.account.setDirect(to); this.busy = null;
+    if (r.error) { $('admin-error').textContent = errorText(r.error); this.audio.deny(); } else this.audio.click();
+    this.render();
   }
 
   get allowed() { return this.account.state === 'ready' && this.account.me.admin === true; }
@@ -46,8 +62,18 @@ export class Admin {
     this.render();
   }
 
+  // كم جولة اليوم مشت مباشرة، وكم عن طريق السيرفر
+  async count() {
+    if (!this.allowed || !this.links.checkVisibility() || performance.now() - (this.counted ?? -1e9) < 15000) return;
+    this.counted = performance.now(); const r = await this.account.call('admin_links', {}); if (r.error) return;
+    this.links.textContent = `جولات اليوم: مباشرة ${r.direct}، عن طريق السيرفر ${r.server}، بدأت مباشرة وانقطعت ${r.fell}`;
+  }
+
   render() {
+    this.count();
     const ok = mode.boss = this.allowed; document.body.classList.toggle('admin-mode', mode.live); $('mode-on').checked = mode.on; $('mode-state').textContent = mode.on ? 'شغّال' : 'مقفل'; $('mode-state').classList.toggle('on', mode.on); $('mode-play').hidden = !mode.on; if (!!this.was !== mode.live) { this.was = mode.live; this.act.apply(); } for (const e of document.querySelectorAll('.admin-only')) e.hidden = !ok; if (!ok) return;
+    const link = this.busy === 'link' ? this.want : this.account.direct;
+    for (const b of this.picks) { const on = b.dataset.to === link; b.classList.toggle('primary', on); b.setAttribute('aria-checked', on); b.disabled = !!this.busy; }
     for (const [key, { box, state }] of Object.entries(this.boxes)) {
       const mine = this.busy === key, on = mine ? this.want : this.account.switches?.[key] !== false;
       box.checked = on; box.disabled = !!this.busy; state.textContent = mine ? 'لحظة…' : on ? 'شغّالة عند الكل' : 'مقفلة عند الكل'; state.classList.toggle('on', on && !mine);

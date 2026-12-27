@@ -1,5 +1,6 @@
 // غرفة الأصدقاء: اللي يفتح الغرفة (المضيف) يدير الجولة، والضيف يرسل أوامره ويستقبل حالة اللعبة.
 import { createTransport } from './transport.js';
+import { DirectLink } from './direct.js';
 
 const HEARTBEAT = 1500;
 const LOST_AFTER = 9000;
@@ -9,7 +10,7 @@ export function newRoomCode() {
 }
 
 export class OnlineSession {
-  constructor(role, code, { onMessage, onPeer, onLost }) {
+  constructor(role, code, { onMessage, onPeer, onLost, link }) {
     this.role = role;
     this.code = code;
     this.onMessage = onMessage;
@@ -20,6 +21,7 @@ export class OnlineSession {
     this.closed = false;
     this.gone = new Set(); // أجهزة طلعت أو طلّعها صاحب الغرفة، فنتجاهل بقايا رسائلها
     this.id = Math.random().toString(36).slice(2, 10);
+    this.link = new DirectLink(role === 'host', (m) => this.raw(m), (m) => this.handle(m), link);
   }
 
   async start() {
@@ -33,21 +35,31 @@ export class OnlineSession {
 
   send(t, data = {}) {
     if (this.closed || !this.transport) return;
-    this.transport.send({ t, from: this.role, sid: this.id, ...data });
+    this.link.send({ t, from: this.role, sid: this.id, ...data });
   }
+
+  // عن طريق السيرفر على طول
+  raw(m) { if (!this.closed && this.transport) this.transport.send({ from: this.role, sid: this.id, ...m }); }
 
   receive(m) {
     if (!m || m.from === this.role || this.closed || this.gone.has(m.sid)) return;
     // نرتبط بأول طرف ثاني يرد علينا، وأي جهاز ثالث نتجاهله
-    if (this.peerId && m.sid !== this.peerId) { if (m.t === 'hello') this.send('full', { to: m.sid }); return; }
+    if (this.peerId && m.sid !== this.peerId) { if (m.t === 'hello') this.raw({ t: 'full', to: m.sid }); return; }
     if (m.t === 'full' && m.to === this.id) { this.onMessage('full', m); return; }
     if (!this.peerId) {
       if (m.t === 'bye') return;
       this.peerId = m.sid;
-      this.peer = true;
+      this.peer = this.link.peer = true;
       if (m.t === 'hello') this.send('hello');
       this.onPeer(true);
     }
+    if (m.t === 'rtc') { this.lastSeen = performance.now(); this.link.signal(m); return; }
+    this.link.arrive(m, false);
+  }
+
+  // رسالة من الخصم، من السيرفر أو من الاتصال المباشر
+  handle(m) {
+    if (this.closed || this.gone.has(m.sid)) return;
     this.lastSeen = performance.now();
     if (m.t === 'ping' || m.t === 'hello') return;
     if (m.t === 'bye') { this.gone.add(m.sid); this.lose(); return; }
@@ -55,6 +67,7 @@ export class OnlineSession {
   }
 
   tick() {
+    if (this.link.on) { this.lastSeen = performance.now(); return; } // المباشر له نبضه
     this.send('ping');
     if (this.peer && performance.now() - this.lastSeen > LOST_AFTER) this.lose();
   }
@@ -66,7 +79,7 @@ export class OnlineSession {
   }
 
   // صاحب الغرفة: الغرفة تفضى وتنتظر لاعب ثاني بنفس الكود
-  reopen() { this.peerId = null; this.peer = false; }
+  reopen() { this.peerId = null; this.peer = this.link.peer = false; this.link.reset(); }
 
   kick() {
     if (!this.peerId) return;
@@ -80,6 +93,7 @@ export class OnlineSession {
     this.send('bye');
     this.closed = true;
     clearInterval(this.timer);
+    setTimeout(() => this.link.close(), 200);
     setTimeout(() => this.transport && this.transport.close(), 300);
   }
 }
