@@ -22,6 +22,9 @@ export class Home {
   constructor(account, act) {
     this.account = account; this.act = act;
     this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
+    // الجوال بالعرض: شكل المهام يفتح لوحتها، وأي ضغطة تسكّرها
+    const mis = document.querySelector('.tile.missions'), flip = (on) => { mis.classList.toggle('open', on); $('missions-open').setAttribute('aria-expanded', on); };
+    $('missions-open').onclick = (e) => { e.stopPropagation(); flip(true); }; mis.addEventListener('click', () => flip(false));
     this.admin = new Admin(account, act.audio, { ...act, apply: act.modeChanged, modeChanged: () => { act.modeChanged(); this.render(); } });
     this.flags = new Flags((...a) => account.call(...a), () => { this.render(); this.renderBoard(); });
     this.view = 'play'; this.found = null; this.busy = new Set();
