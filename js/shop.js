@@ -20,10 +20,9 @@ export class Shop {
   // act: { snap(look, kind, w, h) يرسم صورة، audio, go(view) }
   constructor(account, act) {
     this.account = account; this.act = act; this.kind = 'wall'; this.pick = null; this.thumbs = new Map();
-const tab = (label, kinds) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.kind = kinds[0]; b.kinds = kinds; b.textContent = label; b.onclick = () => { this.kind = kinds.find(kindOpen) || kinds[0]; this.pick = null; this.sure = false; this.render(); }; return b; }, groups = new Map(); for (const [k, name, group] of KINDS) groups.set(group || name, [...(groups.get(group || name) || []), k]);
+const tab = (label, kinds) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.kind = kinds[0]; b.kinds = kinds; b.textContent = label; b.onclick = () => { this.kind = kinds.find(kindOpen) || kinds[0]; this.pick = null; this.sure = false; this.stop(); this.render(); }; return b; }, groups = new Map(); for (const [k, name, group] of KINDS) groups.set(group || name, [...(groups.get(group || name) || []), k]);
     $('shop-tabs').replaceChildren(...[...groups].map(([name, kinds]) => tab(name, kinds))); $('shop-sub').replaceChildren(...KINDS.filter((k) => k[2]).map(([k, name]) => tab(name, [k])));
-    const skip = document.createElement('button'); skip.type = 'button'; skip.id = 'shop-skip'; skip.textContent = 'تخطَّ'; skip.hidden = true; skip.onclick = () => this.stop(); this.skip = skip;
-    const play = document.createElement('button'); play.type = 'button'; play.id = 'shop-play'; play.textContent = 'شاهد العرض'; play.hidden = true; play.onclick = () => this.celebrate(this.chosen); this.play = play; $('shop-view').parentNode.append(play, skip);
+    $('shop-view').onclick = () => this.toggle(this.chosen);
     $('shop-go').onclick = () => this.submit(); $('shop-open').onclick = () => this.unlock();
     let wide = innerWidth; addEventListener('resize', () => { if (innerWidth === wide && this.running) return; wide = innerWidth; this.seen = ''; this.stop(); if (this.open) this.draw(); });
   }
@@ -42,7 +41,6 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     const shut = [['walls', 'السور'], ['tents', 'المقر']].filter(([k]) => this.account.switches?.[k] === false).map((x) => x[1]); $('shop-lock').hidden = !this.me?.admin || !shut.length; $('shop-shut').textContent = shut.length > 1 ? 'السور والمقر مقفلة عند كل اللاعبين.' : `${shut[0]} مقفل عند كل اللاعبين.`;
     const id = this.chosen, it = itemOf(id), on = this.worn[this.kind] === id, own = this.owns(id), short = it.price - coins, go = $('shop-go');
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
-    this.play.hidden = this.running || !canParade(this.kind);
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);
     go.innerHTML = this.busy ? 'لحظة…' : on ? 'مركّبة على قاعدتك' : !this.me ? 'سوّ حساب واجمع عملات' : own ? 'ركّبها' : short > 0 ? `باقي لك ${money(short)} ${COIN}` : this.sure ? `متأكد؟ تدفع ${money(it.price)} ${COIN}` : `اشترها بـ ${money(it.price)} ${COIN}`;
     const list = ITEMS.filter((i) => i.kind === this.kind && onSale(i)), sign = `${seen}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
@@ -52,7 +50,7 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
         const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; b.dataset.id = i.id; b.className = 'item'; b.setAttribute('aria-pressed', i.id === id); pic.width = 320; pic.height = 200;
         const tag = document.createElement('span'), w = this.worn[this.kind] === i.id; tag.innerHTML = w ? 'مركّبة' : this.bought(i.id) ? 'عندك' : mode.live ? 'مفتوحة' : `${COIN}${money(i.price)}`; tag.className = w ? 'on' : this.owns(i.id) ? 'own' : 'cost';
         const n = document.createElement('b'); n.textContent = i.name; b.append(pic, n, tag); const t = this.thumbs.get(i.id); if (t) pic.getContext('2d').drawImage(t, 0, 0, 320, 200);
-        b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; this.stop(); this.act.audio.preview(soundOf(i)); this.render(); $('shop-view').parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; return b;
+        b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; if (canParade(i.kind)) this.toggle(i.id); else this.act.audio.preview(soundOf(i)); this.render(); $('shop-view').parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; return b;
       }));
     }
     this.draw();
@@ -78,17 +76,18 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     } else { o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 }); if (close) c.animate([{ transform: 'scale(1.07)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
   }
 
-  // العرض: بعد الشراء أو التركيب لحاله، أو من زر «شاهد العرض» حتى قبل ما يشتري
+  // ضغطة تشغّل العرض، والثانية توقفه، والثالثة ترجعه. وضغطة على سلاح ثاني تنقل له
+  toggle(id) { if (!canParade(itemOf(id).kind)) return; if (this.running === id) this.stop(); else this.celebrate(id); }
+  stop() { this.turn = (this.turn || 0) + 1; this.running = null; }
+  // العرض: إذا ضغط على السلاح، وبعد الشراء أو التركيب لحاله
   async celebrate(id) {
-    const { kind } = itemOf(id), a = this.act.audio, here = () => this.running && $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); a.hush?.();
-    if (this.running) return; if (!canParade(kind)) { a.preview(soundOf(itemOf(id)), { over: true }); return; }
-    this.running = true; this.play.hidden = true; while (this.drawing) await rest(20); if (!here()) { this.running = false; this.render(); return; }
-    this.drawing = true; this.skip.hidden = false; const top = $('shop-view').parentNode; top.classList.add('show'); for (const e of [$('shop-view'), $('shop-old')]) e.getAnimations().forEach((x) => x.cancel());
-    try { await this.act.parade({ ...this.worn, [kind]: id }, kind, id, $('shop-view'), (s, o) => a.preview(s, { ...o, over: true }), here); } finally {
-      this.running = false; this.skip.hidden = true; top.classList.remove('show'); a.hush?.(); this.drawing = this.again = false; this.seen = ''; this.render();
-    }
+    const { kind } = itemOf(id), a = this.act.audio; if (this.running === id) return; if (!canParade(kind)) { a.preview(soundOf(itemOf(id)), { over: true }); return; }
+    this.stop(); const my = this.turn, here = () => this.turn === my && $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); this.running = id; a.hush(); a.unlock();
+    while (this.drawing) await rest(20); if (!here()) { if (this.turn === my) this.running = null; return; }
+    this.drawing = true; for (const e of [$('shop-view'), $('shop-old')]) e.getAnimations().forEach((x) => x.cancel());
+    try { await this.act.parade({ ...this.worn, [kind]: id }, kind, id, $('shop-view'), (s, o) => a.preview(s, { ...o, over: true }), here); } catch (e) { console.warn(e); }
+    a.hush(); this.drawing = this.again = false; this.seen = ''; if (this.turn === my) this.running = null; if (!this.running) this.render();
   }
-  stop() { this.running = false; }
 
   // الصورة الكبيرة أول، وبعدها صور القطع وحدة وحدة عشان ما تعلّق الصفحة
   async draw() {
