@@ -33,6 +33,8 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
   owns(id) { return mode.live || this.bought(id); }
   bought(id) { return itemOf(id).price === 0 || !!this.me?.items?.includes(id); }
 
+  listed(i) { return i.kind === this.kind && onSale(i) && (!i.old || this.bought(i.id)); }
+
   render() {
     const seen = `${isLive('walls')}${isLive('tents')}${mode.live}`; if (this.mode !== seen) { this.mode = seen; this.seen = ''; this.thumbs.clear(); if (!kindOpen(this.kind)) this.kind = 'mark'; if (this.pick && !onSale(itemOf(this.pick))) this.pick = null; for (const b of $('shop-tabs').children) b.hidden = !b.kinds.some(kindOpen); }
     const coins = this.me?.coins || 0; $('coins').textContent = mode.live ? '∞' : money(coins); renderMissions($('missions-list'), this.me?.missions);
@@ -43,7 +45,7 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);
     go.innerHTML = this.busy ? 'لحظة…' : on ? 'مركّبة على قاعدتك' : !this.me ? 'سوّ حساب واجمع عملات' : own ? 'ركّبها' : short > 0 ? `باقي لك ${money(short)} ${COIN}` : this.sure ? `متأكد؟ تدفع ${money(it.price)} ${COIN}` : `اشترها بـ ${money(it.price)} ${COIN}`;
-    const list = ITEMS.filter((i) => i.kind === this.kind && onSale(i)), sign = `${seen}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
+    const list = ITEMS.filter((i) => this.listed(i)), sign = `${seen}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
     if (this.sign !== sign) {
       this.sign = sign; this.act.audio.ready(['ad', 'rd', 'dp', 'ml', 'jet'].includes(this.kind) ? list.flatMap((i) => [soundOf(i), i.id]) : list.map(soundOf).filter(Boolean));
       $('shop-list').replaceChildren(...list.map((i) => {
@@ -97,7 +99,7 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     if (this.drawing || this.running) { this.again = true; return; } this.drawing = true;
     try {
       if (this.seen !== key) { await rest(); const c = $('shop-view'), w = Math.min(1500, Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1))) || 900, h = Math.round(w * (c.clientHeight / c.clientWidth || 0.5)); this.show(look, w, h); this.seen = key; }
-      for (const i of ITEMS.filter((x) => x.kind === this.kind && onSale(x))) {
+      for (const i of ITEMS.filter((x) => this.listed(x))) {
         if (this.again || this.running || !this.open || $('home').dataset.view !== 'base') break; if (this.thumbs.has(i.id)) continue;
         await rest(40); const t = this.act.snap(cleanLook({ [i.kind]: i.id }), i.kind, 320, 200); this.thumbs.set(i.id, t); document.querySelector(`#shop-list [data-id="${i.id}"] canvas`)?.getContext('2d').drawImage(t, 0, 0, 320, 200);
       }
