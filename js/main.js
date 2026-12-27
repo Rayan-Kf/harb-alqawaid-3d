@@ -32,7 +32,8 @@ import { hear } from './hear.js';
 import { Account, errorText } from './account.js';
 import { Home } from './home.js';
 import { Matchmaker } from './match.js';
-import { Training, isNew } from './training.js';
+import { Training, isNew, welcome } from './training.js';
+import { initMobile, fromApp, offerInstall } from './mobile.js';
 import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
 
 const $ = (id) => document.getElementById(id);
@@ -133,12 +134,13 @@ class Game {
     window.addEventListener('resize', () => this.resize());
     this.renderer.setAnimationLoop(() => this.frame());
     this.startBackgroundTicker();
+    initMobile(this); fromApp(() => { if (isNew() && !this.account.key) welcome(this); }); // أول مرة يدخل: التدريب قبل كل شي
   }
 
   // ---------- التنقل بين الصفحات ----------
   goHome() {
     this.setupScreen.hide(); $('hud').classList.add('hidden');
-    this.home.show();
+    this.home.show(); offerInstall(this.account);
   }
 
   openSetup(mode) {

@@ -114,7 +114,7 @@ export class Home {
     };
   }
 
-  show() { $('home').classList.remove('hidden'); this.render(); this.loadBoard(); }
+  show() { $('home').classList.remove('hidden'); $('play-train').classList.toggle('new', !store.get('7rb.trained')); this.render(); this.loadBoard(); }
   // ترقيت؟ أول ما ترجع للرئيسية ينفتح لك الصندوق. نحفظ آخر رتبة احتفلنا فيها لكل حساب
   promote() {
     const me = this.account.me; if (!me || $('home').classList.contains('hidden')) return;

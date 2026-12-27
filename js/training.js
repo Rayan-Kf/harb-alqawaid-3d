@@ -17,6 +17,15 @@ const TAB = { attack: 'الهجوم', defense: 'الدفاع', base: 'قاعدت
 // أول مرة يلعب: ما تدرّب ولا بدأ جولة من قبل
 export const isNew = () => !store.get('7rb.trained') && !store.get('7rb.difficulty') && !store.get('7rb.formation');
 
+// أول شي يشوفه اللاعب الجديد فوق الرئيسية: وش اللعبة، وإن اللي جاي تدريب
+export function welcome(game) {
+  const box = el('div', 'screen'), card = el('div', 'hello-text'), logo = el('img'), go = el('button', 'play main'), skip = el('button', 'hello-skip', 'أعرف ألعب، تخطَّ التدريب');
+  box.id = 'hello'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'التدريب'); logo.src = 'logo.svg'; logo.alt = ''; go.append(el('b', '', 'ابدأ التدريب'));
+  card.append(logo, el('h1', '', 'حرب القواعد'), el('p', '', 'دمّر خيمة قائد العدو قبل ما يدمّر خيمتك'), go, el('small', '', 'نعلمك اللعبة خطوة خطوة'), skip);
+  box.append(el('div', 'art-hero'), card); document.body.append(box);
+  go.onclick = () => { box.remove(); game.train(); }; skip.onclick = () => { store.set('7rb.trained', 'on'); box.remove(); game.goHome(); }; go.focus({ preventScroll: true });
+}
+
 function lessons(t) {
   const g = t.game, screen = g.setupScreen, pairs = () => Math.max(...screen.platforms.map((a) => screen.platforms.filter((b) => b === a).length)), S = () => g.state, me = () => S().sides.player, foe = () => S().sides.enemy;
   const markers = (ok) => (g.sat ? g.sat.markers.filter((m) => ok(m.target)).map((m) => m.el) : []);
@@ -46,7 +55,7 @@ function lessons(t) {
       text: 'من هنا تشوف قاعدتك وقاعدة العدو والساحة. وتقدر تسحب الشاشة وتقرّب بنفسك. جرّبها.' },
 
     { part: 'الهجوم', title: 'قائمة الهجوم', tab: 'attack', glow: () => q('#attack-panel'), next: true,
-      text: `الصاروخ سريع وقوي، والمسيّرة أرخص ورادار العدو يكشفها متأخر.\nبعد كل إطلاق تنتظر: ${W.MISSILE.cooldown} ثواني للصاروخ و${W.DRONE.cooldown} للمسيّرة.\nوتحت الترقيات: مخزن أكبر وإطلاق أسرع.` },
+      text: 'الصاروخ: سريع وقوي.\nالمسيّرة: أرخص، والعدو يكشفها متأخر.\nوبعد كل إطلاق تنتظر كم ثانية قبل الثاني.' },
     { part: 'الهجوم', title: 'أطلق صاروخ', ...fire('MISSILE', weapon('MISSILE', '.w-fire'), aim(TYPES.RADAR)), tick: () => { if (t.okAt && performance.now() - t.okAt > 450) g.speed = 0; }, end: () => { g.speed = 1; },
       text: 'اضغط «إطلاق»، وعلى صورة القمر الصناعي اضغط رادار العدو مرتين.' },
     { part: 'الهجوم', title: 'تتبّع سلاحك', hold: 1500, glow: cam('تتبّع سلاحي'), next: true, init: () => { t.count = 0; }, tick: () => { t.again(); if (t.okAt && S().projectiles.some((p) => p.owner === 'player' && p.state === 'flying')) t.okAt = performance.now(); g.speed = t.okAt || g.director.mode === 'follow' ? 1 : 0; }, end: () => { g.speed = 1; }, hint: () => 'الوقت واقف لين تضغطه', done: () => g.director.mode === 'follow',
@@ -55,14 +64,14 @@ function lessons(t) {
       done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك؟ اضغط «تعبئة»، وتاخذ ${W.MISSILE.restock} ثواني. عبّ قبل ما تخلص كلها، لأن السعر واحد.` },
 
     { part: 'الدفاع', title: 'قائمة الدفاع', tab: 'defense', glow: () => q('#defense-panel'), next: true,
-      text: `الرادار يوريك اللي جايك، وتقدر تطوّر مداه من ${R.RADAR.RANGE[0]} إلى ${R.RADAR.RANGE[1]} ثم ${R.RADAR.RANGE[2]} كم.\nوتحته صواريخ الاعتراض، ترجع لحالها وتقدر تزيدها.\nومع الدفاع الآلي يصد لحاله، وتقدر تصد معه.` },
+      text: 'الرادار يوريك اللي جايك من بعيد.\nوصواريخ الاعتراض تصده، وترجع لحالها.\nوتقدر تطوّر الاثنين من هنا.' },
     { part: 'الدفاع', title: 'صدّ بنفسك', tab: 'defense', glow: () => (t.threat() ? [...q('.threat .btn'), ...q('#radar')] : q('#radar')), spots: () => (t.threat() ? t.ways() : []),
       init: () => { S().autoDefense = false; t.raid(); }, tick: () => t.drill(), end: () => { g.speed = 1; },
       hint: () => (t.threat() ? 'وقّفنا المسيّرة لك، وعندك طريقتين:\n1. اضغط نقطتها على الرادار\n2. أو اضغط «اعتراض» تحت الرادار' : t.missed ? 'وصلت! نجرّب مرة ثانية' : 'مسيّرة جاية من العدو، انتظر تدخل المدى'),
       done: () => t.saw((e) => e.type === 'intercept_hit' && e.itc.owner === 'player'), text: 'أول ما تدخل المسيّرة مدى رادارك نوقّفها لك عشان تصدّها.' },
 
     { part: 'القاعدة', title: 'قائمة قاعدتك', tab: 'base', glow: () => q('#base-panel'), next: true,
-      text: `فوق منصاتك: تبني في الفاضية، وتعيد بناء المدمّرة مرة وحدة، وتفتح المقفلة بـ${C.EXPAND}⚡.\nوتحت خيامك: «تحصين» يخليها تتحمل أكثر، والعدو ما يشوفه.` },
+      text: 'فوق منصاتك: ابنِ في الخانة الفاضية، وأعد بناء المدمّرة.\nوتحت خيامك: «تحصين» يخليها تتحمل أكثر.' },
     { part: 'القاعدة', title: 'ابنِ منصة', tab: 'base', need: C.BUILD, glow: () => ($('popover').classList.contains('hidden') ? me().slots.flatMap((s, i) => (s.status === 'empty' ? q('#slots .slot')[i] : [])) : q('#popover .btn:not(:disabled), #popover button:not(:disabled)')),
       done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
       text: `اضغط خانة فاضية واختر. تاخذ ${R.BUILD_SECONDS} ثانية، وإذا مستعجل اضغطها وهي تنبني وادفع مرة ثانية فتصير أسرع ${R.RUSH} مرات.` },
@@ -73,7 +82,7 @@ function lessons(t) {
       text: `قنبلتها تهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو. وبعد كل طلعة تتجهز ${R.AIR.PREP} ثانية.` },
 
     { part: 'الفوز', title: 'الفلوس والمعنويات', glow: () => q('.money, .morale .ours, .morale .theirs'), next: true,
-      text: `فلوسك تزيد لحالها ${R.ECONOMY.INCOME} كل ثانية، وتكسب زيادة إذا دمّرت أو صديت.\nوإذا خلص الوقت والقائدين سالمين، يفوز اللي معنوياته أعلى.\nوإذا صارت كل قاعدة العدو ركام، تفوز على طول.` },
+      text: 'فلوسك تزيد لحالها، وتكسب زيادة إذا دمّرت أو صديت.\nإذا خلص الوقت، يفوز اللي معنوياته أعلى.\nوإذا صارت قاعدة العدو كلها ركام، تفوز على طول.' },
     { part: 'الفوز', title: 'دوّر على القائد!', tab: 'attack', glow: () => (g.sat ? markers((x) => x.kind === 'tent' && !foe().tents[x.index].destroyed) : [...weapon('MISSILE', '.w-fire:not(:disabled)')(), ...weapon('DRONE', '.w-fire:not(:disabled)')()]),
       init: () => t.finale(), end: () => { foe().general = -1; }, dim: () => !!g.sat, tick: () => t.supply(), done: () => false,
       text: 'آخر خطوة: قائد العدو في وحدة من خيامه وما تدري أي وحدة. اضربها لين تلقاه وتفوز!' },
@@ -116,7 +125,7 @@ export class Training {
     if (this.over || !this.steps[this.i + d]) return;
     this.step?.end?.(); this.i += d; this.events = []; this.okAt = 0; this.missed = false; this.rode = false;
     const s = this.step; this.stage(!!s.setup); s.init?.();
-    this.part.textContent = `${s.part} · ${this.i + 1} من ${this.steps.length}`; this.bar.firstChild.style.width = `${((this.i + 1) / this.steps.length) * 100}%`;
+    this.part.textContent = `تدريب: ${s.part} · ${this.i + 1} من ${this.steps.length}`; this.bar.firstChild.style.width = `${((this.i + 1) / this.steps.length) * 100}%`;
     this.title.textContent = s.title; this.text.textContent = s.text;
     // سواها من قبل لحاله؟ يقرأ الشرح ويضغط التالي
     const ready = !!s.done && s.done(); this.manual = !!s.next || ready;
