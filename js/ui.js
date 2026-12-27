@@ -30,7 +30,7 @@ export const fullscreen = {
       if (!fn) throw new Error('unsupported');
       await fn.call(el);
       if (window.matchMedia('(pointer: coarse)').matches) screen.orientation?.lock?.('landscape').catch(() => {});
-    } catch { $('fs-info').classList.remove('hidden'); }
+    } catch { dispatchEvent(new Event('fs-guide')); }
   },
   init() {
     if (navigator.standalone) for (const b of document.querySelectorAll('.fs-btn:not(.msg-btn)')) b.classList.add('hidden');
@@ -41,7 +41,6 @@ export const fullscreen = {
     };
     $('btn-feed').onclick = () => setFeed(!$('hud').classList.contains('no-feed'));
     setFeed(store.get('7rb.feed') === 'off');
-    $('fs-close').onclick = () => $('fs-info').classList.add('hidden');
     // أيقونة الشاشة الرئيسية للآيفون لازم تكون PNG، فنرسمها من نفس الشعار
     const img = new Image();
     img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 180; c.getContext('2d').drawImage(img, 0, 0, 180, 180); const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = c.toDataURL('image/png'); document.head.appendChild(l); };
