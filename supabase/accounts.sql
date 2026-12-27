@@ -407,6 +407,25 @@ begin
   return case when found then app.live() else jsonb_build_object('error', 'not_found') end;
 end $$;
 
+-- الحساب يلعب من جهاز واحد: الجهاز يحجز المكان ويجدده كل 12 ثانية. وإذا سكت 40 ثانية ينفتح لغيره. force يطلّع الجهاز الثاني
+alter table app.players add column seat_dev text, add column seat_at timestamptz;
+create function public.game_seat(p_key text, p_dev text, p_how text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p app.players%rowtype;
+begin
+  select * into p from app.players where key_hash = app.hash_key(p_key) for update;
+  if not found then return jsonb_build_object('error', 'no_account'); end if;
+  if p_dev is null or char_length(p_dev) not between 8 and 40 then return jsonb_build_object('error', 'not_found'); end if;
+  if p_how = 'leave' then
+    update app.players set seat_dev = null, seat_at = null where id = p.id and seat_dev = p_dev;
+  elsif p_how = 'take' and p.seat_dev <> p_dev and p.seat_at > now() - interval '40 seconds' then
+    return jsonb_build_object('busy', true);
+  else
+    update app.players set seat_dev = p_dev, seat_at = now() where id = p.id;
+  end if;
+  return '{}'::jsonb;
+end $$;
+
 -- عدّاد جولات الأونلاين في اليوم: مباشرة بين الجهازين، أو عن طريق السيرفر، أو بدأت مباشرة وانقطعت. بدون أسماء
 create table app.links (day date primary key default (now() at time zone 'Asia/Riyadh')::date, direct int not null default 0, server int not null default 0, fell int not null default 0);
 alter table app.links enable row level security;
