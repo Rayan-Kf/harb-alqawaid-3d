@@ -2,7 +2,7 @@
 // كل الأرقام من القواعد، فإذا تغيّر شي في اللعبة يتغيّر الشرح معه.
 import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
 import { store, uiScale } from './ui.js';
-import { lang } from './i18n.js';
+import { lang, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -25,6 +25,12 @@ export function welcome(game) {
   card.append(logo, el('h1', '', 'حرب القواعد'), el('p', '', 'دمّر خيمة قائد العدو قبل ما يدمّر خيمتك'), go, el('small', '', 'نعلمك اللعبة خطوة خطوة'), skip);
   const other = el('button', 'hello-lang', lang === 'en' ? 'العربية' : 'English'); other.dataset.lang = lang === 'en' ? 'ar' : 'en'; other.lang = other.dataset.lang;
   box.append(el('div', 'art-hero'), card, other); document.body.append(box);
+  // أول شي على الإطلاق: اختيار اللغة، ومكتوبة باللغتين. data-name يخلي الترجمة ما تلمسها
+  if (!store.get('7rb.lang')) {
+    const ask = el('div', 'hello-text ask-lang'), both = (tag, ar, en) => { const e = el(tag), a = el('span', '', ar), b = el('span', '', en); a.dataset.name = ''; a.lang = 'ar'; a.dir = 'rtl'; b.lang = 'en'; b.dir = 'ltr'; e.append(a, b); return e; }, row = el('div', 'ask-row');
+    for (const [id, name] of [['ar', 'العربية'], ['en', 'English']]) { const b = el('button', id === lang ? 'on' : '', name); b.type = 'button'; b.lang = id; b.dataset.name = ''; b.onclick = () => { if (id !== lang) { setLang(id); return; } store.set('7rb.lang', id); ask.remove(); card.hidden = other.hidden = false; go.focus({ preventScroll: true }); }; row.append(b); }
+    ask.append(logo.cloneNode(), both('h2', 'اختر اللغة', 'Choose your language'), row, both('small', 'تقدر تغيّرها بعدين من الإعدادات', 'You can change it later in Settings')); card.hidden = other.hidden = true; box.append(ask);
+  }
   go.onclick = () => { box.remove(); game.train(); }; skip.onclick = () => { store.set('7rb.trained', 'on'); box.remove(); game.goHome(); }; go.focus({ preventScroll: true });
 }
 
