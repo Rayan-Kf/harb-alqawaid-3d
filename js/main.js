@@ -14,6 +14,7 @@ import { PostFX } from './post.js';
 import { GEN, makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
 import { paintCovers, snapBase } from './cover.js';
+import { parade } from './parade.js';
 import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
 import { starHeight } from './tents.js';
 import { ending } from './endings.js';
@@ -115,7 +116,7 @@ class Game {
       look: () => this.setupScreen,
       shake: (on) => { this.director.shakeOn = on; }, audio: this.audio,
       lab: () => openLab(this), testEnd: (how, kind) => testEnd(this, how, kind),
-      modeChanged: () => this.applyColors(), shop: { wore: () => this.applyColors(), snap: (...a) => snapBase(this, ...a), color: () => this.myHex() },
+      modeChanged: () => this.applyColors(), shop: { wore: () => this.applyColors(), snap: (...a) => snapBase(this, ...a), parade: (...a) => parade(this, ...a), color: () => this.myHex() },
       color: (c) => this.setupScreen.pickColor(c),
       chime: () => this.audio.buildDone(),
     });
@@ -474,7 +475,7 @@ class Game {
   }
 
   useMap(id) {
-    id = pickMap(id); const w = this.world;
+    this.parade?.(); id = pickMap(id); const w = this.world;
     if (w.use(id)) { this.effects.setMood(w.mood); GEN.sea = id === 'sea'; for (const l of this.looks) l.sea(GEN.sea); }
     w.fires.forEach((f, i) => this.effects.setEmitter(`map-${i}`, f, f.k));
     return id;
@@ -884,7 +885,7 @@ class Game {
     if (v.mesh.userData.glow) v.mesh.userData.glow.visible = false;
   }
 
-  // الطيارة بالجو: تميل مع اللفة، والعجلات تنزل عند الإقلاع والهبوط بس
+  // الطائرة بالجو: تميل مع اللفة، والعجلات تنزل عند الإقلاع والهبوط بس
   syncJet(m, v, p, dt) {
     const s = p.t * p.dur, u = m.userData, low = p.pos.y < 9;
     const yaw = Math.atan2(v.dir.x, v.dir.z);
@@ -1042,7 +1043,7 @@ class Game {
         const d = this.audioDist(p.from) * (p.owner === 'player' ? 0.45 : 0.9);
         this.audio.launch(p.kind, d, p.owner);
         if (p.owner === 'player') {
-          if (p.kind === 'JET') H.report(`✈ الطيارة أقلعت باتجاه ${this.targetName('enemy', p.target)}`, 'info');
+          if (p.kind === 'JET') H.report(`✈ الطائرة أقلعت باتجاه ${this.targetName('enemy', p.target)}`, 'info');
           this.director.cineEvent('launch', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
         }
         break;
@@ -1053,18 +1054,18 @@ class Game {
       case 'jet_hurt': {
         const p = e.proj;
         this.effects.airBurst(p.pos, 0.9); this.audio.airBurst(this.audioDist(p.pos));
-        if (p.owner === 'player') H.report(p.struck ? '🔥 انعطبت طيارتنا وهي راجعة' : '🔥 انعطبت طيارتنا ورجعت بدون ما ترمي', 'warn');
-        else H.report(`✅ أصبت طيارة العدو${p.struck ? '' : ' ورجعت بدون ما ترمي'} (+${R.BOUNTY.DAMAGE_JET}⚡)`, 'good');
+        if (p.owner === 'player') H.report(p.struck ? '🔥 أصيبت طائرتنا وهي راجعة' : '🔥 أصيبت طائرتنا وفشلت في إكمال المهمة', 'warn');
+        else H.report(`✅ تمت إصابة طائرة العدو${p.struck ? '' : ' ورجعت بدون ما ترمي'} (+${R.BOUNTY.DAMAGE_JET}⚡)`, 'good');
         break;
       }
       case 'jet_back':
-        if (e.side === 'player') H.report(e.hurt ? `🔧 رجعت الطيارة معطوبة، تتصلح ${R.AIR.REPAIR}ث` : '✈ رجعت الطيارة سليمة', e.hurt ? 'warn' : 'good');
+        if (e.side === 'player') H.report(e.hurt ? `🔧 رجعت الطائرة مصابة، تتصلح ${R.AIR.REPAIR}ث` : '✈ رجعت الطائرة سليمة', e.hurt ? 'warn' : 'good');
         break;
       case 'jet_ready':
-        if (e.side === 'player') { this.audio.buildDone(); H.report('✈ الطيارة جاهزة للطلعة', 'good'); }
+        if (e.side === 'player') { this.audio.buildDone(); H.report('✈ الطائرة جاهزة للطلعة', 'good'); }
         break;
       case 'jet_bought':
-        if (e.side === 'player') { this.audio.cash(); H.report(`✈ الطيارة الجديدة توصل بعد ${R.AIR.NEW_JET_WAIT}ث`, 'info'); }
+        if (e.side === 'player') { this.audio.cash(); H.report(`✈ الطائرة الجديدة توصل بعد ${R.AIR.NEW_JET_WAIT}ث`, 'info'); }
         break;
       case 'air_start':
         if (e.side === 'player') H.report('🏗 بدأ بناء المطار خلف القاعدة', 'info');
@@ -1076,7 +1077,7 @@ class Game {
       case 'detected':
         if (e.side === 'player') {
           this.audio.radarPing();
-          if (!this.rateLimited('detect', 7)) { this.audio.siren(); H.report(e.proj.kind === 'JET' && this.state.radarInfo('player') >= 1 ? '⚠ طيارة حربية طلعت من قاعدة العدو!' : '⚠ رصد تهديد قادم!', 'bad'); }
+          if (!this.rateLimited('detect', 7)) { this.audio.siren(); H.report(e.proj.kind === 'JET' && this.state.radarInfo('player') >= 1 ? '⚠ طائرة حربية طلعت من قاعدة العدو!' : '⚠ تم رصد تهديد قادم!', 'bad'); }
         }
         break;
       case 'intercept_launch': {
@@ -1091,10 +1092,10 @@ class Game {
         this.audio.airBurst(this.audioDist(p.pos));
         const bounty = p.kind === 'JET' ? R.BOUNTY.SHOOT_JET : p.kind === 'MISSILE' ? R.BOUNTY.INTERCEPT_MISSILE : R.BOUNTY.INTERCEPT_DRONE;
         if (e.itc.owner === 'player') {
-          H.report(p.kind === 'JET' ? `✅ أسقطت طيارة العدو! (+${bounty}⚡)` : `✅ تم اعتراض ${KIND_NAME[p.kind]} (+${bounty}⚡)${p.kind === 'MISSILE' ? ' · المعنويات +1%' : ''}`, 'good');
+          H.report(p.kind === 'JET' ? `✅ تم إسقاط طائرة العدو! (+${bounty}⚡)` : `✅ تم اعتراض ${KIND_NAME[p.kind]} (+${bounty}⚡)${p.kind === 'MISSILE' ? ' · المعنويات +1%' : ''}`, 'good');
           this.director.cineEvent('intercept', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
-        } else if (p.kind === 'JET') H.report('☠ العدو أسقط طيارتنا، تقدر تشتري بدالها', 'bad');
-        else if (!this.rateLimited('eic', 2)) H.report(`دفاع العدو أسقط ${KIND_SHORT[p.kind]} حقنا`, 'warn');
+        } else if (p.kind === 'JET') H.report('☠ العدو أسقط طائرتنا، تقدر تشتري بدالها', 'bad');
+        else if (!this.rateLimited('eic', 2)) H.report(p.kind === 'DRONE' ? 'فشلت المسيّرة في الوصول إلى الهدف' : 'فشل الصاروخ في الوصول إلى الهدف', 'warn');
         break;
       }
       case 'intercept_miss':
