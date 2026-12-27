@@ -50,16 +50,18 @@ function turn() {
   stay.onclick = () => { skipped = true; box.remove(); }; box.append(stay); document.body.append(box);
 }
 
-// ---------- الكمبيوتر: شريط صغير في الرئيسية إذا الشاشة مو كاملة ----------
-const isFull = () => !!fullscreen.on() || mq('(display-mode: fullscreen)') || mq('(display-mode: standalone)') || (innerHeight >= screen.height - 1 && innerWidth >= screen.width - 1);
+// ---------- شريط صغير في الرئيسية إذا الشاشة مو كاملة. الآيفون ما يكبّر من زر، فيشرح له الإضافة ----------
+let hidden = false, account = null;
+const isFull = () => !!fullscreen.on() || mq('(display-mode: fullscreen)') || mq('(display-mode: standalone)') || (!device.touch && innerHeight >= screen.height - 1 && innerWidth >= screen.width - 1);
 function fullBar() {
-  const want = !device.touch && !isFull() && !store.get('7rb.fullbar'), now = $('full-bar');
+  const want = !device.inApp && !device.app() && !isFull() && !(device.touch ? hidden : store.get('7rb.fullbar')), now = $('full-bar');
   if (!want) { now?.remove(); return; } if (now) return;
-  const bar = el('div', '', `<i>${I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</i><span><b>العب بشاشة كاملة أحلى</b><small>واضغط Esc عشان ترجع</small></span>`), go = el('button', 'btn primary', 'كبّرها'), no = el('button', 'full-no', '✕');
-  bar.id = 'full-bar'; no.setAttribute('aria-label', 'إخفاء'); go.onclick = () => fullscreen.toggle(); no.onclick = () => { store.set('7rb.fullbar', 'off'); bar.remove(); }; bar.append(go, no); $('home').append(bar);
+  const bar = el('div', '', `<i>${I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</i><span><b>العب بشاشة كاملة أحلى</b><small>${device.touch ? 'أضفها لشاشتك وتفتح بدون شريط المتصفح' : 'واضغط Esc عشان ترجع'}</small></span>`), go = el('button', 'btn primary', device.touch ? 'كيف؟' : 'كبّرها'), no = el('button', 'full-no', '✕');
+  bar.id = 'full-bar'; no.setAttribute('aria-label', 'إخفاء'); go.onclick = () => (device.touch ? how(account) : fullscreen.toggle()); no.onclick = () => { if (device.touch) hidden = true; else store.set('7rb.fullbar', 'off'); bar.remove(); }; bar.append(go, no); $('home').append(bar);
 }
 
 export function initMobile(game) {
+  account = game.account;
   for (const e of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(e, fullBar); fullBar();
   const open = $('install-open'); if (open) { open.hidden = !device.touch || device.app(); open.onclick = () => how(game.account); }
   addEventListener('fs-guide', () => how(game.account));
@@ -70,8 +72,8 @@ export function fromApp(then) {
   if (!device.touch || !device.inApp) { then(); return; }
   sheet('inApp', { title: 'افتحها في المتصفح', text: 'أنت داخل متصفح التطبيق، والشاشة فيه صغيرة وما تلف. افتح اللعبة في سفاري أو كروم أحسن لك.', later: 'كمّل هنا', done: then });
 }
-// بعد التدريب أو في الزيارة الثانية: يشرح له مرة وحدة كيف يضيفها
+// بعد التدريب، أو أول ما يدخل واحد لعب من قبل: يشرح له مرة وحدة كيف يضيفها
 export function offerInstall(account) {
-  if (!device.touch || device.inApp || device.app() || !store.get('7rb.trained') || store.get('7rb.install') || $('guide') || $('hello')) return;
-  store.set('7rb.install', 'on'); how(account);
+  if (!device.touch || device.inApp || device.app() || !(account.key || ['trained', 'difficulty', 'formation'].some((k) => store.get('7rb.' + k))) || store.get('7rb.install') || $('guide') || $('hello')) return;
+  how(account, () => store.set('7rb.install', 'on')); // ينحفظ إذا سكّرها هو، لأن الصفحة ممكن تتحدّث لحالها قبل ما يشوفها
 }

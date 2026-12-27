@@ -38,6 +38,14 @@ export class Account {
 
   // مفاتيح الأدمن للي ما عنده حساب. صاحب الحساب تجيه مع كل مزامنة
   async fetchSwitches() { const r = await this.call('switches', {}); if (!r.error && !this.me) { this.switches = r; this.onChange(); } }
+  // الاتصال المباشر بين الجهازين: مقفل، أو للأصدقاء بس، أو للكل حتى العشوائي. الأدمن يختار، والتغيير يمشي من الجولة الجاية
+  get direct() { const s = this.switches || {}; return s.direct !== true ? 'off' : s.direct_all === true ? 'all' : 'friends'; }
+  async setDirect(to) {
+    const now = this.direct, steps = to === 'off' ? [['direct', false]] : [['direct_all', to === 'all'], ['direct', true]]; let r = {};
+    for (const [k, v] of steps) if (this.switches?.[k] !== v || now === 'off') { r = await this.setSwitch(k, v); if (r.error) break; }
+    return r;
+  }
+  linkRules(busy, stranger) { return { busy, allowed: () => this.direct === 'all' || (this.direct === 'friends' && !stranger()), report: (how) => { if (this.key) this.call('link', { p_how: how }); } }; }
   setSwitch(name, on) { return this.act('admin_switch', { p_name: name, p_on: on }); }
 
   // none بدون حساب، loading نجيبه، ready جاهز، down السيرفر ما رد
