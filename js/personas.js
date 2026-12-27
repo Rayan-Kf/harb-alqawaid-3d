@@ -10,7 +10,7 @@ const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = 
 // air: كم ثانية بعد فتح المطار يفكر فيه (null = ما يهتم). mood: وش يسوي إذا بدا يخسر. maps: خرايطه المفضلة
 const P = (o) => ({ tempo: 1, focus: 0.5, fakes: 0.3, fortify: 2, reserve: 1, slip: 0.07, wave: [10, 16], air: 40, mood: 'calm', maps: [], ...o });
 export const PERSONAS = {
-  'صقر الصحراء': P({ says: 'يعشق الطيارة', opens: [[RD, AD, ML, DP], [RD, AD, AD, ML]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'MAG_DRONE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED', 'MAG_MISSILE'],
+  'صقر الصحراء': P({ says: 'يعشق الطائرة', opens: [[RD, AD, ML, DP], [RD, AD, AD, ML]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'MAG_DRONE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED', 'MAG_MISSILE'],
     aim: { ad: 3, radar: 1, guns: 1, air: 3, tent: 2 }, moves: { drone: 3, missile: 2, combo: 2 }, wave: [11, 15], air: 0, saves: true, maps: ['desert', 'sea'] }),
   'الذيب': P({ says: 'يصبر ثم ينقض', opens: [[ML, DP, RD, AD], [RD, AD, DP, ML]], build: [DP, ML, AD, RD, AD], upgrades: ['MAG_DRONE', 'MAG_MISSILE', 'RADAR', 'LAUNCH_SPEED', 'BATTERY_CAPACITY'],
     aim: { ad: 2, radar: 1, guns: 1, air: 1, tent: 3 }, wounded: 4, moves: { combo: 6, missile: 2, double: 2 }, wave: [15, 26], focus: 0.85, maps: ['snow', 'city'] }),
