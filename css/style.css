@@ -440,3 +440,7 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 #coach.small.ok .c-foot .btn { visibility: hidden; }
 #coach.small.tight:not(.sat) p:not(.c-hint) { display: none; }
 @media (max-height: 500px), (max-width: 700px) { #coach-dim path:first-child { fill: rgba(4, 7, 5, .55); } }
+/* أول خطوة في التدريب: حجم القوائم */
+.c-size { display: none; } #coach.sizing .c-size { display: flex; gap: 10px; margin-top: 10px; } #coach .c-size .btn { width: 52px; height: 44px; font-size: 24px; } #coach .c-size .ui-val { min-width: 52px; font-size: 16px; color: #f2f0ea; }
+#coach.small.sizing { grid-template: "bar bar bar bar bar" 3px "title title part back quit" 34px "text text text text text" auto "size size go go go" auto / 1fr auto auto auto auto; row-gap: 2px; } #coach.small.sizing .c-size { grid-area: size; justify-self: start; margin-top: 4px; }
+@media (max-width: 700px) { #coach.small .c-size { gap: 5px; } #coach.small .c-size .btn { width: 44px; } #coach.small .c-size .ui-val { min-width: 46px; font-size: 15px; } }

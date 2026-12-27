@@ -62,6 +62,7 @@ export const uiScale = {
   apply() {
     this.value = Math.min(this.max(), Math.max(this.min(), this.want || this.fit()));
     document.documentElement.style.setProperty('--ui', this.value);
+    $('topbar').style.zoom = this.port() && this.value > 1 ? 1 / this.value : ''; // الجوال بالطول: الشريط اللي فوق ما يكبر، عشان زر الإيقاف ما يطلع برا الشاشة
     $('hud').classList.toggle('port', this.port());
     $('hud').classList.toggle('short', !this.port() && area().h / this.value < 560);
     $('hud').classList.toggle('compact', !this.port() && window.innerWidth / this.value < 1200);
