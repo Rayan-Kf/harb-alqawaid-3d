@@ -57,7 +57,7 @@ export class Account {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
     try {
       const res = await fetch(`${ONLINE.supabaseUrl}/rest/v1/rpc/game_${fn}`, {
-        method: 'POST', signal: stop.signal,
+        method: 'POST', signal: stop.signal, keepalive: fn === 'seat', // توصل حتى لو سكّر الصفحة
         headers: { apikey: ONLINE.supabaseKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_key: key, ...args }),
       });
