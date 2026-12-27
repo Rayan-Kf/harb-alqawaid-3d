@@ -178,7 +178,7 @@
             <div class="line"><input id="new-name" maxlength="16" autocomplete="off" spellcheck="false" /><button class="btn primary">سوّ حساب</button></div>
             <p class="error" role="alert"></p>
           </form>
-          <details><summary>عندي حساب من قبل</summary>
+          <details id="have-account"><summary>عندي حساب من قبل</summary>
             <form id="login-form">
               <label for="login-code">رمز حسابك</label>
               <div class="line"><input id="login-code" class="code-input" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…" /><button class="btn">ادخل</button></div>
@@ -399,6 +399,27 @@
   <div id="countdown" class="hidden"></div>
 
   <!-- النتيجة -->
+  <div id="ask-name" class="pop-card hidden" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div>
+      <div id="ask-ranks" aria-hidden="true"></div>
+      <h2 id="ask-title">اكتب اسمك واحفظ نقاطك</h2>
+      <p>كل فوز يقرّبك من رتبة فريق أول، ويطلع اسمك في ترتيب اللاعبين. بدون إيميل ولا كلمة سر.</p>
+      <form class="join-form">
+        <div class="line"><input id="new-name-3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="اسمك في اللعبة" aria-label="اسمك في اللعبة" /><button class="btn primary">احفظ</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+      <p class="ask-code">عندك حساب في جهاز ثاني؟ رمزه هناك في <b>الإعدادات</b>، ثم <b>حسابي</b>. ادخل به هنا وكمّل بنفس الحساب.</p>
+      <div class="line ask-foot"><button id="ask-have" class="btn">عندي حساب</button><button id="ask-later" class="btn">بعدين</button></div>
+    </div>
+  </div>
+  <div id="seat" class="pop-card hidden" role="alertdialog" aria-modal="true" aria-labelledby="seat-title" aria-describedby="seat-text">
+    <div>
+      <h2 id="seat-title"></h2>
+      <p id="seat-text">ممنوع جهازين يلعبون بنفس الحساب في نفس الوقت. خلّص الجولة هناك أول، أو أوقفها والعب من هنا. حسابك ما يطلع من أي جهاز.</p>
+      <button id="seat-ok" class="btn primary">رجوع</button>
+      <button id="seat-force" class="btn">أوقف الجولة هناك والعب هنا</button>
+    </div>
+  </div>
   <div id="result" class="screen hidden">
     <div class="result-card">
       <h1 id="result-title"></h1>
