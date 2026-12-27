@@ -91,7 +91,7 @@ const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
+const KIND_NAME = { MISSILE: 'صاروخ بالستي', DRONE: 'مسيّرة', JET: 'طائرة', BOMB: 'قنبلة' };
 // شكل كل تهديد على الرادار من فوق، ومقدمته لفوق
 const BLIPS = {
   MISSILE: new Path2D('M0-19C3-15 4-11 4-6V8L10 16V19L4 16V19H-4V16L-10 19V16L-4 8V-6C-4-11-3-15 0-19Z'),
@@ -100,7 +100,7 @@ const BLIPS = {
 };
 // لون كل نوع: على الرادار وفي قائمة التهديدات. قبل تطوير الرادار ما ينعرف النوع، فلونه رمادي
 const THREAT = { MISSILE: '#ff5040', DRONE: '#ffd23f', JET: '#d48cff' }, UNKNOWN = '#cfd8d2';
-const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طيارة', BOMB: 'قنبلة' };
+const KIND_SHORT = { MISSILE: 'صاروخ', DRONE: 'مسيّرة', JET: 'طائرة', BOMB: 'قنبلة' };
 const UPG = {
   RADAR: { name: 'الرادار' },
   BATTERY_CAPACITY: { name: 'صواريخ اعتراض أكثر' },
@@ -143,9 +143,9 @@ export class HUD {
       wrap.appendChild(el);
       this.wEls[kind] = el;
     }
-    // الطيارة: سطر واحد يتغير زره حسب حالة المطار
+    // الطائرة: سطر واحد يتغير زره حسب حالة المطار
     const jet = h('div', 'weapon jet');
-    jet.innerHTML = `<div class="j-info"><span class="j-name">${ICONS.jet} طيارة حربية</span><span class="j-state"></span></div><button class="btn"></button>`;
+    jet.innerHTML = `<div class="j-info"><span class="j-name">${ICONS.jet} طائرة حربية</span><span class="j-state"></span></div><button class="btn"></button>`;
     jet.querySelector('button').onclick = (e) => {
       const a = this.S.sides.player.air;
       if (this.S.rushInfo('player', 'air')) { e.stopPropagation(); this.openRush('air', e.currentTarget); }
@@ -306,7 +306,7 @@ export class HUD {
       if (wait > 0) on = false;
     } else if (rush && !rush.rushed) { state = `${doing} ${Math.ceil(rush.left)}ث`; price = rush.price; label = `سرّع ${price}⚡`; }
     else if (rush) { state = `${doing} ${Math.ceil(rush.left)}ث، مسرّع`; label = 'إطلاق'; on = false; }
-    else if (a.jet === 'lost') { price = A.NEW_JET; state = 'الطيارة سقطت'; label = `اشترِ بدالها ${price}⚡`; }
+    else if (a.jet === 'lost') { price = A.NEW_JET; state = 'الطائرة سقطت'; label = `اشترِ بدالها ${price}⚡`; }
     else {
       price = A.SORTIE; label = `إطلاق ${price}⚡`; fire = true;
       const left = Math.ceil(a.left);
@@ -662,7 +662,7 @@ export class HUD {
     const info = S.radarInfo('player');
     this.radarHit = [];
     const t = performance.now() / 1000;
-    // فيه طيارة جاية؟ نرسم المدى اللي يوصلها منه الدفاع
+    // فيه طائرة جاية؟ نرسم المدى اللي يوصلها منه الدفاع
     if (info >= 1 && S.threatsFor('player').some((p) => p.kind === 'JET')) { ctx.setLineDash([3, 5]); ctx.globalAlpha = 0.6; ctx.strokeStyle = THREAT.JET; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, S.jetRange('player') * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     for (const p of S.threatsFor('player')) {
       const s = toScreen(p.pos);

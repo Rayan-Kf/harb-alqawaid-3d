@@ -13,22 +13,22 @@ export function reportImpact(e, H, audio, U, S) {
   const pn = e.ptype ? TYPE_INFO[e.ptype].name : '';
   if (mine) {
     switch (e.result) {
-      case 'platform': H.report(`💥 إصابة مباشرة! دمّرت ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); audio.cash(); break;
-      case 'platform_damaged': H.report(`🔥 أصبت ${pn} للعدو وتضررت`, 'good'); break;
-      case 'air': H.report(`💥 دمّرت مطار العدو${e.jetLost ? ' والطيارة اللي فيه' : ''} (+${R.AIR.BOUNTY}⚡)`, 'good'); audio.cash(); break;
-      case 'air_damaged': H.report('🔥 أصبت مطار العدو وتضرر', 'good'); break;
-      case 'tent_empty': H.report(`💥 دمّرت ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
+      case 'platform': H.report(`💥 إصابة مباشرة! تم تدمير ${pn} للعدو (+${TYPE_INFO[e.ptype].bounty}⚡)`, 'good'); audio.cash(); break;
+      case 'platform_damaged': H.report(`🔥 تمت إصابة ${pn} للعدو وتضررت`, 'good'); break;
+      case 'air': H.report(`💥 تم تدمير مطار العدو${e.jetLost ? ' والطائرة اللي فيه' : ''} (+${R.AIR.BOUNTY}⚡)`, 'good'); audio.cash(); break;
+      case 'air_damaged': H.report('🔥 تمت إصابة مطار العدو وتضرر', 'good'); break;
+      case 'tent_empty': H.report(`💥 تم تدمير ${tn}، وطلعت فاضية (+${R.BOUNTY.EMPTY_TENT}⚡)`, 'good'); break;
       case 'tent_survived': H.report(`🛡 ${tn} صمدت! شكلها محصّنة`, 'warn'); break;
-      case 'general': H.report(`🎯 أصبت خيمة ${esc(U.foeTitle())}!`, 'good'); break;
+      case 'general': H.report(`🎯 تمت إصابة خيمة ${esc(U.foeTitle())}!`, 'good'); break;
       case 'ruins': H.report('الهدف كان مدمّر من قبل', 'info'); break;
     }
   } else {
     switch (e.result) {
-      case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); if (e.ptype === 'RADAR' && !S.hasRadar('player')) H.report('📡 طفى الرادار! شف السما، واضغط على شاشته الخضراء قدّام الهدف عشان تصيده', 'warn'); break;
+      case 'platform': H.report(`💥 انضربت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); if (e.ptype === 'RADAR' && !S.hasRadar('player')) H.report('📡 تم استهداف رادارنا! شف السما، واضغط على شاشته الخضراء قدّام الهدف عشان تصيده', 'warn'); break;
       case 'platform_damaged': H.report(`🔥 تضررت ${pn} حقتنا في الخانة ${e.slot + 1}`, 'bad'); break;
-      case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' وراحت الطيارة معه' : ''}`, 'bad'); break;
+      case 'air': H.report(`💥 تدمّر مطارنا${e.jetLost ? ' والطائرة بداخله' : ''}`, 'bad'); break;
       case 'air_damaged': H.report('🔥 تضرر مطارنا', 'bad'); break;
-      case 'tent_empty': H.report(`💥 انهدت ${tn}، الحمدلله مو خيمتك`, 'bad'); break;
+      case 'tent_empty': H.report(`💥 انهدت ${tn}، ولكن بحمد الله لم يتضرر أحد`, 'bad'); break;
       case 'tent_survived': H.report(`🛡 ${tn} صمدت بفضل التحصين`, 'warn'); break;
       case 'general': H.report('☠ انضربت خيمتك!', 'bad'); break;
     }
@@ -40,5 +40,5 @@ export function reportImpact(e, H, audio, U, S) {
 export function reportMiss(e, H, quiet) {
   const i = e.itc; if (!i || i.owner !== 'player') return;
   if (i.spot && !i.targetId) { H.report(i.near ? '❌ قريبة! عدّل شوي' : '❌ انفجر وما حوله هدف', 'warn'); return; }
-  if (e.proj && e.proj.state === 'flying' && !quiet()) H.report('❌ صاروخ الاعتراض أخطأ، التهديد مكمّل', 'warn');
+  if (e.proj && e.proj.state === 'flying' && !quiet()) H.report('❌ صاروخ الاعتراض أخطأ، ما زال هناك تهديد!', 'warn');
 }

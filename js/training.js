@@ -80,9 +80,9 @@ function lessons(t) {
       done: () => t.saw((e) => e.type === 'build_start' && e.side === 'player') || !me().slots.some((s) => s.status === 'empty'),
       text: `اضغط خانة فاضية واختر. تاخذ ${R.BUILD_SECONDS} ثانية، وإذا مستعجل اضغطها وهي تنبني وادفع مرة ثانية فتصير أسرع ${R.RUSH} مرات.` },
 
-    { part: 'الطيران', brief: 'منه تطلع طيارتك القاذفة. اضغط «بناء».', title: 'بناء المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
-      done: () => me().air.status !== 'none', text: `ينفتح بعد أول دقيقة في الجولة، وينبني في ${R.AIR.BUILD} ثانية ومعه طيارة. هنا نخلّصه لك على طول.` },
-    { part: 'الطيران', brief: 'قنبلتها تهد أي خيمة. اضغط «إطلاق» واختر خيمة.', title: 'أطلق الطيارة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed), hold: 1500, tick: () => t.ride(), watch: 'شف طيارتك وهي رايحة تقصف',
+    { part: 'الطيران', brief: 'منه تطلع طائرتك القاذفة. اضغط «بناء».', title: 'بناء المطار', tab: 'attack', need: R.AIR.PRICE, glow: () => q('.weapon.jet .btn'), init: () => { S().time = Math.max(S().time, R.AIR.OPEN_AT + 1); },
+      done: () => me().air.status !== 'none', text: `ينفتح بعد أول دقيقة في الجولة، وينبني في ${R.AIR.BUILD} ثانية ومعه طائرة. هنا نخلّصه لك على طول.` },
+    { part: 'الطيران', brief: 'قنبلتها تهد أي خيمة. اضغط «إطلاق» واختر خيمة.', title: 'أطلق الطائرة', need: R.AIR.SORTIE, ...fire('JET', () => q('.weapon.jet .btn'), (x) => x.kind === 'tent' && !foe().tents[x.index].destroyed), hold: 1500, tick: () => t.ride(), watch: 'شف طائرتك وهي رايحة تقصف',
       text: `قنبلتها تهد أي خيمة حتى لو محصّنة. اختر خيمة من خيام العدو. وبعد كل طلعة تتجهز ${R.AIR.PREP} ثانية.` },
 
     { part: 'الفوز', brief: 'فلوسك تزيد لحالها. وإذا خلص الوقت يفوز اللي معنوياته أعلى.', title: 'الفلوس والمعنويات', glow: () => q('.money, .morale .ours, .morale .theirs'), next: true,
@@ -239,7 +239,7 @@ export class Training {
     return best;
   }
 
-  // لو تخطى خطوة المطار أو رجع بعد الطلعة، تكون الطيارة جاهزة
+  // لو تخطى خطوة المطار أو رجع بعد الطلعة، تكون الطائرة جاهزة
   jetReady() { const a = this.game.state.sides.player.air; if (a.jet === 'flying' && a.status === 'active') return; Object.assign(a, { status: 'active', hp: R.AIR.HP, buildLeft: 0, jet: 'ready', left: 0, rushed: false }); }
 
   // ---------- عدو الدرس ----------
@@ -257,7 +257,7 @@ export class Training {
     this.game.speed = this.threat() && !this.okAt ? 0 : coming && !this.threat() && !S.projectiles.some((p) => p.engaged) ? 1.6 : 1;
     if (!coming && !this.okAt && !S.interceptors.some((i) => !i.done)) { this.missed = true; this.raid(); }
   }
-  // الكاميرا تركب مع طيارته من أول ما تقلع لين تقصف
+  // الكاميرا تركب مع طائرته من أول ما تقلع لين تقصف
   ride() {
     const g = this.game; if (!this.okAt) return;
     const jet = g.state.projectiles.find((p) => p.owner === 'player' && p.kind === 'JET' && p.state === 'flying');

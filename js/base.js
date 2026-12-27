@@ -10,7 +10,7 @@ import { setLook } from './clear.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
 // القسم الثالث: التبويب اللي يجمع أكثر من نوع
-export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطيارات'], ['air', 'المطار'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان']];
+export const KINDS = [['wall', 'السور'], ['tent', 'المقر'], ['ad', 'الدفاع الجوي', 'الأسلحة'], ['rd', 'الرادار', 'الأسلحة'], ['dp', 'المسيّرات', 'الأسلحة'], ['ml', 'الصواريخ', 'الأسلحة'], ['jet', 'الطائرات'], ['air', 'المطار'], ['mark', 'المرافق'], ['floor', 'الأرضية'], ['paint', 'الدهان']];
 export const ITEMS = [
   { id: 'wall0', kind: 'wall', name: 'أكياس رمل', price: 0 },
   { id: 'wall1', kind: 'wall', name: 'سواتر ميدانية', price: 2500 },
@@ -47,7 +47,7 @@ export const ITEMS = [
   { id: 'ml1', kind: 'ml', name: 'الجيل الجديد', price: 2500 },
   { id: 'ml2', kind: 'ml', name: 'شاحنة ثقيلة', price: 5000 },
   { id: 'ml3', kind: 'ml', name: 'مجنزرة مصفّحة', price: 8000 },
-  { id: 'jet0', kind: 'jet', name: 'الطيارة الأساسية', price: 0 },
+  { id: 'jet0', kind: 'jet', name: 'الطائرة الأساسية', price: 0 },
   { id: 'jet1', kind: 'jet', name: 'إف-15', price: 10000 },
   { id: 'jet3', kind: 'jet', name: 'تايفون', price: 13000 },
   { id: 'jet2', kind: 'jet', name: 'إف-35', price: 17000 },

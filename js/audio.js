@@ -1,10 +1,10 @@
 // أصوات مولّدة بالكود: صدى وادي، وتأخير حسب المسافة، واتجاه يمين ويسار. ما فيه صوت خلفية، عشان الأسلحة تبان.
-import { warm, sound, gen } from './sounds.js';
+import { warm, sound, gen, want, prepare } from './sounds.js';
 
 // قوة كل نوع
 const G_MISSILE = 1.5, G_JET = 1.5, G_DRONE = 0.9, G_AD = 1.4, G_HIT = 1.7, G_AIR = 0.9, G_PASS = 1.5;
 const LAUNCH = { MISSILE: ['ml', 'MISSILE_LAUNCHER'], DRONE: ['dp', 'DRONE_PAD'], JET: ['jet', 'JET'] };
-// نغمة كل طيارة وهي تقرب، وقوة صوتها: الشبحية أهدى وأغلظ
+// نغمة كل طائرة وهي تقرب، وقوة صوتها: الشبحية أهدى وأغلظ
 const JET_TONE = [1, 0.86, 0.74, 1.22, 0.94, 0.6], JET_LOUD = [1, 1.05, 1.1, 1, 1.15, 0.55];
 
 export class TacticalAudio {
@@ -98,6 +98,14 @@ export class TacticalAudio {
     s.buffer = buf; s.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.value = gain;
     s.connect(g); g.connect(out); s.start(); return true;
   }
+  // المتجر: صوت الشي اللي ضغطته. الجديد يوقف اللي قبله، وdelay بعد كم ثانية يبدأ
+  async preview(id, { gain = 1.3, rate = 1, delay = 0, over = false } = {}) {
+    this.unlock(); if (!this.ctx || !id) return; const turn = over ? this.turn : (this.hush(), this.turn), t0 = performance.now(), buf = await want(this.ctx, id), late = (performance.now() - t0) / 1000;
+    if (turn !== this.turn || late > 6) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(this.sfx); const skip = over ? Math.max(0, late - delay) : 0;
+    if (skip < buf.duration) s.start(c.currentTime + Math.max(0, delay - late), skip); (this.heard ||= []).push([s, g]); s.onended = () => { g.disconnect(); this.heard = this.heard.filter((x) => x[0] !== s); };
+  }
+  hush() { this.turn = (this.turn || 0) + 1; for (const [s, g] of this.heard || []) { g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06); s.stop(this.ctx.currentTime + 0.4); } }
+  ready(ids) { if (this.ctx) prepare(this.ctx, ids); }
   // إطلاق أي سلاح بصوته: النوع، والبعد، وصاحبه
   launch(kind, dist, side = 'player') {
     const [k, what] = LAUNCH[kind], n = gen(side, what);
@@ -118,7 +126,7 @@ export class TacticalAudio {
   // من داخل الخيمة: صفير الصاروخ يقرب ويعلى، ثم الانفجار فوق راسك، وبعده طنين ونبض يبطى لين يوقف
   incoming(sec, kind) {
     if (!this.ctx) return;
-    // مسيّرة: طنين مروحة يعلى. طيارة: هدير يمر من فوقك ثم صفير قنبلة
+    // مسيّرة: طنين مروحة يعلى. طائرة: هدير يمر من فوقك ثم صفير قنبلة
     if (kind === 'DRONE') { for (const [m, g] of [[1, 0.34], [1.02, 0.28], [2, 0.16], [0.5, 0.2]]) this.tone({ freq: 92 * m, freqEnd: 178 * m, dur: sec + 0.05, type: 'sawtooth', gain: g, attack: sec * 0.92 }); this.noiseBurst({ dur: sec + 0.05, freq: 900, freqEnd: 2400, type: 'bandpass', q: 1.2, gain: 0.25, attack: sec * 0.9, out: this.sfx }); return; }
     if (kind === 'BOMB') { this.jetPass(0.05, 'enemy'); setTimeout(() => this.ctx && this.tone({ freq: 1750, freqEnd: 620, dur: 0.8, type: 'sine', gain: 0.16, attack: 0.3 }), Math.max(0, sec - 0.75) * 1000); return; }
     this.tone({ freq: 1500, freqEnd: 420, dur: sec + 0.05, type: 'sawtooth', gain: 0.1, attack: sec * 0.9 });
@@ -177,7 +185,7 @@ export class TacticalAudio {
     this.roar(out, 5.2, 1.1, 1000);
     this.noiseBurst({ dur: 5.6, freq: 1500, freqEnd: 420, type: 'bandpass', q: 0.8, gain: 1, attack: 0.3, hold: 1.8, out });
   }
-  // إقلاع الطيارة: توربين يعلى، ثم الحارق الخلفي
+  // إقلاع الطائرة: توربين يعلى، ثم الحارق الخلفي
   launchJet(dist = 0.2) {
     const out = this.place(dist, 0.7); if (!out) return;
     for (const m of [1, 1.5]) this.tone({ freq: 340 * m, freqEnd: 1650 * m, dur: 2.8, type: 'sawtooth', gain: 0.07, attack: 0.9, hold: 0.9, out });
