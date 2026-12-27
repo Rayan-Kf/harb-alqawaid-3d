@@ -1,0 +1,24 @@
+/* الواجهة الإنجليزية: Russo One للعناوين الكبيرة و Rajdhani للباقي، من اليسار لليمين. الأسماء العربية تطلع بالخط العربي */
+@font-face { font-family: 'Russo One'; src: url('https://cdn.jsdelivr.net/npm/@fontsource/russo-one@6.0.0/files/russo-one-latin-400-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+2010-2026; }
+@font-face { font-family: 'Rajdhani'; src: url('https://cdn.jsdelivr.net/npm/@fontsource/rajdhani@6.0.0/files/rajdhani-latin-500-normal.woff2') format('woff2'); font-weight: 100 500; font-display: swap; unicode-range: U+0000-00FF, U+2010-2026; }
+@font-face { font-family: 'Rajdhani'; src: url('https://cdn.jsdelivr.net/npm/@fontsource/rajdhani@6.0.0/files/rajdhani-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+0000-00FF, U+2010-2026; }
+@font-face { font-family: 'Rajdhani'; src: url('https://cdn.jsdelivr.net/npm/@fontsource/rajdhani@6.0.0/files/rajdhani-latin-700-normal.woff2') format('woff2'); font-weight: 700 900; font-display: swap; unicode-range: U+0000-00FF, U+2010-2026; }
+[lang="en"] { --font: Rajdhani, 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', Arial, sans-serif; --title: Rajdhani, Changa, var(--font); --big: 'Russo One', Changa, var(--font); }
+[lang="en"] body, [lang="en"] .btn, [lang="en"] button { font-weight: 600; }
+[lang="en"] #home h1, [lang="en"] #hello h1, [lang="en"] #brand b, [lang="en"] .play.main b, [lang="en"] #result h2, [lang="en"] .v-title h2, [lang="en"] .versus strong, [lang="en"] .px-text h2 { font-family: var(--big); font-weight: 400; }
+[lang="en"] #home-nav button, [lang="en"] .play b, [lang="en"] .tile-name { letter-spacing: .015em; }
+[lang="en"] #home-nav button { font-size: 19px; font-weight: 700; } [lang="en"] #home-nav .with-ic .ic { display: none; } [lang="en"] #brand small { display: none; } [lang="en"] #brand b { font-size: 21px; text-transform: uppercase; letter-spacing: .04em; }
+[lang="en"] #home h1, [lang="en"] #hello h1 { text-transform: uppercase; letter-spacing: .012em; }
+[lang="en"] #home h1 { font-size: clamp(54px, 5vw, 78px); line-height: 1; } [lang="en"] .play b { font-size: 21px; font-weight: 700; } [lang="en"] .play.main b { font-size: 27px; }
+[lang="en"] .hero-text { margin-inline-start: auto; }
+[lang="en"] .tile .tile-text b, [lang="en"] #home .missions h2, [lang="en"] .board-head b { font-size: 25px; line-height: 1.15; letter-spacing: .01em; }
+[lang="en"] .tile > i { left: auto; right: 0; -webkit-mask-image: linear-gradient(to left, #000 40%, rgba(0, 0, 0, .6) 66%, rgba(0, 0, 0, .18) 86%, transparent); mask-image: linear-gradient(to left, #000 40%, rgba(0, 0, 0, .6) 66%, rgba(0, 0, 0, .18) 86%, transparent); }
+@media (max-width: 700px) { [lang="en"] #home h1 { font-size: clamp(46px, 14vw, 62px); } [lang="en"] #home-nav button { font-size: 15.5px; } }
+/* الجوال بالعرض: عمود يمين فيه الأزرار وتحتها الأشكال بنفس العرض، والرتبة يسار */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 560px) {
+  [lang="en"] #home { --col: min(330px, 44%); } [lang="en"] #home-nav button { font-size: 17.5px; padding-inline: 11px; } [lang="en"] .hero-text { width: var(--col); gap: 8px; } [lang="en"] #home h1 { font-size: clamp(32px, 11.3vh, 46px); line-height: 1; text-align: center; }
+  [lang="en"] .play b { font-size: 19px; } [lang="en"] .play.main b { font-size: 22px; }
+  [lang="en"] .tiles { grid-template-columns: minmax(190px, 270px) 1fr var(--col); } [lang="en"] .tiles > .rank-tile { grid-column: 1 !important; grid-row: 1; justify-content: flex-start; } [lang="en"] .tiles > .missions, [lang="en"] .tiles > .board-tile, [lang="en"] .tiles > .base-tile { grid-column: 3 !important; grid-row: 1; width: calc((100% - 16px) / 3); padding-inline: 4px; } [lang="en"] .tiles > .board-tile { justify-self: center; } [lang="en"] .tiles > .base-tile { justify-self: end; }
+  [lang="en"] .tile .tile-text b { font-size: 22px; } [lang="en"] .tile-name { font-size: clamp(15px, 4.300vh, 17px); letter-spacing: .02em; }
+}
+[lang="en"] #minutes-val { direction: ltr; }
