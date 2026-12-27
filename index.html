@@ -12,9 +12,20 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <script>
+    // لغة اللاعب: اختياره، وإلا لغة جهازه. الإنجليزي ينخفي لحظة لين يوصل القاموس
+    (() => {
+      let l = null; try { l = localStorage.getItem('7rb.lang'); } catch { /* بدون تخزين */ }
+      if (!l) l = (navigator.languages || [navigator.language || 'ar']).some((x) => /^ar/i.test(x)) ? 'ar' : 'en';
+      if (l !== 'en') return;
+      const h = document.documentElement; h.lang = 'en'; h.dir = 'ltr'; document.querySelector('link[rel="manifest"]').href = 'manifest-en.json'; h.classList.add('wait'); setTimeout(() => h.classList.remove('wait'), 4000);
+    })();
+  </script>
+  <style>.wait body { visibility: hidden; }</style>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/home.css" />
   <link rel="stylesheet" href="css/phone.css" />
+  <link rel="stylesheet" href="css/en.css" />
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -242,6 +253,8 @@
       </section>
       <section class="view sheet" data-is="screen">
         <h2>الشاشة والقوائم</h2>
+        <h3>اللغة</h3>
+        <div class="seg lang-pick"><button data-lang="ar" lang="ar">العربية</button><button data-lang="en" lang="en">English</button></div>
         <h3>حجم القوائم داخل اللعبة</h3>
         <div class="line"><span class="ui-size"><button class="btn small ui-minus" aria-label="صغّر القوائم">−</button><b class="ui-val">100%</b><button class="btn small ui-plus" aria-label="كبّر القوائم">+</button></span></div>
         <h3>هزة الشاشة</h3>
@@ -463,6 +476,7 @@
     }
   }
   </script>
+  <script type="module">import { startLang } from './js/i18n.js'; startLang();</script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
