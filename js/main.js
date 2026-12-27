@@ -967,7 +967,7 @@ class Game {
     const S = this.state;
     const blink = Math.floor(this.t * 2.5) % 2 === 0;
     if (m.kind === 'RADAR') {
-      m.parts.head.rotation.y += dt * 1.6;
+      m.parts.head.rotation.y += dt * (m.parts.rate || 1.6);
       m.parts.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
     } else if (m.kind === 'AIR_DEFENSE') {
       const threats = S.projectiles.filter((p) => p.owner !== side && p.state === 'flying' && p.detected);
@@ -990,8 +990,9 @@ class Game {
       const kind = m.kind === 'MISSILE_LAUNCHER' ? 'MISSILE' : 'DRONE';
       const mag = S.sides[side].mags[kind];
       const ready = s.cooldown <= 0 && mag.ammo > 0 && mag.restockLeft <= 0;
-      const want = ready ? (kind === 'MISSILE' ? 0.95 : 0.28) : 0.08;
+      const want = ready ? (kind === 'MISSILE' ? m.parts.up || 0.95 : 0.28) : 0.08;
       m.parts.pivot.rotation.x += (want - m.parts.pivot.rotation.x) * Math.min(1, dt * 2.5);
+      m.parts.doors?.((m.parts.pivot.rotation.x - 0.08) * 6);
       const ammoVis = kind === 'MISSILE' ? m.parts.missile : m.parts.drone;
       ammoVis.visible = ready || (s.cooldown < 1.5 && mag.ammo > 0 && mag.restockLeft <= 0);
       m.parts.lamp.material.emissive.setHex(ready ? 0x40ff70 : mag.restockLeft > 0 ? 0xffa020 : 0xff4030);

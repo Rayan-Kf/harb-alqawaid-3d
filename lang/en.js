@@ -879,6 +879,7 @@ export const EN = {
   "+{} نقطة": "+{} points",
   "بدون نقاط، لأن الجولة أقل من 30 ثانية": "No points, the match was under 30 seconds",
   "بدون نقاط هالمرة": "No points this time",
+  "رادار باتريوت": "Patriot radar", "رادار ثاد": "THAAD radar", "رادار إس-400": "S-400 radar", "نيبو": "Nebo-M", "سكود": "Scud", "هيمارس": "HIMARS", "إسكندر": "Iskander", "دي إف-21": "DF-21",
   "تخطَّ": "Skip",
   "صوّتوا على الخريطة": "Vote for the map",
   "ننتظر خصمك": "Waiting for your opponent",

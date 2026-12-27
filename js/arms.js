@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder, piece as raw, truck, wheel, moving, jacks, lamp, makeDroneMesh } from './models.js';
 import { materials } from './textures.js';
 import { SAMS } from './sams.js';
+import { RADARS, TELS } from './heavy.js';
 
 // شاحنة ثقيلة: أعرض وأطول، بكابينة مصفّحة وكفرات كبيرة
 function rig(b, M, P, { front: f, rear, axles }) {
@@ -66,4 +67,4 @@ function drones(k, team) {
   pivot.rotation.x = 0.28; g.add(pivot); const l = lamp(0x40ff70, 1.1, 3.3, -4.2); g.add(l); return { group: g, parts: { pivot, drone, lamp: l, rack }, kind: 'DRONE_PAD' };
 }
 let level = 0; export const useRide = (gen) => { level = gen; ride = RIDE[gen] || truck; tag = `g${gen}-`; };
-export const ARMS = { MISSILE_LAUNCHER: launcher, AIR_DEFENSE: (k) => (SAMS[level] || defense)(k), RADAR: radar, DRONE_PAD: drones };
+export const ARMS = { MISSILE_LAUNCHER: (k, team) => (TELS[level] || launcher)(k, team), AIR_DEFENSE: (k) => (SAMS[level] || defense)(k), RADAR: (k) => (RADARS[level] || radar)(k), DRONE_PAD: drones };

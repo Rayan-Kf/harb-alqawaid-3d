@@ -114,9 +114,11 @@ export function spotOf(kind, w, h) {
   const s = SHOTS.all, c = new THREE.PerspectiveCamera(s.fov * (w / h < 1.5 ? 1.16 : 1), w / h, 0.5, 3000); c.position.set(...s.cam); c.lookAt(...s.at); c.updateMatrixWorld();
   const p = V(...SHOTS[kind].at).project(c), pct = (v) => Math.min(100, Math.max(0, v * 50 + 50)); return [pct(p.x), pct(-p.y)];
 }
+export const HIGH = new Set(['ml4', 'ml6', 'ml7', 'rd6', 'rd7']);
 export function snapBase(game, look, kind, w, h, lift) {
   game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex);
-  const s = SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, lift, build: (root) => (s.build || base)(root, L) }); } finally { L.apply(game.myLook(), hex); }
+  // الصاروخ الواقف والصارية العالية: نبعد ونرفع اللقطة عشان ما ينقص راسها
+  const high = HIGH.has(look[kind]), s = high ? { ...SHOTS[kind], fov: 56, at: [SHOTS[kind].at[0], 5.7, SHOTS[kind].at[2]] } : SHOTS[kind], tall = w / h < 1.5 ? 1.16 : 1; try { return shoot(game, { ...s, fov: s.fov * tall, w, h, lift, build: (root) => (s.build || base)(root, L) }); } finally { L.apply(game.myLook(), hex); }
 }
 
 const urls = {};
