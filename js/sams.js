@@ -10,9 +10,9 @@ const caps = () => get('caps', () => ({ on: std({ color: 0xa59a80, roughness: 0.
 function round(g, x, y, z) { const { on, off } = caps(); g.position.set(x, y, z); g.userData = { on, off }; let m = on; Object.defineProperty(g, 'material', { get: () => m, set(v) { m = v; g.visible = v === on; } }); return g; }
 // ثمان خانات عداد، وكل صاروخ ياخذ كم خانة
 const slots = (list) => { const { on, off } = caps(), step = 8 / list.length, out = Array.from({ length: 8 }, () => { const o = none(); o.material = on; o.userData = { on, off }; return o; }); list.forEach((o, i) => { out[Math.floor(i * step)] = o; }); return out; };
-const slab = (pts, w, dx = 0) => { const s = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2).translate(dx, 0, 0); };
+export const slab = (pts, w, dx = 0) => { const s = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2).translate(dx, 0, 0); };
 const fin = (b, m, r, z, a, [c0, c1, span, sweep], x = 0, y = 0) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(span, sweep); s.lineTo(span, sweep + c1); s.lineTo(0, c0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }).translate(r, 0, -0.018).rotateX(Math.PI / 2); g.rotateZ(a); b.add(g, m, { x, y, z }); };
-function outrigger(b, M, zs, w = 1.6) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.95, 0.2, 0.26, M.paintDark, s * w, 1.12, z); moving(b, 'leg', {}, () => { b.cyl(0.1, 0.1, 1.05, M.steel, s * (w + 0.42), 0.62, z, { seg: 10 }); b.cyl(0.34, 0.42, 0.1, M.steel, s * (w + 0.42), 0.06, z); }); } }
+export function outrigger(b, M, zs, w = 1.6) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.95, 0.2, 0.26, M.paintDark, s * w, 1.12, z); moving(b, 'leg', {}, () => { b.cyl(0.1, 0.1, 1.05, M.steel, s * (w + 0.42), 0.62, z, { seg: 10 }); b.cyl(0.34, 0.42, 0.1, M.steel, s * (w + 0.42), 0.06, z); }); } }
 
 // ---------- سام-6: مجنزرة واطية وعليها ثلاث صواريخ جنب بعض ----------
 function sam6(k) {
@@ -41,7 +41,7 @@ function sam6(k) {
 }
 
 // كابينة شاحنة أمريكية: وجه مسطّح وزجاجتين، والمحرك وراها
-function hemtt(b, M, P, f, w = 2.9) {
+export function hemtt(b, M, P, f, w = 2.9) {
   b.add(slab([[f + 0.12, 1.2], [f, 1.75], [f + 0.02, 2.35], [f + 0.26, 3.32], [f + 0.4, 3.42], [f + 1.95, 3.42], [f + 2.0, 3.3], [f + 2.0, 1.2]], w), P); b.box(w - 0.1, 0.1, 1.7, P, 0, 3.47, f + 1.15);
   for (const s of [-1, 1]) { b.box(w * 0.43, 0.8, 0.07, M.glass, s * w * 0.232, 2.86, f + 0.08, { rx: 0.245, r: 0.03 }); b.box(0.07, 0.72, 1.0, M.glass, s * (w / 2 + 0.05), 2.82, f + 1.15, { r: 0.02 }); b.box(0.05, 1.95, 0.04, M.dark, s * (w / 2 + 0.06), 2.25, f + 0.5, { r: 0 }); b.box(0.05, 1.95, 0.04, M.dark, s * (w / 2 + 0.06), 2.25, f + 1.8, { r: 0 }); b.box(0.05, 0.06, 0.24, M.steel, s * (w / 2 + 0.1), 2.15, f + 1.6); b.box(0.13, 0.7, 0.32, M.dark, s * (w / 2 + 0.38), 2.85, f + 0.18); b.box(0.36, 0.05, 0.05, M.steel, s * (w / 2 + 0.2), 3.2, f + 0.2); b.cyl(0.15, 0.15, 0.08, M.lens, s * (w / 2 - 0.42), 1.42, f - 0.17, { axis: 'z' }); b.box(0.5, 0.4, 0.06, M.dark, s * (w / 2 - 0.42), 1.42, f - 0.12, { r: 0.03 }); b.box(0.5, 0.1, 0.5, M.steel, s * (w / 2 - 0.1), 0.95, f + 1.2); b.box(0.18, 0.28, 0.24, M.red, s * 0.6, 0.95, f - 0.42); b.cyl(0.02, 0.03, 2.2, M.dark, s * (w / 2 - 0.2), 4.5, f + 1.7, { seg: 5 }); }
   b.box(w + 0.2, 0.42, 0.34, M.paintDark, 0, 1.02, f - 0.2); for (let i = 0; i < 9; i++) b.box(0.05, 0.42, 0.05, M.dark, -0.72 + i * 0.18, 1.9, f - 0.03, { r: 0 }); b.box(1.6, 0.05, 0.05, M.dark, 0, 2.12, f - 0.03, { r: 0 }); for (let i = -2; i <= 2; i++) b.box(0.16, 0.08, 0.1, M.lens, i * 0.4, 3.5, f + 0.32, { r: 0 }); b.cyl(0.42, 0.42, 0.1, P, 0.6, 3.52, f + 1.25);
@@ -78,12 +78,17 @@ function s400(k) {
     for (const z of [-5.55, -3.35, 0.6, 2.8]) for (const s of [-1, 1]) { wheel(b, M, s * 1.62, z, 0.92, 0.72); b.box(0.92, 0.08, 1.8, P, s * 1.65, 1.98, z); for (const e of [-1, 1]) b.box(0.92, 0.08, 0.5, P, s * 1.65, 1.84, z + e * 1.08, { rx: e * 0.7 }); } for (const s of [-1, 1]) { b.cyl(0.42, 0.42, 1.5, P, s * 1.6, 1.25, -1.4, { axis: 'z', seg: 22 }); for (const z of [-1.9, -0.9]) b.cyl(0.45, 0.45, 0.08, M.dark, s * 1.6, 1.25, z, { axis: 'z', seg: 22 }); }
     // غرفة التحكم بالإطلاق ورا الكابينة
     b.box(3.2, 2.0, 2.6, P, 0, 3.02, -2.5, { r: 0.06 }); for (const s of [-1, 1]) { b.box(0.05, 1.5, 0.85, M.paintDark, s * 1.62, 3.0, -2.2, { r: 0 }); b.box(0.05, 0.4, 0.5, M.dark, s * 1.62, 3.4, -3.3, { r: 0 }); for (const z of [-3.6, -1.35]) b.box(0.06, 2.0, 0.08, M.paintDark, s * 1.61, 3.02, z, { r: 0 }); } b.box(1.1, 0.35, 0.9, M.paintDark, 0.7, 4.18, -2.8); b.cyl(0.06, 0.09, 4.6, M.steel, -1.2, 6.2, -1.6, { seg: 8 }); b.box(0.5, 0.7, 0.24, M.paintDark, -1.2, 8.7, -1.6);
-    b.box(2.6, 0.24, 4.6, P, 0, 1.62, 1.6); for (const s of [-1, 1]) { b.box(0.2, 0.5, 4.2, P, s * 0.62, 1.95, 1.7); b.cyl(0.16, 0.16, 2.5, M.paintDark, s * 0.62, 2.9, 2.3, { rx: 0.62, seg: 12 }); b.cyl(0.1, 0.1, 2.3, M.steel, s * 0.62, 4.5, 3.4, { rx: 0.62, seg: 10 }); } outrigger(b, M, [-0.5, 4.3], 1.6);
+    b.box(2.6, 0.24, 4.6, P, 0, 1.62, 1.6); for (const s of [-1, 1]) { b.box(0.2, 0.5, 4.2, P, s * 0.62, 1.95, 1.7); } outrigger(b, M, [-0.5, 4.3], 1.6);
+  });
+  // الأنابيب ترقد فوق الشاحنة وقت المشي، وتوقف على الأرض إذا وصلت
+  const stand = new THREE.Group(), pack = piece('s400-tubes-' + k, (b) => {
     // الأنابيب الأربع واقفة على الأرض ورا
     const Z = 5.35, R = 0.53, D = 0.57; for (const a of [-1, 1]) for (const c of [-1, 1]) { const X = a * D, z = Z + c * D; b.cyl(R, R, 8.0, P, X, 4.35, z, { seg: 28 }); for (const y of [0.55, 1.1, 2.7, 4.3, 5.9, 7.5, 8.2]) b.cyl(R + 0.045, R + 0.045, 0.13, P, X, y, z, { seg: 28 }); b.cyl(R + 0.02, R + 0.02, 0.1, M.team[k], X, 6.7, z, { seg: 28 }); b.cyl(R * 0.7, R * 0.7, 0.25, M.dark, X, 0.28, z, { seg: 20 }); } b.box(2.5, 0.16, 2.5, M.paintDark, 0, 0.1, Z); for (const y of [2.1, 5.2]) { b.box(2.45, 0.26, 0.2, M.paintDark, 0, y, Z - 1.15); for (const s of [-1, 1]) b.box(0.16, 0.26, 2.3, M.paintDark, s * 1.16, y, Z); } b.box(0.3, 6.0, 0.22, M.paintDark, 0, 3.7, Z - 1.18);
-  });
-  const { on, off } = caps(), geo = get('s400Cap', () => new THREE.SphereGeometry(0.53, 26, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.42, 1)), lids = [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([a, c]) => { const t = new THREE.Mesh(geo, on); t.position.set(a * 0.57, 8.34, 5.35 + c * 0.57); t.userData = { on, off }; g.add(t); return t; });
-  const l = lamp(0x40ff70, 0.9, 3.4, -5.3); g.add(l); return { group: g, parts: { turret: none(), elev: none(), tubes: slots(lids), lamp: l }, kind: 'AIR_DEFENSE' };
+  }), rods = piece('s400-rods-' + k, (b) => { for (const s of [-1, 1]) { b.cyl(0.16, 0.16, 2.5, M.paintDark, s * 0.62, 1.2, 0, { seg: 12 }); b.cyl(0.1, 0.1, 2.3, M.steel, s * 0.62, 3.2, 0, { seg: 10 }); } });
+  stand.position.set(0, 2.6, 4.9); pack.position.set(0, -2.6, -4.9); stand.add(pack); rods.position.set(0, 1.9, 1.6); g.add(stand, rods);
+  const deploy = (v) => { stand.rotation.x = -Math.PI / 2 * (1 - v); rods.rotation.x = 0.62 + 0.75 * (1 - v); rods.scale.y = 0.55 + 0.45 * v; }; deploy(1);
+  const { on, off } = caps(), geo = get('s400Cap', () => new THREE.SphereGeometry(0.53, 26, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.42, 1)), lids = [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([a, c]) => { const t = new THREE.Mesh(geo, on); t.position.set(a * 0.57, 8.34 - 2.6, 5.35 + c * 0.57 - 4.9); t.userData = { on, off }; stand.add(t); return t; });
+  const l = lamp(0x40ff70, 0.9, 3.4, -5.3); g.add(l); return { group: g, parts: { turret: none(), elev: none(), tubes: slots(lids), lamp: l, deploy }, kind: 'AIR_DEFENSE' };
 }
 
 // ---------- ثاد: شاحنة بخمس محاور وثمان أنابيب طويلة ----------

@@ -136,6 +136,14 @@ const S = {
   ml1() { const x = rocket(5.2, 85, 230, 2.2, { rise: 0.03, hiss: 0.35 }); return outdoor(hit(x, boom(1.3, 10, 1.3, 0.6, 66), 0, 3.4), 0.34, 1, 1.8); },
   ml2() { const x = rocket(6.6, 34, 75, 2.4, { dist: 85, rise: 0.12, hiss: 0.22 }), r = jetnoise(x.length, 34, 1.2, 3); let e = 0; for (const v of x) e += v * v; e = Math.sqrt(e / x.length) * 0.7; for (let i = 0; i < x.length; i++) x[i] += e * r[i] * ramp(i / SR, [[0, 0], [0.15, 1], [3, 0.8], [6.6, 0]]); return outdoor(hit(x, boom(2.2, 26, 0.8, 1.4, 40), 0, 3.8), 0.42, 1.4, 2.4); },
   ml3() { const x = new Float32Array(len(5.8)); hit(x, clank(260, 0.7), 0, 0.6); hit(x, rocket(5.4, 60, 165, 2, { scream: 0.05, dist: 65, rise: 0.04, hiss: 0.4 }), 0.32); return outdoor(hit(x, boom(1.6, 15, 1.2, 0.8, 55), 0.32, 3.6), 0.36, 1.1, 2); },
+  // سكود: مضخة الوقود تصفّر، ثم اشتعال بطيء وثقيل
+  ml4() { const n = len(6.8), w = tonal(n, (t) => 420 + 1500 * clamp(t / 0.75, 0, 1) ** 1.6, [[1, 1], [2.01, 0.4], [3.2, 0.2]], 0.006, 0.8), x = new Float32Array(n); hit(x, rocket(6.1, 22, 105, 1.7, { dist: 72, rise: 0.55, hiss: 0.34 }), 0.65); for (let i = 0; i < n; i++) { const t = i / SR; x[i] += w[i] * 0.16 * Math.min(1, t / 0.3) * exp(-Math.max(0, t - 0.75) / 0.35); } return outdoor(hit(x, boom(1.9, 19, 0.7, 0.9, 44), 0.7, 2.6), 0.4, 1.3, 2.2); },
+  // هيمارس: صفعة حادة وسريعة
+  ml5() { const x = rocket(4.2, 270, 470, 2.4, { scream: 0.16, dist: 55, rise: 0.012, hiss: 0.5 }); hit(x, clank(300, 0.4), 0, 0.3); return outdoor(hit(x, boom(0.9, 7, 1.9, 0.4, 82), 0.02, 3.9), 0.32, 1, 1.7); },
+  // إسكندر: وقود صلب، فرقعة خشنة وقوية
+  ml6() { const x = rocket(5.4, 105, 205, 2.9, { dist: 68, rise: 0.025, hiss: 0.42 }); return outdoor(hit(x, boom(1.6, 13, 1.6, 0.8, 58), 0, 4), 0.38, 1.15, 2); },
+  // دي إف-21: ينقذف بالغاز، ثم يشتعل فوق
+  ml7() { const x = new Float32Array(len(6.4)), g = lp(noise(len(1.3)), 620); hit(x, rms(arr(g.length, (i, t) => g[i] * exp(-t / 0.13) * Math.min(1, t / 0.01))), 0, 1.1); hit(x, boom(1.2, 24, 0.3, 0.6, 40), 0, 3.2); hit(x, boom(1.8, 17, 1.4, 1, 52), 1.0, 4.2); return outdoor(hit(x, rocket(5.3, 60, 125, 2.7, { dist: 80, rise: 0.02, v0: 14, hiss: 0.3 }), 1.0, 1.1), 0.4, 1.4, 2.3); },
   dp0: () => outdoor(drone(4.6, (t) => 78 + 42 * Math.min(1, t / 1.6), 1.5, 11, 0.4), 0.16, 0.8),
   dp1: () => outdoor(drone(4.4, (t) => 128 + 75 * Math.min(1, t / 1.2), 2, 15, 0.7), 0.16, 0.8),
   dp2: () => outdoor(drone(5, (t) => 52 + 22 * Math.min(1, t / 2), 1, 8, 0.9), 0.2, 0.9),
@@ -158,13 +166,15 @@ JETS.forEach((q, i) => {
 
 // ---------- المتجر: الرادار، والشاحنة وهي توصل، وباقي الأشياء ----------
 const thud = (f, d) => { const n = len(d), a = lp(noise(n), 500), b = bp(noise(n), 900, 4500); return arr(n, (i, t) => Math.sin(TAU * (f * exp(-t * 5) + 26) * t) * exp(-t / 0.13) + 1.6 * a[i] * exp(-t / 0.09) + 0.3 * b[i] * exp(-t / 0.05)); };
-[[96, 0.75, 1], [142, 1.1, 0.7], [68, 0.55, 1.5], [112, 0.8, 1.2]].forEach(([f, turn, weight], i) => { S['rd' + i] = () => { // محرك يلف، وهوا الصحن يمر كل لفة
+[[96, 0.75, 1], [142, 1.1, 0.7], [68, 0.55, 1.5], [112, 0.8, 1.2], [126, 0.5, 0.9], [104, 0.4, 1.1], [82, 0.62, 1.4], [60, 0.36, 1.9]].forEach(([f, turn, weight], i) => { S['rd' + i] = () => { // محرك يلف، وهوا الصحن يمر كل لفة
   const n = len(4.6), up = (t) => ramp(t, [[0, 0.25], [1, 1], [3.6, 1], [4.6, 0.3]]), m = tonal(n, (t) => f * up(t), [[1, 1], [2, 0.7], [3, 0.35], [7.3, 0.22], [14.6, 0.16]], 0.004, 0.3), w = bp(noise(n), 180, 900), g = bp(noise(n), 1400, 3000), x = arr(n, (i2, t) => (m[i2] * 0.34 * up(t) + w[i2] * weight * 2.2 * (0.5 - 0.5 * Math.cos(TAU * turn * t)) ** 3 * up(t) + g[i2] * 0.1 * up(t)) * Math.min(1, t / 0.15));
   hit(x, clank(300 + f, 0.4), 0.02, 0.35); hit(x, thud(80, 0.4), 4.0, 0.7); for (const at of [1.3, 2.5]) hit(x, arr(len(0.35), (k, t) => Math.sin(TAU * (1150 + f) * t) * exp(-t / 0.08)), at, 0.22); return outdoor(x, 0.12, 0.7); }; });
 const engine = (rough, hiss) => () => { const n = len(3), r = (t) => ramp(t, [[0, 74], [1.3, 60], [2.2, 30], [3, 26]]), a = piston(n, r), low = lp(a, 260), tr = rough ? bp(noise(n), 700, 3800) : null; let p = 0; const x = arr(n, (i, t) => { p += r(t) * 0.42 / SR; const v = ramp(t, [[0, 0.5], [1.2, 1], [2.2, 0.75], [3, 0.35]]); return (low[i] * 1.6 + a[i] * 0.35 + (tr && t < 2.2 ? tr[i] * exp(-(p % 1) * 6) * 1.5 : 0)) * v; }); const h = rms(hp(noise(len(0.7)), 2200)); hit(x, arr(h.length, (i, t) => h[i] * Math.min(1, t / 0.02) * exp(-t / 0.16)), 2.1, hiss); return outdoor(hit(x, thud(70, 0.4), 2.25, 0.9), 0.14, 0.7); };
 Object.assign(S, {
   truck: engine(0, 0.8), track: engine(1, 0.25),
   heli() { const n = len(3.6), a = lp(noise(n), 700), w = rms(tonal(n, 2100, [[1, 1], [1.5, 0.4]], 0.003, 1)); let p = 0; return outdoor(arr(n, (i, t) => { p += 17 / SR; const k = p % 1; return (Math.sin(TAU * k * 1.6) * exp(-k * 7) * 1.4 + a[i] * exp(-k * 4) * 2 + w[i] * 0.05) * ramp(t, [[0, 0.1], [1.4, 1], [3.6, 0.15]]); }), 0.2); },
+  // ذراع هيدروليك ترفع
+  hyd() { const n = len(1.9), m = tonal(n, (t) => 150 + 70 * Math.min(1, t / 0.4) + 25 * t, [[1, 1], [2, 0.6], [3, 0.5], [5.02, 0.3], [9, 0.12]], 0.006, 0.6), h = bp(noise(n), 900, 3400); return outdoor(hit(arr(n, (i, t) => (m[i] * 0.4 + h[i] * 0.35) * Math.min(1, t / 0.12) * Math.min(1, (1.75 - t) / 0.15 > 0 ? (1.75 - t) / 0.15 : 0)), clank(260, 0.35), 1.6, 0.5), 0.1, 0.6); },
   // العجلات تلمس المدرج
   touch() { const n = len(1.1), a = tonal(n, (t) => 1250 - 380 * t, [[1, 1], [1.02, 0.8], [2.1, 0.4]], 0.03, 6), h = bp(noise(n), 700, 3500); return outdoor(hit(arr(n, (i, t) => (a[i] * 0.4 + h[i]) * (exp(-t / 0.14) + (t > 0.22 ? 0.7 * exp(-(t - 0.22) / 0.16) : 0)) * Math.min(1, t / 0.01)), thud(65, 0.4), 0, 0.8), 0.15); },
   sack: () => outdoor(hit(hit(new Float32Array(len(0.9)), thud(75, 0.5), 0, 1), thud(95, 0.4), 0.26, 0.6), 0.12),

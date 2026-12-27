@@ -1,7 +1,7 @@
 // عرض الشي الجديد في المتجر: الشاحنة توصل وتوقف وترمي، والطائرة تقلع وتلف وتهبط.
 // ينرسم على صورة المتجر نفسها، ويوقف إذا ضغطت عليه أو طلعت من الصفحة.
 import * as THREE from 'three';
-import { open, base, NOON } from './cover.js';
+import { open, base, NOON, HIGH } from './cover.js';
 import { makePlatform, makeAirfield, makeJet, makeInterceptor, GEN } from './models.js';
 
 const BLUE = 0x3d8bff, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -65,30 +65,35 @@ const f = mv.f, r = mv.r, T = mv.top, P = [[f + 0.8, 0.02], [r - 0.85, 0.02], [r
 
 function gunShow(root, L, id, sound) {
   const kind = id.slice(0, 2), n = +id.slice(2), [type, X] = TYPE[kind], Z = 122; base(root, L, type); const a = makeAirfield(BLUE); a.group.position.set(0, 0, 182); a.parts.jet.userData.bomb.visible = false; root.add(a.group);
-  const p = makePlatform(type, BLUE), g = p.group, P = p.parts, under = undercarriage(g); root.add(g); const ARRIVE = 2.3, FIRE = kind === 'rd' ? 2.7 : 3.9, shell = P.missile || P.drone, rest = P.pivot?.rotation.x, yaw = P.head?.rotation.y || 0, home = shell?.position.clone();
+  const p = makePlatform(type, BLUE), g = p.group, P = p.parts, under = undercarriage(g); root.add(g); const ARRIVE = 2.3, late = P.doors ? 2 : P.up ? 1 : kind === 'rd' ? (P.deploy ? 1.9 : 0) : P.deploy ? 1.5 : kind === 'ad' && n !== 3 ? 0.7 : 0, FIRE = (kind === 'rd' ? 2.7 : 3.9) + late, // كلها توصل مطوية، ثم تنفتح وترتفع
+    unfold = (t) => soft(ARRIVE + 0.2, FIRE - (kind === 'rd' ? 0.1 : 0.4), t), LOW = { 0: 0.1, 4: 0.1, 5: 0.2, 6: -0.3 }[n] ?? 0.1,
+     shell = P.missile || P.drone, rest = P.pivot?.rotation.x, yaw = P.head?.rotation.y || 0, home = shell?.position.clone();
   const aim = P.elev?.parent ? P.elev.rotation.x : null, tubes = (P.tubes || []).filter((t) => t.parent), side = kind === 'ml' || kind === 'dp' ? -1 : 1, look = V(X, 3.6, Z), w = V(), was = V(), dir = V(), shots = [];
   // مجنزرة صوتها غير الشاحنة، وسلاح مجنزر يرمي اثنين
   sound(n === 3 ? 'track' : 'truck', { gain: 0.9 }); sound(id, { delay: FIRE - (kind === 'dp' || id === 'ml3' ? 0.12 : 0), gain: kind === 'rd' ? 0.9 : 1.3 });
+  if (late) sound('hyd', { delay: ARRIVE + 0.15, gain: 0.55 }); if (P.lid) P.lid.home = P.lid.position.clone();
   if (kind === 'ad') for (const at of id === 'ad3' ? [FIRE + 0.08, FIRE + 0.5] : [FIRE]) shots.push({ at, tube: tubes[shots.length * 2 % Math.max(1, tubes.length)] });
   const fly = (s) => (id === 'ad2' ? (s < 1.05 ? 11 * s - 1.5 * s * s : 9.9 + 5 * (s - 1.05) + 75 * (s - 1.05) ** 2) : 10 * s + 42 * s * s);
-  return { end: kind === 'rd' ? 7.6 : 8, dispose: under.dispose, step(t, dt, fx, cam, tall) {
+  return { end: (kind === 'rd' ? 7.6 : 8) + late, dispose: under.dispose, step(t, dt, fx, cam, tall) {
     const k = clamp(t / ARRIVE), go = 1 - (1 - k) ** 2.2, rock = t > ARRIVE ? Math.sin((t - ARRIVE) * 13) * Math.exp(-(t - ARRIVE) * 4) * 0.02 : -0.012 * (1 - k); g.position.set(X, 0.68, mix(Z + 24, Z, go)); g.rotation.x = rock; under.roll(24 * go, soft(ARRIVE, ARRIVE + 0.5, t)); if (P.rack) P.rack.visible = t > ARRIVE + 0.2;
     if (k < 0.92) for (const s of [-1.5, 1.5]) if (Math.random() < 0.6) fx.smoke.emit({ x: X + s, y: 0.9, z: g.position.z + 5, vx: s, vy: 0.8, vz: 2.5, life: 1.8, size: 1, sizeEnd: 5, color: [0.78, 0.66, 0.5], alpha: 0.28, drag: 1 });
-    let follow = null; const s = t - FIRE, back = soft(6.2, 7.6, t);
+    if (P.deploy) P.deploy(unfold(t)); P.doors?.(soft(ARRIVE + 0.15, ARRIVE + 1.15, t)); if (P.yaw) P.yaw.rotation.y = 0.5 * soft(ARRIVE + 0.1, FIRE - 0.4, t);
+    let follow = null; const s = t - FIRE, back = soft(6.2 + late, 7.6 + late, t);
     if (P.pivot) { // صاروخ أو مسيّرة: الذراع ترتفع، يطلع، ثم تنزل وتتعبّى
-      const up = kind === 'ml' ? 0.95 : 0.34; P.pivot.rotation.x = mix(rest, up, soft(ARRIVE + 0.2, FIRE - 0.15, t) * (1 - back)); const fast = kind === 'ml' ? 6 * s + (n === 0 ? 20 : n === 2 ? 24 : 32) * s * s : 9 * s + 13 * s * s; // محرك ثقيل يطلع أبطى
-      shell.visible = s < 2.6 || t > 6.8; if (P.drone && shell.userData.disc) { shell.userData.disc.visible = t > FIRE - 0.7 && s < 2.7; shell.userData.prop.rotation.z += dt * 40; }
-      shell.position.copy(home); if (s > 0 && s < 2.6) { shell.position.z -= fast; g.updateMatrixWorld(true); shell.getWorldPosition(w); if (was.lengthSq() === 0) was.copy(w); fx.trail(kind === 'ml' ? 'MISSILE' : n === 3 ? 'JET' : 'DRONE', w, was); was.copy(w); follow = w; if (kind === 'ml' && s < 0.5 || s < 0.15) fx.launchBurst(V(X, 2.2, Z), V(0, 0, -1), kind === 'ml' ? 0.35 : 0.2); }
-    } else if (P.head) P.head.rotation.y = yaw + Math.PI * 6 * soft(FIRE, 7.2, t);
+      const up = kind === 'ml' ? P.up || 0.95 : 0.34, push = { 0: 20, 2: 24, 4: 15, 5: 46, 6: 26 }[n] || 32; P.pivot.rotation.x = P.up ? mix(0, up, soft(ARRIVE + (P.doors ? 1.2 : 0.1), FIRE - 0.15, t)) : mix(rest, up, soft(ARRIVE + 0.2, FIRE - 0.15, t) * (1 - back)); const cold = id === 'ml7', fast = cold ? (s < 1 ? 14 * s - 2 * s * s : 12 + 8 * (s - 1) + 30 * (s - 1) ** 2) : kind === 'ml' ? 6 * s + push * s * s : 9 * s + 13 * s * s; // محرك ثقيل يطلع أبطى
+      shell.visible = s < 2.6 || t > 6.8 + late; if (P.drone && shell.userData.disc) { shell.userData.disc.visible = t > FIRE - 0.7 && s < 2.7; shell.userData.prop.rotation.z += dt * 40; }
+      if (P.lid) { const e = s + 0.12, L = P.lid, gone = e > 0 && t < 6.8 + late; L.position.copy(L.home); L.rotation.set(0, 0, 0); if (gone) { L.position.z -= 9 * e; L.position.x += 5 * e; L.position.y -= 1.5 * e * e; L.rotation.set(e * 3, e * 4, 0); L.visible = e < 1.6; } else L.visible = true; }
+      shell.position.copy(home); if (s > 0 && s < 2.6) { shell.position.z -= fast; g.updateMatrixWorld(true); shell.getWorldPosition(w); if (was.lengthSq() === 0) was.copy(w); if (!cold || s > 1) fx.trail(kind === 'ml' ? 'MISSILE' : n === 3 ? 'JET' : 'DRONE', w, was); was.copy(w); follow = w; if (kind === 'ml' && s < 0.5 || s < 0.15) fx.launchBurst(V(X, 2.2, Z), V(0, 0, -1), kind === 'ml' ? 0.35 : 0.2); }
+    } else if (P.head) P.head.rotation.y = yaw + Math.PI * (P.rate < 0.6 ? 2 : P.rate ? 4 : 6) * soft(FIRE, 7.2 + late, t);
     else {
-      const turn = 0.8 * Math.sin(clamp((t - ARRIVE - 0.2) / (FIRE - ARRIVE - 0.3)) * Math.PI) ; if (P.turret?.parent) P.turret.rotation.y = turn; if (aim !== null) P.elev.rotation.x = mix(aim, 0.85, soft(ARRIVE + 0.3, FIRE - 0.1, t) * (1 - back));
+      const turn = 0.8 * Math.sin(clamp((t - ARRIVE - 0.2) / (FIRE - ARRIVE - 0.3)) * Math.PI) ; if (P.turret?.parent) P.turret.rotation.y = turn; if (aim !== null) P.elev.rotation.x = mix(n === 3 ? aim : LOW, mix(aim, 0.85, soft(FIRE - 1.3, FIRE - 0.1, t) * (1 - back)), soft(ARRIVE + 0.1, ARRIVE + 1, t));
       for (const q of shots) { const e = t - q.at; if (e < 0) continue;
         if (!q.m) { g.updateMatrixWorld(true); q.from = (q.tube || g).getWorldPosition(V()); q.dir = aim === null ? V(0, 1, 0) : V(0, Math.sin(0.85), -Math.cos(0.85)); q.m = makeInterceptor(); q.m.scale.setScalar(id === 'ad3' || id === 'ad0' ? 1.3 : 1.9); q.was = q.from.clone(); root.add(q.m); if (q.tube?.userData.off) q.tube.material = q.tube.userData.off; fx.launchBurst(q.from, V(0, 0, 0), 0.8); }
-        if (e > 2.4) { q.m.visible = false; if (t > 7 && q.tube?.userData.on) q.tube.material = q.tube.userData.on; continue; }
+        if (e > 2.4) { q.m.visible = false; if (t > 7 + late && q.tube?.userData.on) q.tube.material = q.tube.userData.on; continue; }
         const at = q.from.clone().addScaledVector(q.dir, fly(e)); q.m.position.copy(at); q.m.lookAt(at.clone().sub(q.dir)); if (id !== 'ad2' || e > 1.05) fx.trail('ITC', at, q.was); q.m.children.at(-1).visible = id !== 'ad2' || e > 1.05; q.was.copy(at); follow = at; }
     }
     // الكاميرا جنب المنصة، ترفع راسها ورا اللي يطير، ثم ترجع
-    dir.set(X, 3.8, g.position.z); if (follow) dir.lerp(follow, 0.72 * soft(0.05, 0.9, s) * (1 - soft(1.6, 2.3, s))); look.lerp(dir, clamp(dt * 5)); cam.position.set(X + side * ((kind === 'ad' ? 9.5 : 12.5) - 2 * soft(0, 8, t)), 5.4, Z - (kind === 'ad' ? 15 : 17.5)); cam.fov = 45 * tall; cam.lookAt(look);
+    dir.set(X, HIGH.has(id) ? 5.4 : 3.8, g.position.z); if (follow) dir.lerp(follow, 0.72 * soft(0.05, 0.9, s) * (1 - soft(1.6, 2.3, s))); look.lerp(dir, clamp(dt * 5)); cam.position.set(X + side * ((kind === 'ad' ? 9.5 : 12.5) - 2 * soft(0, 8, t)), 5.4, Z - (kind === 'ad' ? 15 : 17.5)); cam.fov = (HIGH.has(id) ? 56 : 45) * tall; cam.lookAt(look);
   } };
 }
 
