@@ -215,7 +215,7 @@
           <label class="slide"><span>العرض</span><input type="range" class="range wide" /></label>
           <label class="slide"><span>الميلان</span><input type="range" class="range tilt" /></label>
         </div>
-        <div class="line edit-row"><button class="btn drop hidden">احذف المختار</button><button class="btn undo">تراجع</button><button class="btn wipe">امسح الكل</button></div>
+        <div class="line edit-row"><button class="btn drop hidden">احذف المختار</button><button class="btn undo">تراجع</button><button class="btn wipe">امسح الكل</button><button id="flag-old" class="btn" hidden>رجّع علمي السابق</button></div>
         <h3 id="ink-label">لون القلم والكتابة</h3>
         <div class="flags inks" role="radiogroup" aria-labelledby="ink-label"></div>
         <div class="wheel hidden">
@@ -418,16 +418,21 @@
           crossorigin="anonymous"></script>
   <script>
     // لو المتصفح فاتح نسخة قديمة محفوظة عنده، نجيب الجديدة ونعيد فتح الصفحة لحالها
-    (async () => {
+    let looked = 0;
+    const fresh = async (back) => {
       try {
+        // رجع للعبة وهي مفتوحة من قبل: نتأكد بس إذا هو في الرئيسية وفاضي
+        const idle = () => { const g = window.game; return g && !g.session && !g.match?.on && g.state.phase === 'setup' && !g.training && document.getElementById('home').dataset.view === 'play' && document.getElementById('setup').classList.contains('hidden'); };
+        if (back && (Date.now() - looked < 60000 || !idle())) return; looked = Date.now();
         const { v, files } = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
         if (!v || localStorage.getItem('7rb.version') === v) return;
         await Promise.all(files.map((f) => fetch(f, { cache: 'reload' })));
         localStorage.setItem('7rb.version', v);
         const g = window.game;
-        if (localStorage.getItem('7rb.version') === v && !(g && (g.session || g.state.phase !== 'setup'))) location.reload();
+        if (localStorage.getItem('7rb.version') === v && (back ? idle() : !(g && (g.session || g.state.phase !== 'setup')))) location.reload();
       } catch { /* بدون نت أو بدون تخزين: نكمل بالنسخة الموجودة */ }
-    })();
+    };
+    fresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(true); });
   </script>
   <script type="importmap">
   {

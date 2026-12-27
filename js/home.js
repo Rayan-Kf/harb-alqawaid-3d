@@ -48,9 +48,7 @@ export class Home {
       const r = await account.login($('login-code').value);
       if (!r.error) {
         $('login-code').value = '';
-        const k = await account.look();
-        if (k.flag || k.win) { let flag = null; try { flag = JSON.parse(k.flag); } catch { /* بدون علم */ } act.look().setLook({ flag, win: k.win }); $('win-text').value = act.look().win; }
-        act.color(r.me.color);
+        this.keepLook(await account.look(), r.me.color);
       }
       return r;
     }); };
@@ -82,15 +80,43 @@ export class Home {
     $('room-ask').onclick = () => { this.asking = !this.asking; act.audio.click(); this.renderRoomFriends(); };
     $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
     $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
+    // العلم اللي كان في هالجهاز قبل ما يجي علم من جهاز ثاني: يتبادلون
+    $('flag-old').onclick = () => {
+      let old = null; try { old = JSON.parse(store.get('7rb.flagold')); } catch { /* ما فيه */ } if (!old) return;
+      const L = act.look(); store.set('7rb.flagold', JSON.stringify(L.flag)); L.setLook({ flag: old, win: L.win }); this.editor.history = []; this.editor.picked = null; this.editor.fonts(); this.lookChanged(); act.audio.click();
+    };
     this.render(); this.renderBoard(); this.loadBoard();
+  }
+
+  keepLook(k, color) {
+    const L = this.act.look(); if (color) { store.set('7rb.flag', color); L.color = L.savedColor(); }
+    if (k.flag || k.win) { let flag = null; try { flag = JSON.parse(k.flag); } catch { /* بدون علم */ } L.setLook({ flag, win: k.win }); $('win-text').value = L.win; }
+    else L.flag.bg = L.savedColor();
+    L.saveLook(); L.render(); this.drawMe();
+  }
+
+  // نفس الحساب على أكثر من جهاز: آخر علم انحفظ يطلع فيها كلها خلال ثواني. look بصمة تجي مع كل مزامنة وتتغير إذا تغيّر العلم.
+  // ولو فيه تعديل هنا ما وصل السيرفر نرسله بدل ما نمسحه
+  async pullLook() {
+    const A = this.account, calm = () => A.me && !this.lookTimer && A.status() === 'home' && this.view !== 'flag', now = A.me?.look;
+    if (!now || now === this.seenLook || this.pulling || !calm()) return;
+    if (store.get('7rb.lookwait') === A.key) { this.lookChanged(); return; }
+    this.pulling = true; const k = await A.look(), L = this.act.look(); this.pulling = false;
+    if (k.error || !calm() || store.get('7rb.lookwait')) return;
+    this.seenLook = now; if (!k.flag || (k.flag === JSON.stringify(L.flag) && (k.win || '') === L.win)) return;
+    if (L.flag.items.length) store.set('7rb.flagold', JSON.stringify(L.flag));
+    this.keepLook(k, A.me.color);
   }
 
   // ينحفظ لحاله: في الجهاز على طول، وفي الحساب بعد ما توقف
   lookChanged() {
+    if (this.account.key) store.set('7rb.lookwait', this.account.key);
     clearTimeout(this.lookTimer); $('look-saved').textContent = '';
     this.lookTimer = setTimeout(async () => {
+      this.lookTimer = null;
       const L = this.act.look(); L.saveLook(); this.drawMe();
       const r = this.account.key ? await this.account.saveLook(L.flag, L.win) : {};
+      if (!r.error && !this.lookTimer) store.set('7rb.lookwait', '');
       $('look-saved').textContent = r.error ? 'انحفظ في جهازك. السيرفر ما رد' : 'انحفظ';
     }, 700);
   }
@@ -279,7 +305,7 @@ export class Home {
     const A = this.account, s = A.state; mode.boss = this.admin.allowed; if ((this.view === 'admin' && !mode.boss) || shut(this.view)) this.view = 'play';
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view;
-    $('home').dataset.account = s;
+    $('home').dataset.account = s; if (s === 'ready') this.pullLook();
     const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
@@ -299,7 +325,7 @@ export class Home {
     const w = A.me?.wins || 0, l = A.me?.losses || 0;
     $('st-points').textContent = pts.toLocaleString('en-US'); $('st-wins').textContent = w; $('st-losses').textContent = l; $('st-rate').textContent = `${w + l ? Math.round((w / (w + l)) * 100) : 0}%`;
     renderTrack($('rank-track'), pts);
-    if (this.view === 'flag') this.editor.render();
+    if (this.view === 'flag') { this.editor.render(); $('flag-old').hidden = !store.get('7rb.flagold'); }
     for (const e of document.querySelectorAll('.down-note')) e.classList.toggle('hidden', s !== 'down');
     if (s === 'ready') {
       if (this.loadedFor !== A.me.id) { this.loadedFor = A.me.id; $('rename-input').value = A.me.name; this.act.name(A.me.name); }

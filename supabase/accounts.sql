@@ -238,7 +238,7 @@ begin
   delete from app.invites where created_at < now() - interval '2 minutes' and (from_id = me or to_id = me);
   return jsonb_build_object(
     'switches', app.live(),
-    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) || jsonb_build_object('admin', admin) from app.players where id = me),
+    'me', (select jsonb_build_object('id', id, 'name', name, 'color', color, 'since', created_at, 'points', points, 'wins', wins, 'losses', losses) || app.purse(players) || jsonb_build_object('admin', admin, 'look', md5(concat_ws('|', color, flag, win))) from app.players where id = me),
     'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'flag', p.fid, 'points', p.points,
         'status', case when p.last_seen > now() - interval '40 seconds' and p.status <> 'away' then p.status else 'offline' end) order by p.name)
       from app.friends f join app.players p on p.id = case when f.a = me then f.b else f.a end
