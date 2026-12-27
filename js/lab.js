@@ -13,8 +13,8 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const TABS = [['fire', 'هجوم البوت'], ['help', 'المساعدات'], ['match', 'الجولة'], ['look', 'الأشكال']];
 const FLAGS = {
-  sleep: ['البوت نايم', 'ما يسوي شي إلا اللي تأمره فيه'], foeGuard: ['دفاع البوت شغال', 'يصد صواريخك وطياراتك'], myGuard: ['دفاعي الآلي شغال', 'طفّه إذا تبي الضربة توصلك'],
-  free: ['فلوس وذخيرة مفتوحة', 'كل شي مجاني والمخازن ما تخلص'], fast: ['بناء وتجهيز فوري', 'المنصات والمطار والطيارة جاهزة على طول'], god: ['قائدي ما يموت', 'تنضرب الخيمة وتبقى واقفة'], reveal: ['اكشف قائد البوت', 'نجمة حمرا فوق خيمته'],
+  sleep: ['البوت نايم', 'ما يسوي شي إلا اللي تأمره فيه'], foeGuard: ['دفاع البوت شغال', 'يصد صواريخك وطائراتك'], myGuard: ['دفاعي الآلي شغال', 'طفّه إذا تبي الضربة توصلك'],
+  free: ['فلوس وذخيرة مفتوحة', 'كل شي مجاني والمخازن ما تخلص'], fast: ['بناء وتجهيز فوري', 'المنصات والمطار والطائرة جاهزة على طول'], god: ['قائدي ما يموت', 'تنضرب الخيمة وتبقى واقفة'], reveal: ['اكشف قائد البوت', 'نجمة حمرا فوق خيمته'],
 };
 const SPEEDS = [[0, 'وقّف'], [0.3, 'بطيء'], [1, 'عادي'], [3, 'سريع']];
 
@@ -73,7 +73,7 @@ export class Lab {
   fire(kind, target = this.target(), quiet) {
     const S = this.S, foe = S.sides.enemy; if (S.phase !== 'battle') return;
     if (kind === 'JET') {
-      const a = foe.air; if (a.jet === 'flying') { if (!quiet) this.say('طيارة البوت بالجو. استنّها ترجع', 'warn'); return; }
+      const a = foe.air; if (a.jet === 'flying') { if (!quiet) this.say('طائرة البوت بالجو. استنّها ترجع', 'warn'); return; }
       if (a.status !== 'active') Object.assign(a, { status: 'active', hp: R.AIR.HP, buildLeft: 0, uid: S.nextId++ }); a.jet = 'ready'; a.left = 0; foe.money = Math.max(foe.money, R.AIR.SORTIE);
     } else {
       const type = LAUNCHER_OF[kind]; let pad = S.activeOf('enemy', type)[0];
@@ -116,7 +116,7 @@ export class Lab {
     const V = {
       fire: () => { const goals = this.goals(); if (!goals.some(([id]) => id === this.goal)) this.goal = 'any'; return [
         row('وين يضرب؟', pick(goals, this.goal, (v) => { this.goal = v; }, 'هدف البوت')),
-        row('خله يطلق', chip('صاروخ', null, () => this.fire('MISSILE'), 'go'), chip('مسيّرة', null, () => this.fire('DRONE'), 'go'), chip('طيارة', null, () => this.fire('JET'), 'go'), chip('هجوم كامل', null, () => this.storm(), 'go hot')),
+        row('خله يطلق', chip('صاروخ', null, () => this.fire('MISSILE'), 'go'), chip('مسيّرة', null, () => this.fire('DRONE'), 'go'), chip('طائرة', null, () => this.fire('JET'), 'go'), chip('هجوم كامل', null, () => this.storm(), 'go hot')),
         row('', flag('sleep'), flag('foeGuard'), flag('myGuard'))]; },
       help: () => [row('', flag('free'), flag('fast'), flag('god'), flag('reveal')), row('رجّع اللي تدمّر', chip('قاعدتي', null, () => { this.restore('player'); this.say('رجعت قاعدتك', 'good'); }, 'go'), chip('قاعدة البوت', null, () => { this.restore('enemy'); this.say('رجعت قاعدة البوت', 'good'); }, 'go'), chip('الثنتين', null, () => { this.restoreAll(); this.say('رجعت القاعدتين', 'good'); }, 'go'))],
       match: () => [row('سرعة اللعب', ...SPEEDS.map(([v, t]) => chip(t, this.speed === v, () => { this.speed = v; g.speed = v; this.render(); }))), row('وقت الجولة', chip('الوقت واقف', this.frozen, () => { this.frozen = !this.frozen; this.render(); })),
