@@ -108,7 +108,7 @@ function drone(dur, f, prop, acc, m) {
   const x = moving([[s, (c) => 0.8 + 0.2 * c]], (t) => { const u = Math.max(t - 0.35, 0), q = 8 * u + 0.5 * acc * u * u; return [-25 + q, 22, 3 + q * 0.28]; }, n, 26);
   hit(x, rocket(1.5, 60, 900, 1.2, { scream: 0.05, dist: 30, burn: 0.8, rise: 0.02, hiss: 0.6 }), 0.12, 0.9); return hit(x, boom(0.5, 4, 0.9, 0.1, 100), 0.12, 1.5);
 }
-// الطيارات: قمة الهدير، والفرقعة، وصفير المروحة وقوته، والحارق
+// الطائرات: قمة الهدير، والفرقعة، وصفير المروحة وقوته، والحارق
 const JETS = [
   { f0: 330, k: 1.4, whine: 2600, wa: 0.55, ab: 0.8 }, { f0: 230, k: 2.6, whine: 2150, wa: 0.4, ab: 1.25, twin: 0.25 }, { f0: 135, k: 2.9, whine: 1700, wa: 0.3, ab: 1.35, hiss: 0.18 },
   { f0: 360, k: 2, whine: 3300, wa: 0.7, ab: 1.05, howl: 640 }, { f0: 190, k: 3.1, whine: 2800, wa: 0.28, ab: 1.45, twin: 0.12, hiss: 0.4 }, { f0: 105, k: 0.5, whine: 1250, wa: 0.42, ab: 0.12, hiss: 0.1 },
@@ -156,9 +156,27 @@ JETS.forEach((q, i) => {
   return scale(peak(arr(n - f, (i) => (i < f ? x[i] * Math.sqrt(i / f) + x[n - f + i] * Math.sqrt(1 - i / f) : x[i]))), 0.9); // نهايته ترجع لبدايته
 }; });
 
+// ---------- المتجر: الرادار، والشاحنة وهي توصل، وباقي الأشياء ----------
+const thud = (f, d) => { const n = len(d), a = lp(noise(n), 500), b = bp(noise(n), 900, 4500); return arr(n, (i, t) => Math.sin(TAU * (f * exp(-t * 5) + 26) * t) * exp(-t / 0.13) + 1.6 * a[i] * exp(-t / 0.09) + 0.3 * b[i] * exp(-t / 0.05)); };
+[[96, 0.75, 1], [142, 1.1, 0.7], [68, 0.55, 1.5], [112, 0.8, 1.2]].forEach(([f, turn, weight], i) => { S['rd' + i] = () => { // محرك يلف، وهوا الصحن يمر كل لفة
+  const n = len(4.6), up = (t) => ramp(t, [[0, 0.25], [1, 1], [3.6, 1], [4.6, 0.3]]), m = tonal(n, (t) => f * up(t), [[1, 1], [2, 0.7], [3, 0.35], [7.3, 0.22], [14.6, 0.16]], 0.004, 0.3), w = bp(noise(n), 180, 900), g = bp(noise(n), 1400, 3000), x = arr(n, (i2, t) => (m[i2] * 0.34 * up(t) + w[i2] * weight * 2.2 * (0.5 - 0.5 * Math.cos(TAU * turn * t)) ** 3 * up(t) + g[i2] * 0.1 * up(t)) * Math.min(1, t / 0.15));
+  hit(x, clank(300 + f, 0.4), 0.02, 0.35); hit(x, thud(80, 0.4), 4.0, 0.7); for (const at of [1.3, 2.5]) hit(x, arr(len(0.35), (k, t) => Math.sin(TAU * (1150 + f) * t) * exp(-t / 0.08)), at, 0.22); return outdoor(x, 0.12, 0.7); }; });
+const engine = (rough, hiss) => () => { const n = len(3), r = (t) => ramp(t, [[0, 74], [1.3, 60], [2.2, 30], [3, 26]]), a = piston(n, r), low = lp(a, 260), tr = rough ? bp(noise(n), 700, 3800) : null; let p = 0; const x = arr(n, (i, t) => { p += r(t) * 0.42 / SR; const v = ramp(t, [[0, 0.5], [1.2, 1], [2.2, 0.75], [3, 0.35]]); return (low[i] * 1.6 + a[i] * 0.35 + (tr && t < 2.2 ? tr[i] * exp(-(p % 1) * 6) * 1.5 : 0)) * v; }); const h = rms(hp(noise(len(0.7)), 2200)); hit(x, arr(h.length, (i, t) => h[i] * Math.min(1, t / 0.02) * exp(-t / 0.16)), 2.1, hiss); return outdoor(hit(x, thud(70, 0.4), 2.25, 0.9), 0.14, 0.7); };
+Object.assign(S, {
+  truck: engine(0, 0.8), track: engine(1, 0.25),
+  heli() { const n = len(3.6), a = lp(noise(n), 700), w = rms(tonal(n, 2100, [[1, 1], [1.5, 0.4]], 0.003, 1)); let p = 0; return outdoor(arr(n, (i, t) => { p += 17 / SR; const k = p % 1; return (Math.sin(TAU * k * 1.6) * exp(-k * 7) * 1.4 + a[i] * exp(-k * 4) * 2 + w[i] * 0.05) * ramp(t, [[0, 0.1], [1.4, 1], [3.6, 0.15]]); }), 0.2); },
+  // العجلات تلمس المدرج
+  touch() { const n = len(1.1), a = tonal(n, (t) => 1250 - 380 * t, [[1, 1], [1.02, 0.8], [2.1, 0.4]], 0.03, 6), h = bp(noise(n), 700, 3500); return outdoor(hit(arr(n, (i, t) => (a[i] * 0.4 + h[i]) * (exp(-t / 0.14) + (t > 0.22 ? 0.7 * exp(-(t - 0.22) / 0.16) : 0)) * Math.min(1, t / 0.01)), thud(65, 0.4), 0, 0.8), 0.15); },
+  sack: () => outdoor(hit(hit(new Float32Array(len(0.9)), thud(75, 0.5), 0, 1), thud(95, 0.4), 0.26, 0.6), 0.12),
+  stone: () => outdoor(hit(hit(new Float32Array(len(1.1)), thud(52, 0.8), 0, 1.3), clank(900, 0.2), 0.02, 0.12), 0.25),
+  steel: () => outdoor(hit(hit(hit(new Float32Array(len(1.3)), thud(90, 0.5), 0, 0.8), clank(240, 1), 0.01, 0.6), clank(330, 0.8), 0.24, 0.4), 0.25),
+  cloth() { const n = len(1.1), h = bp(noise(n), 250, 2600); return outdoor(arr(n, (i, t) => { let s = 0; for (const [a, g] of [[0.02, 1], [0.21, 0.7], [0.37, 0.85], [0.6, 0.4]]) if (t > a) s += g * exp(-(t - a) / 0.05) * Math.min(1, (t - a) / 0.012); return h[i] * s; }), 0.06); },
+  spray() { const n = len(1.3), h = hp(noise(n), 2600); return arr(n, (i, t) => h[i] * (Math.min(1, t / 0.04) * (t < 0.45 ? 1 : exp(-(t - 0.45) / 0.03)) + (t > 0.62 ? Math.min(1, (t - 0.62) / 0.04) * exp(-Math.max(0, t - 1) / 0.05) : 0))); },
+});
+
 // ضبط القوة، وقص الصمت من الطرفين
 function finish(x, id) {
-  const hard = id.startsWith('hit') || id === 'air', drive = hard ? 1.9 : 1.5, lim = hard ? 0.12 : id[0] === 'a' ? 0.22 : id[0] === 'm' ? 0.3 : 0.4;
+  const hard = id.startsWith('hit') || /^(air|sack|stone|steel|cloth|spray|touch)$/.test(id), drive = hard ? 1.9 : 1.5, lim = hard ? 0.12 : id[0] === 'a' ? 0.22 : id[0] === 'm' ? 0.3 : 0.4;
   x = peak(hp(x, 28)); const e = lp1(arr(x.length, (i) => x[i] * x[i]), 14); for (let i = 0; i < e.length; i++) e[i] = Math.sqrt(Math.max(e[i], 1e-7));
   const p = Float32Array.from(e).sort()[(e.length * 0.88) | 0]; x = peak(arr(x.length, (i) => x[i] / Math.max(e[i] / p, 0.55) ** lim));
   const cut = /^jet\d$/.test(id) ? len(0.5) : 0, top = e.reduce((m, v) => Math.max(m, v), 0) * 0.02; let end = x.length; while (end > 1 && e[end - 1] < top) end--; end = Math.min(x.length, end + len(0.1));
