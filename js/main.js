@@ -25,6 +25,7 @@ import { Effects } from './effects.js';
 import { TacticalAudio } from './audio.js';
 import { CameraDirector } from './camera.js';
 import { HUD, SetupScreen, showResult, showGain, friendLeftResult, TENT_NAMES, KIND_NAME, KIND_SHORT, store, uiScale, fullscreen, defaultQuality, esc } from './ui.js';
+import { initSeat } from './seat.js';
 import { drawFlag, loadFonts, flagHex, flagBg } from './flag.js';
 import { testEnd, canTest, mode } from './admin.js';
 import { openLab, bindLab, autoLab } from './lab.js';
@@ -134,7 +135,7 @@ class Game {
     window.addEventListener('resize', () => this.resize());
     this.renderer.setAnimationLoop(() => this.frame());
     this.startBackgroundTicker();
-    initMobile(this); fromApp(() => { if (isNew() && !this.account.key) welcome(this); }); // أول مرة يدخل: التدريب قبل كل شي
+    initSeat(this); initMobile(this); fromApp(() => { if (isNew() && !this.account.key) welcome(this); }); // أول مرة يدخل: التدريب قبل كل شي
   }
 
   // ---------- التنقل بين الصفحات ----------
