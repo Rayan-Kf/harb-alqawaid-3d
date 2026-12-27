@@ -24,12 +24,13 @@ function jetShow(root, L, id, sound) {
   const legs = [
     [0, track([[0, -46, G, Z], [0.9, -44, G, Z], [1.8, -30, G, Z], [2.6, -4, G, Z], [3.2, 24, G + 0.7, Z], [3.9, 60, 13, Z], [4.7, 104, 40, Z - 4], [5.6, 152, 82, Z - 16]])],
     [5.6, track([[5.6, 170, 74, 150], [6.4, 92, 36, 176], [7, 14, 23, 186], [7.6, -70, 36, 180], [8.4, -165, 78, 160]])],
-    [8.4, track([[8.4, -140, 44, Z], [9.4, -92, 17, Z], [10.2, -59, 3.4, Z], [10.45, -46, G, Z], [11.2, -14, G, Z], [12, 2, G, Z], [12.7, 5, G, Z], [13.6, 5, G, Z]])],
+    [8.4, track([[8.4, -140, 44, Z], [9.4, -92, 17, Z], [10.2, -59, 3.4, Z], [10.45, -46, G, Z], [10.7, -34, G, Z]])],
+    [10.45, (t, o = V()) => o.set(-46 + 51 * (1 - (1 - clamp((t - 10.45) / 2.45)) ** 2), G, Z)], // الفرملة: تبطى لين توقف وما ترجع لورا
   ];
   const at = (t) => { let f = legs[0][1]; for (const [s, g] of legs) if (t >= s) f = g; return f; }, look = V(-46, 3, Z), p = V(), q = V(), eye = V(-2, 5.2, 158); let bank = 0, yaw0 = Math.PI / 2, hit = false, leg = null;
   sound(id, { delay: 0.1 }); sound(`${id}-pass`, { delay: 5.85 }); sound(`${id}-pass`, { delay: 8.75, rate: 0.72, gain: 0.55 }); sound('touch', { delay: 10.4, gain: 0.8 });
   return { end: 13.2, step(t, dt, fx, cam, tall) {
-    const f = at(t); f(t, p); f(t + 0.06, q); const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, go = Math.hypot(dx, dz), yaw = go > 0.02 ? Math.atan2(dx, dz) : yaw0, cut = f !== leg; leg = f;
+    const f = at(t), rolling = t > 10.45; f(t, p); f(t + 0.06, q); const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, go = Math.hypot(dx, dz), yaw = rolling ? Math.PI / 2 : go > 0.02 ? Math.atan2(dx, dz) : yaw0, cut = f !== leg && !rolling; leg = f;
     const turn = dt > 0 && !cut ? Math.atan2(Math.sin(yaw - yaw0), Math.cos(yaw - yaw0)) / dt : 0; yaw0 = yaw; bank = mix(bank, clamp(turn * 1.1, -0.9, 0.9), clamp(dt * 4)); const air2 = soft(G + 0.2, G + 3, p.y);
     const flare = t > 9.6 && t < 11 ? 0.11 * soft(9.6, 10.3, t) * (1 - soft(10.5, 11, t)) : 0, nose = t > 2.5 && t < 3.6 ? 0.16 * soft(2.5, 3, t) * (1 - soft(3.2, 3.6, t)) : 0;
     m.position.copy(p); m.rotation.set(Math.atan2(dy, go + 0.001) * air2 + flare + nose, yaw + Math.PI, bank * air2, 'YXZ');
@@ -91,13 +92,13 @@ function gunShow(root, L, id, sound) {
   } };
 }
 
-// يبدأ العرض على اللوحة. sound(id, opts) يشغّل صوت، وalive تقول هل الصفحة لسا مفتوحة. يرجع وعد يكتمل إذا خلص
+// يبدأ العرض على اللوحة. sound(id, opts) يشغّل صوت، وalive تقول هل الصفحة لسا مفتوحة. يرجع وعد يكتمل إذا خلص: true إذا وصل لآخره
 export function parade(game, look, kind, id, canvas, sound, alive) {
   return new Promise((done) => {
     game.useMap('desert'); // السور العالي والمرافق والمقر الكبير يوقفون قدام الكاميرا، فنخفيها وقت العرض
     const L = game.looks[0], hex = game.myHex(); L.apply({ ...look, mark: 'mark0', ...(kind === 'jet' ? { wall: 'wall0', tent: 'tent0' } : {}) }, hex);
     const w = Math.min(1280, canvas.width), h = Math.round(w * canvas.height / canvas.width), tall = w / h < 1.5 ? 1.16 : 1, g = canvas.getContext('2d'), fx = game.effects; let show, st, t = 0, last = 0, over = false;
-    const stop = () => { if (over) return; over = true; game.parade = null; st?.close(); show?.dispose?.(); L.apply(game.myLook(), hex); done(); };
+    const stop = () => { if (over) return; over = true; game.parade = null; st?.close(); show?.dispose?.(); L.apply(game.myLook(), hex); done(show && t >= show.end); };
     try { st = open(game, { w, h, cam: [0, 5, 100], at: [0, 3, 122], fov: 45, mood: NOON, live: true, build: (root) => { show = (kind === 'jet' ? jetShow : gunShow)(root, L, id, sound); } }); st.root.traverse((o) => { o.frustumCulled = false; }); } catch (e) { console.warn(e); stop(); return; }
     game.parade = stop;
     const tick = (now) => {

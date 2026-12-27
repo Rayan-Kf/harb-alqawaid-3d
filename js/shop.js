@@ -85,13 +85,15 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     this.stop(); const my = this.turn, here = () => this.turn === my && $('home').dataset.view === 'base' && !$('home').classList.contains('hidden'); this.running = id; a.hush(); a.unlock();
     while (this.drawing) await rest(20); if (!here()) { if (this.turn === my) this.running = null; return; }
     this.drawing = true; for (const e of [$('shop-view'), $('shop-old')]) e.getAnimations().forEach((x) => x.cancel());
-    try { await this.act.parade({ ...this.worn, [kind]: id }, kind, id, $('shop-view'), (s, o) => a.preview(s, { ...o, over: true }), here); } catch (e) { console.warn(e); }
-    a.hush(); this.drawing = this.again = false; this.seen = ''; if (this.turn === my) this.running = null; if (!this.running) this.render();
+    let full = false; try { full = await this.act.parade({ ...this.worn, [kind]: id }, kind, id, $('shop-view'), (s, o) => a.preview(s, { ...o, over: true }), here); } catch (e) { console.warn(e); }
+    // خلص لآخره: تبقى آخر لقطة مكانها، وما نقفز لصورة ثانية
+    a.hush(); this.drawing = this.again = false; this.seen = full && this.turn === my && this.chosen === id ? this.keyOf() : ''; if (this.turn === my) this.running = null; if (!this.running) this.render();
   }
 
+  keyOf() { return JSON.stringify({ ...this.worn, [this.kind]: this.chosen }) + this.kind + this.act.color(); }
   // الصورة الكبيرة أول، وبعدها صور القطع وحدة وحدة عشان ما تعلّق الصفحة
   async draw() {
-    const look = { ...this.worn, [this.kind]: this.chosen }, key = JSON.stringify(look) + this.kind + this.act.color(); if (this.tint !== this.act.color()) { this.tint = this.act.color(); this.thumbs.clear(); }
+    const look = { ...this.worn, [this.kind]: this.chosen }, key = this.keyOf(); if (this.tint !== this.act.color()) { this.tint = this.act.color(); this.thumbs.clear(); }
     if (this.drawing || this.running) { this.again = true; return; } this.drawing = true;
     try {
       if (this.seen !== key) { await rest(); const c = $('shop-view'), w = Math.min(1500, Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1))) || 900, h = Math.round(w * (c.clientHeight / c.clientWidth || 0.5)); this.show(look, w, h); this.seen = key; }
