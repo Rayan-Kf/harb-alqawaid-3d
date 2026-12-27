@@ -22,7 +22,8 @@ function stage(root) {
   const m = makeMissile(BLUE); put(root, m, TIP.x, TIP.z, 0, TIP.y, 1.5); m.lookAt(PAD);
 }
 
-function shoot(game, { w, h, cam, at, fov, lift = 0, build, trail, mood, grade, bg }) {
+// يجهّز الساحة للتصوير. draw يرسم، وclose يرجّع كل شي مثل ما كان
+export function open(game, { w, h, cam, at, fov, lift = 0, build, mood, bg, live }) {
   const { renderer: r, scene, world, effects } = game, sun = world.sun, sky = world.sky.material.uniforms.sunDir.value, root = new THREE.Group(), only = bg !== undefined;
   const old = { exposure: r.toneMappingExposure, sky: sky.clone(), color: sun.color.getHex(), power: sun.intensity, pos: sun.position.clone(), fog: scene.fog.color.getHex(), bias: sun.shadow.normalBias, cast: sun.castShadow, map: r.shadowMap.enabled };
   const hidden = [];
@@ -30,17 +31,25 @@ function shoot(game, { w, h, cam, at, fov, lift = 0, build, trail, mood, grade, 
   else for (const v of [...game.slotVis.player, ...game.tentVis.player]) if (v.root.visible) { v.root.visible = false; hidden.push(v.root); }
   build(root); root.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); scene.add(root);
   r.toneMappingExposure = mood.exposure; sky.copy(mood.sun); sun.color.setHex(mood.color); sun.intensity = mood.power; sun.position.copy(mood.light).multiplyScalar(400); scene.fog.color.setHex(mood.fog); sun.shadow.normalBias = 0.9;
-  r.shadowMap.enabled = sun.castShadow = true; // حتى في الجودة المنخفضة: لقطة وحدة وبعدها يتقفل
-  const S = Math.min(old.map ? 1 : 1.6, 2600 / w), c = new THREE.PerspectiveCamera(fov, w / h, 0.5, 3000); c.position.set(...cam); c.lookAt(...at); if (lift) c.setViewOffset(w, h, 0, h * lift, w, h); c.updateMatrixWorld();
-  effects.clear(); if (trail) trail(effects); else { effects.smoke.update(0); effects.fire.update(0); }
+  if (!live || old.map) r.shadowMap.enabled = sun.castShadow = true; // حتى في الجودة المنخفضة: لقطة وحدة وبعدها يتقفل
+  const S = live ? 1 : Math.min(old.map ? 1 : 1.6, 2600 / w), c = new THREE.PerspectiveCamera(fov, w / h, 0.5, 3000); c.position.set(...cam); c.lookAt(...at); if (lift) c.setViewOffset(w, h, 0, h * lift, w, h); c.updateMatrixWorld();
+  effects.clear();
   r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(Math.round(w * S), Math.round(h * S), false); effects.setScale(h * S); effects.setCamera(c);
-  r.render(scene, c);
-  const out = document.createElement('canvas'), g = out.getContext('2d'); out.width = w; out.height = h; g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, w, h);
-  effects.clear(); effects.smoke.update(0); effects.fire.update(0);
-  scene.remove(root); for (const o of hidden) o.visible = true;
-  r.toneMappingExposure = old.exposure; sky.copy(old.sky); sun.color.setHex(old.color); sun.intensity = old.power; sun.position.copy(old.pos); scene.fog.color.setHex(old.fog); sun.shadow.normalBias = old.bias;
-  r.shadowMap.enabled = old.map; sun.castShadow = old.cast; if (!old.map && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  game.resize(); grade?.(g, w, h);
+  const close = () => {
+    effects.clear(); effects.smoke.update(0); effects.fire.update(0);
+    scene.remove(root); for (const o of hidden) o.visible = true;
+    r.toneMappingExposure = old.exposure; sky.copy(old.sky); sun.color.setHex(old.color); sun.intensity = old.power; sun.position.copy(old.pos); scene.fog.color.setHex(old.fog); sun.shadow.normalBias = old.bias;
+    r.shadowMap.enabled = old.map; sun.castShadow = old.cast; if (!old.map && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    game.resize();
+  };
+  return { root, cam: c, draw: () => { r.render(scene, c); return r.domElement; }, close };
+}
+
+function shoot(game, o) {
+  const { w, h, trail, grade } = o, { effects } = game, st = open(game, o);
+  if (trail) trail(effects); else { effects.smoke.update(0); effects.fire.update(0); }
+  const shot = st.draw(), out = document.createElement('canvas'), g = out.getContext('2d'); out.width = w; out.height = h; g.imageSmoothingQuality = 'high'; g.drawImage(shot, 0, 0, w, h);
+  st.close(); grade?.(g, w, h);
   return out;
 }
 
@@ -65,8 +74,8 @@ const HERO = {
 };
 
 // قاعدتك من فوق
-function base(root, look) {
-  for (const [t, x, z, ry] of [['MISSILE_LAUNCHER', -30, 122, 0], ['DRONE_PAD', -10, 122, 0], ['RADAR', 10, 122, 0.4], ['AIR_DEFENSE', 30, 122, 0], ['AIR_DEFENSE', -20, 135, 0.2], ['MISSILE_LAUNCHER', 20, 135, 0]]) put(root, makePlatform(t, BLUE), x, z, ry);
+export function base(root, look, skip = '') {
+  for (const [t, x, z, ry] of [['MISSILE_LAUNCHER', -30, 122, 0], ['DRONE_PAD', -10, 122, 0], ['RADAR', 10, 122, 0.4], ['AIR_DEFENSE', 30, 122, 0], ['AIR_DEFENSE', -20, 135, 0.2], ['MISSILE_LAUNCHER', 20, 135, 0]]) if (t !== skip || z !== 122) put(root, makePlatform(t, BLUE), x, z, ry);
   for (const x of [-26, 0, 26]) put(root, look?.house?.clone() || makeTent(), x, 152, 0, 0.4);
 }
 const BASE = { cam: [-40, 21, 176], at: [-1, 0, 131], fov: 33, build: base, mood: { ...DUSK, light: V(-0.62, 0.5, 0.42).normalize(), color: 0xffb474, exposure: 0.92 }, grade: (g, w, h) => dusk(g, w, h, 0.55) };
@@ -89,7 +98,7 @@ function plan(w, h) {
 }
 
 // ---------- صفحة القاعدة: قاعدتك بالشكل اللي تجرّبه ----------
-const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).normalize(), color: 0xffcf9c, power: 4.0, fog: 0xc7a684, exposure: 0.8 };
+export const NOON = { sun: V(-0.62, 0.5, 0.42).normalize(), light: V(0.5, 0.62, -0.6).normalize(), color: 0xffcf9c, power: 4.0, fog: 0xc7a684, exposure: 0.8 };
 const field = (root) => { const a = makeAirfield(BLUE); a.group.position.set(0, 0, 182); a.parts.jet.userData.bomb.visible = false; root.add(a.group); };
 const SHOTS = {
   all: { cam: [56, 32, 70], at: [1, -3, 127], fov: 37, mood: NOON, build(root, L) { base(root, L); field(root); } }, front: { cam: [-3, 17, 52], at: [0, 1.5, 118], fov: 42, mood: NOON },

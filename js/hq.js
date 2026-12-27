@@ -43,7 +43,7 @@ export const STRIKE = {
   DRONE: { name: 'مسيّرات', radar: 'إنذار: مسيّرة تقترب', sat: 'تم استهداف المقر بمسيّرة' },
   MORALE: { name: '', radar: 'انتهى الوقت', sat: 'المعنويات انهارت' },
   RUINS: { name: '', radar: 'كل المنصات ركام', sat: 'القاعدة تدمّرت بالكامل' },
-  BOMB: { name: 'طيارات', radar: 'إنذار: طيارة معادية', sat: 'تم استهداف المقر بقنبلة' },
+  BOMB: { name: 'طائرات', radar: 'إنذار: طائرة معادية', sat: 'تم استهداف المقر بقنبلة' },
 };
 // نهاية بدون ضربة على المقر
 export const quiet = (kind) => kind === 'MORALE' || kind === 'RUINS';
@@ -68,7 +68,7 @@ function makeScreens(feeds) {
       sat(g); g.strokeStyle = 'rgba(190,255,214,.2)'; for (let x = 32; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 30; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
       const [x, y] = feeds.spot, p = 1 + Math.sin(t * 9) * 0.12; g.strokeStyle = hot ? '#ff4a35' : '#8fffb4'; g.lineWidth = 3; g.strokeRect(x - 20 * p, y - 20 * p, 40 * p, 40 * p); g.beginPath(); g.moveTo(x - 34, y); g.lineTo(x - 12, y); g.moveTo(x + 12, y); g.lineTo(x + 34, y); g.stroke();
       if (hot && !calm) {
-        // الصاروخ يجي بخط مستقيم، والمسيّرة تتلوّى، والطيارة تعدي من فوق وترمي
+        // الصاروخ يجي بخط مستقيم، والمسيّرة تتلوّى، والطائرة تعدي من فوق وترمي
         const k = Math.min(1, hot / 1.85), far = kind === 'BOMB' ? 1.15 : 1, at = (u) => [x + 210 * (far - u * (far + (kind === 'BOMB' ? 0.12 : 0))) + (kind === 'DRONE' ? Math.sin(u * 11) * 16 * (1 - u) : 0), y - 205 * (far - u * (far + (kind === 'BOMB' ? 0.12 : 0)))], [a, b] = at(k), [c, d] = at(k + 0.02);
         g.setLineDash([9, 6]); g.beginPath(); for (let u = 0; u <= k; u += 0.03) g.lineTo(...at(u)); g.lineTo(a, b); g.stroke(); g.setLineDash([]); g.fillStyle = '#ff4a35'; mark(g, kind, a, b, Math.atan2(d - b, c - a), 1.25);
       }
@@ -82,7 +82,7 @@ function makeScreens(feeds) {
       g.textAlign = 'right'; g.direction = 'rtl'; g.font = '600 18px Changa, sans-serif'; [...Object.values(STRIKE).filter((v) => v.name).map((v) => [v.name, hot && v === K ? '1' : '0']), ['المدى', '٪100']].forEach(([n, v], i) => { g.fillStyle = hot && n === K.name ? '#ff6a50' : '#8dffb4'; g.fillText(tr(n), W - 16, 76 + i * 44); g.fillText(v, W - 104, 76 + i * 44); g.fillStyle = 'rgba(141,255,180,.22)'; g.fillRect(W - 170, 86 + i * 44, 154, 4); }); g.direction = 'ltr';
       frame(g, 'رادار الإنذار', 'RDR-1', hot && K.radar); lines(g);
     }),
-    // كاميرا تتبع الطيارة، وعليها مربع تصويب
+    // كاميرا تتبع الطائرة، وعليها مربع تصويب
     jet: new Screen((g, t) => { const s = 1.08 + Math.sin(t * 0.7) * 0.03; g.translate(W / 2, H / 2); g.scale(s, s); g.rotate(Math.sin(t * 0.9) * 0.02); g.translate(-W / 2, -H / 2); air(g); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#9dffc0'; g.lineWidth = 2.5; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = W / 2 + a * 120, y = H / 2 + 10 + b * 68; g.beginPath(); g.moveTo(x, y - b * 24); g.lineTo(x, y); g.lineTo(x - a * 24, y); g.stroke(); } g.font = '15px monospace'; g.fillStyle = '#9dffc0'; g.fillText(`ALT ${(8420 + Math.sin(t) * 60) | 0}`, 18, H - 18); g.fillText(`SPD ${(910 + Math.sin(t * 2) * 8) | 0}`, W - 120, H - 18); frame(g, 'تتبع الطيران', 'CAM-1'); lines(g); }),
     air: new Screen((g, t) => { field(g); frame(g, feeds.field ? 'كاميرا المطار' : 'كاميرا البوابة', `CAM-2 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
     yard: new Screen((g, t) => { yard(g); g.strokeStyle = 'rgba(190,255,214,.6)'; g.lineWidth = 2; const x = W / 2 + Math.sin(t * 0.6) * 60, y = H / 2 + 14; g.beginPath(); g.moveTo(x - 26, y); g.lineTo(x + 26, y); g.moveTo(x, y - 26); g.lineTo(x, y + 26); g.stroke(); frame(g, 'كاميرا الساحة', `NV-3 ${t % 1 < 0.5 ? '●' : ' '}`); lines(g); }),
