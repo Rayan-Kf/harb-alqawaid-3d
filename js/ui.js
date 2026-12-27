@@ -1,4 +1,5 @@
 // الواجهة: الشريط العلوي، الهجوم، الرادار، القاعدة، القمر الصناعي، التجهيز والنتيجة.
+import { tr } from './i18n.js';
 import { navy } from './navy.js';
 import { cleanLook, robotLook } from './base.js';
 import { renderEarned } from './missions.js';
@@ -301,7 +302,7 @@ export class HUD {
       const wait = A.OPEN_AT - S.time;
       price = a.status === 'ruins' ? A.REBUILD : A.PRICE;
       state = a.status === 'ruins' ? 'المطار مدمّر' : wait > 0 ? `المطار بعد ${fmtTime(wait)}` : 'تحتاج مطار';
-      label = `${a.status === 'ruins' ? 'أعد بناءه' : 'ابنِه'} ${price}⚡`;
+      label = `${a.status === 'ruins' ? 'أعد بناءه' : 'بناء'} ${price}⚡`;
       if (wait > 0) on = false;
     } else if (rush && !rush.rushed) { state = `${doing} ${Math.ceil(rush.left)}ث`; price = rush.price; label = `سرّع ${price}⚡`; }
     else if (rush) { state = `${doing} ${Math.ceil(rush.left)}ث، مسرّع`; label = 'إطلاق'; on = false; }
@@ -603,7 +604,7 @@ export class HUD {
     ctx.strokeStyle = 'rgba(110,220,130,.2)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(c - Rpx, c); ctx.lineTo(c + Rpx, c); ctx.moveTo(c, c - Rpx); ctx.lineTo(c, c + Rpx); ctx.stroke();
     ctx.font = '600 17px Changa, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const km of [40, 80, 120]) { ctx.beginPath(); ctx.arc(c, c, km * k, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(150,235,165,.6)'; ctx.fillText(km, c + km * k * 0.707, c + km * k * 0.707); }
-    ctx.fillStyle = 'rgba(255,110,92,.9)'; ctx.font = '700 22px Changa, sans-serif'; ctx.fillText('▲ العدو', c, 30);
+    ctx.fillStyle = 'rgba(255,110,92,.9)'; ctx.font = '700 22px Changa, sans-serif'; ctx.fillText(tr('▲ العدو'), c, 30);
     ctx.strokeStyle = 'rgba(78,164,255,.8)'; ctx.lineWidth = 2; ctx.strokeRect(c - 42 * k, c - 18 * k, 84 * k, 46 * k);
     for (const b of this.S.activeOf('player', TYPES.AIR_DEFENSE)) { const p = slotPos('player', b.index); ctx.fillStyle = b.ready ? '#4ea4ff' : '#4a5a66'; ctx.beginPath(); ctx.arc(c + p.x * k, c + (p.z - 130) * k, 6, 0, 7); ctx.fill(); }
     this.aimMarks = this.aimMarks.filter((m) => now - m.at < 4);
