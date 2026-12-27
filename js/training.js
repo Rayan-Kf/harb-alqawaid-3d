@@ -1,7 +1,7 @@
 // مود التدريب: جولة حقيقية ضد عدو ما يهاجم إلا لما الدرس يحتاجه. كل خطوة سطرين، والزر المطلوب ينوّر، وما تكمل إلا إذا سويتها.
 // كل الأرقام من القواعد، فإذا تغيّر شي في اللعبة يتغيّر الشرح معه.
 import { GAME_RULES as R, TYPES, TYPE_INFO } from './rules.js';
-import { store } from './ui.js';
+import { store, uiScale } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -41,6 +41,8 @@ function lessons(t) {
   });
 
   return [
+    { part: 'الشاشة', size: true, top: true, title: 'اضبط حجم القوائم', brief: 'كبّرها أو صغّرها براحتك. وتعدّلها بعدين من زر الإيقاف فوق يسار، أو من «الإعدادات» في الرئيسية.', next: true, glow: () => q('#attack-panel, #defense-panel, #base-panel, #btn-pause'), dim: () => false,
+      text: 'كبّر القوائم أو صغّرها لين تشوفها زين وتضغط أزرارها براحتك.\nوتقدر تعدّلها بعدين من زر الإيقاف فوق يسار في الجيم، أو من «الإعدادات» في الصفحة الرئيسية.' },
     { part: 'التجهيز', setup: true, brief: 'دمّر خيمة قائد العدو قبل ما يدمّر خيمتك. وهذي خاناتك: هجوم ورادار ودفاع.', title: g.account.me ? `حياك يا ${g.account.me.name}` : 'حياك في حرب القواعد', next: 'يلا نبدأ', glow: () => q('#setup-slots .ss'),
       text: `هدفك تدمّر خيمة قائد العدو قبل ما يدمّر خيمتك.\nقبل كل جولة تعبّي ${R.START_PLATFORMS} خانات: الصواريخ والمسيّرات تهاجم، والرادار يكشف، والدفاع الجوي يصد.` },
     { part: 'التجهيز', setup: true, brief: 'جرّب: بدّل خانة وخل عندك 2 من نفس النوع.', title: `أقصى شي ${R.MAX_PER_TYPE} من كل نوع`, glow: () => q('#setup-slots .ss-opts'), hold: 1200,
@@ -97,10 +99,13 @@ export class Training {
     this.game = game; this.after = after || null; this.i = -1; this.events = []; this.count = 0; this.lit = new Set();
     const card = this.card = el('section'); card.id = 'coach'; card.setAttribute('aria-live', 'polite');
     this.part = el('span', 'c-part'); this.title = el('h3'); this.text = el('p'); this.hint = el('p', 'c-hint'); this.bar = el('i', 'c-bar'); this.bar.append(el('u'));
+    this.size = el('div', 'ui-size c-size'); for (const [cls, text, name, d] of [['ui-minus', '−', 'صغّر القوائم', -1], [], ['ui-plus', '+', 'كبّر القوائم', 1]]) {
+      const e = el(cls ? 'button' : 'b', cls ? `btn small ${cls}` : 'ui-val', text); if (cls) { e.setAttribute('aria-label', name); e.onclick = () => uiScale.step(d); } this.size.append(e);
+    }
     this.go = el('button', 'btn', 'التالي'); this.back = el('button', 'btn', 'السابق'); this.dim = document.createElementNS(NS, 'svg'); this.dim.id = 'coach-dim'; this.hole = document.createElementNS(NS, 'path'); this.dim.append(this.hole); this.line = document.createElementNS(NS, 'path'); this.line.id = 'coach-line'; this.head = document.createElementNS(NS, 'path'); this.head.id = 'coach-head'; this.dim.append(this.line, this.head); this.quitBtn = el('button', 'btn small', 'تخطَّ التدريب');
     this.go.onclick = () => this.move(1); this.back.onclick = () => this.move(-1); this.quitBtn.onclick = () => this.quit();
     const head = el('div', 'c-head'), foot = el('div', 'c-foot'); head.append(this.part, this.quitBtn); foot.append(this.back, this.go);
-    card.append(head, this.bar, this.title, this.text, this.hint, foot); document.body.append(this.dim, card); document.body.classList.add('training');
+    card.append(head, this.bar, this.title, this.text, this.hint, this.size, foot); document.body.append(this.dim, card); uiScale.apply(); document.body.classList.add('training');
   }
 
   // العدو بدون دفاع ولا بوت، وخيمة قائده ما تتحدد إلا في الآخر عشان ما يخلص الدرس بدري
@@ -127,7 +132,7 @@ export class Training {
   move(d) {
     if (this.over || !this.steps[this.i + d]) return;
     this.step?.end?.(); this.i += d; this.events = []; this.okAt = 0; this.missed = false; this.rode = false;
-    const s = this.step; this.stage(!!s.setup); s.init?.();
+    const s = this.step; this.stage(!!s.setup); this.card.classList.toggle('sizing', !!s.size); s.init?.();
     this.part.replaceChildren(el('span', 'c-long', `تدريب: ${s.part} · ${this.i + 1} من ${this.steps.length}`), el('span', 'c-short', `${this.i + 1}/${this.steps.length}`)); this.bar.firstChild.style.width = `${((this.i + 1) / this.steps.length) * 100}%`;
     this.title.textContent = s.title; this.text.textContent = (this.mini = small()) ? s.brief : s.text;
     // سواها من قبل لحاله؟ يقرأ الشرح ويضغط التالي
@@ -216,7 +221,7 @@ export class Training {
     let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const e of this.lit) { const k = e.getBoundingClientRect(); if (k.width) { l = Math.min(l, k.left); r = Math.max(r, k.right); t = Math.min(t, k.top); b = Math.max(b, k.bottom); } }
     const pop = $('popover').getBoundingClientRect(); if (!pop.width) card.classList.remove('tight');
     if (pop.width) { const at = this.avoid(pop, w, h, F); if (at.hit) card.classList.add('tight'); card.style.left = `${Math.round(at.l)}px`; card.style.top = `${Math.round(at.t)}px`; return; }
-    const aim = this.mini && this.step.scene ? [(F.l + F.r) / 2, F.t] : r > l ? [(l + r) / 2, (t + b) / 2] : this.aim || [(F.l + F.r) / 2, F.t]; this.aim = aim;
+    const aim = this.step.top || (this.mini && this.step.scene) ? [(F.l + F.r) / 2, F.t] : r > l ? [(l + r) / 2, (t + b) / 2] : this.aim || [(F.l + F.r) / 2, F.t]; this.aim = aim;
     card.style.left = `${Math.round(clamp(aim[0] - w / 2, F.l, Math.max(F.l, F.r - w)))}px`; card.style.top = `${Math.round(clamp(aim[1] - h / 2, F.t, Math.max(F.t, F.b - h)))}px`;
   }
 
