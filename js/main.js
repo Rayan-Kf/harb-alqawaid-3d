@@ -1040,7 +1040,7 @@ class Game {
         this.effects.launchBurst(p.from, p.kind === 'JET' ? { x: 1, z: 0 } : { x: dir.x / l, z: dir.z / l }, p.kind === 'MISSILE' ? 1.7 : 0.8);
         if (p.kind === 'MISSILE' && p.owner === 'player') this.director.shake('launch');
         const d = this.audioDist(p.from) * (p.owner === 'player' ? 0.45 : 0.9);
-        if (p.kind === 'MISSILE') this.audio.launchMissile(d); else if (p.kind === 'JET') this.audio.launchJet(d); else this.audio.launchDrone(d);
+        this.audio.launch(p.kind, d, p.owner);
         if (p.owner === 'player') {
           if (p.kind === 'JET') H.report(`✈ الطيارة أقلعت باتجاه ${this.targetName('enemy', p.target)}`, 'info');
           this.director.cineEvent('launch', () => { const v = this.projVis.get(p.id); return v ? v.mesh.position : null; }, 2.4);
@@ -1048,7 +1048,7 @@ class Game {
         break;
       }
       case 'bomb':
-        this.audio.jetPass(this.audioDist(e.proj.from));
+        this.audio.jetPass(this.audioDist(e.proj.from), e.proj.owner);
         break;
       case 'jet_hurt': {
         const p = e.proj;
@@ -1082,7 +1082,7 @@ class Game {
       case 'intercept_launch': {
         const pos = e.itc.from;
         this.effects.launchBurst(pos, { x: 0, z: 0 }, 0.9);
-        this.audio.launchInterceptor(this.audioDist(pos) * (e.itc.owner === 'player' ? 0.5 : 0.9));
+        this.audio.launchInterceptor(this.audioDist(pos) * (e.itc.owner === 'player' ? 0.5 : 0.9), e.itc.owner);
         break;
       }
       case 'intercept_hit': {
