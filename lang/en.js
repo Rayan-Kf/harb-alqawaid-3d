@@ -879,7 +879,7 @@ export const EN = {
   "+{} نقطة": "+{} points",
   "بدون نقاط، لأن الجولة أقل من 30 ثانية": "No points, the match was under 30 seconds",
   "بدون نقاط هالمرة": "No points this time",
-  "شاهد العرض": "Watch it", "تخطَّ": "Skip",
+  "تخطَّ": "Skip",
   "صوّتوا على الخريطة": "Vote for the map",
   "ننتظر خصمك": "Waiting for your opponent",
   "خصمك يختار الخريطة": "Your opponent is choosing the map",
