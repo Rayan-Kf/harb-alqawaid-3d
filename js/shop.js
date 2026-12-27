@@ -12,9 +12,9 @@ const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 // الصورة الكبيرة تقرّب على اللي تختاره، والباقي ينشاف مع القاعدة كلها
 const VIEW = { ad: 'ad', rd: 'rd', dp: 'dp', ml: 'ml', jet: 'jet', air: 'air', tent: 'tent', wall: 'wall', mark: 'front' }, CLOSE = new Set(['ad', 'rd', 'dp', 'ml', 'jet', 'air', 'tent', 'wall']);
 
-// صوت كل شي في المتجر. الأسلحة صوتها باسمها، والطائرة صوت مرورها
-const WALL = { wall0: 'sack', wall5: 'sack', wall2: 'stone', wall8: 'stone' }, MARK = { mark1: 'truck', mark2: 'track', mark3: 'heli' };
-const soundOf = (i) => ({ jet: `${i.id}-pass`, air: 'jet0-pass', wall: WALL[i.id] || 'steel', tent: ['tent2', 'tent3', 'tent9'].includes(i.id) ? 'stone' : 'cloth', mark: MARK[i.id], floor: i.id === 'floor5' ? 'steel' : i.id === 'floor4' ? 'sack' : 'stone', paint: 'spray' }[i.kind] ?? (i.kind === 'mark' ? '' : i.id));
+// صوت كل قطعة في المتجر: الأسلحة باسمها، والطائرة صوت مرورها، والمرافق والدهان. السور والمقر والمطار والأرضية بدون صوت
+const MARK = { mark1: 'truck', mark2: 'track', mark3: 'heli' };
+const soundOf = (i) => ({ jet: `${i.id}-pass`, wall: '', tent: '', air: '', floor: '', mark: MARK[i.id] || '', paint: 'spray' }[i.kind] ?? i.id);
 
 export class Shop {
   // act: { snap(look, kind, w, h) يرسم صورة، audio, go(view) }
@@ -52,7 +52,7 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
         const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; b.dataset.id = i.id; b.className = 'item'; b.setAttribute('aria-pressed', i.id === id); pic.width = 320; pic.height = 200;
         const tag = document.createElement('span'), w = this.worn[this.kind] === i.id; tag.innerHTML = w ? 'مركّبة' : this.bought(i.id) ? 'عندك' : mode.live ? 'مفتوحة' : `${COIN}${money(i.price)}`; tag.className = w ? 'on' : this.owns(i.id) ? 'own' : 'cost';
         const n = document.createElement('b'); n.textContent = i.name; b.append(pic, n, tag); const t = this.thumbs.get(i.id); if (t) pic.getContext('2d').drawImage(t, 0, 0, 320, 200);
-        b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; if (canParade(i.kind)) this.toggle(i.id); else this.act.audio.preview(soundOf(i)); this.render(); $('shop-view').parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; return b;
+        b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; if (canParade(i.kind)) this.toggle(i.id); else { this.act.audio.hush(); if (soundOf(i)) this.act.audio.preview(soundOf(i)); else this.act.audio.click(); } this.render(); $('shop-view').parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; return b;
       }));
     }
     this.draw();

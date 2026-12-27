@@ -177,16 +177,12 @@ Object.assign(S, {
   hyd() { const n = len(1.9), m = tonal(n, (t) => 150 + 70 * Math.min(1, t / 0.4) + 25 * t, [[1, 1], [2, 0.6], [3, 0.5], [5.02, 0.3], [9, 0.12]], 0.006, 0.6), h = bp(noise(n), 900, 3400); return outdoor(hit(arr(n, (i, t) => (m[i] * 0.4 + h[i] * 0.35) * Math.min(1, t / 0.12) * Math.min(1, (1.75 - t) / 0.15 > 0 ? (1.75 - t) / 0.15 : 0)), clank(260, 0.35), 1.6, 0.5), 0.1, 0.6); },
   // العجلات تلمس المدرج
   touch() { const n = len(1.1), a = tonal(n, (t) => 1250 - 380 * t, [[1, 1], [1.02, 0.8], [2.1, 0.4]], 0.03, 6), h = bp(noise(n), 700, 3500); return outdoor(hit(arr(n, (i, t) => (a[i] * 0.4 + h[i]) * (exp(-t / 0.14) + (t > 0.22 ? 0.7 * exp(-(t - 0.22) / 0.16) : 0)) * Math.min(1, t / 0.01)), thud(65, 0.4), 0, 0.8), 0.15); },
-  sack: () => outdoor(hit(hit(new Float32Array(len(0.9)), thud(75, 0.5), 0, 1), thud(95, 0.4), 0.26, 0.6), 0.12),
-  stone: () => outdoor(hit(hit(new Float32Array(len(1.1)), thud(52, 0.8), 0, 1.3), clank(900, 0.2), 0.02, 0.12), 0.25),
-  steel: () => outdoor(hit(hit(hit(new Float32Array(len(1.3)), thud(90, 0.5), 0, 0.8), clank(240, 1), 0.01, 0.6), clank(330, 0.8), 0.24, 0.4), 0.25),
-  cloth() { const n = len(1.1), h = bp(noise(n), 250, 2600); return outdoor(arr(n, (i, t) => { let s = 0; for (const [a, g] of [[0.02, 1], [0.21, 0.7], [0.37, 0.85], [0.6, 0.4]]) if (t > a) s += g * exp(-(t - a) / 0.05) * Math.min(1, (t - a) / 0.012); return h[i] * s; }), 0.06); },
   spray() { const n = len(1.3), h = hp(noise(n), 2600); return arr(n, (i, t) => h[i] * (Math.min(1, t / 0.04) * (t < 0.45 ? 1 : exp(-(t - 0.45) / 0.03)) + (t > 0.62 ? Math.min(1, (t - 0.62) / 0.04) * exp(-Math.max(0, t - 1) / 0.05) : 0))); },
 });
 
 // ضبط القوة، وقص الصمت من الطرفين
 function finish(x, id) {
-  const hard = id.startsWith('hit') || /^(air|sack|stone|steel|cloth|spray|touch)$/.test(id), drive = hard ? 1.9 : 1.5, lim = hard ? 0.12 : id[0] === 'a' ? 0.22 : id[0] === 'm' ? 0.3 : 0.4;
+  const hard = id.startsWith('hit') || /^(air|spray|touch)$/.test(id), drive = hard ? 1.9 : 1.5, lim = hard ? 0.12 : id[0] === 'a' ? 0.22 : id[0] === 'm' ? 0.3 : 0.4;
   x = peak(hp(x, 28)); const e = lp1(arr(x.length, (i) => x[i] * x[i]), 14); for (let i = 0; i < e.length; i++) e[i] = Math.sqrt(Math.max(e[i], 1e-7));
   const p = Float32Array.from(e).sort()[(e.length * 0.88) | 0]; x = peak(arr(x.length, (i) => x[i] / Math.max(e[i] / p, 0.55) ** lim));
   const cut = /^jet\d$/.test(id) ? len(0.5) : 0, top = e.reduce((m, v) => Math.max(m, v), 0) * 0.02; let end = x.length; while (end > 1 && e[end - 1] < top) end--; end = Math.min(x.length, end + len(0.1));
