@@ -77,7 +77,7 @@ export class Builder {
   build() {
     const g = new THREE.Group();
     for (const [mat, geo] of this.geometries()) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); }
-    return g;
+    if (this.moves) g.userData.moves = this.moves; return g;
   }
 }
 
@@ -93,7 +93,10 @@ export function lamp(color, x, y, z, s = 0.16) {
   m.position.set(x, y, z); return m;
 }
 
-export function wheel(b, M, x, z, r = 0.74, w = 0.6) {
+// يعلّم قطع تتحرك وقت المشي (كفر، رجل تثبيت، جنزير)، عشان عرض المتجر يفصلها ويحركها. باقي اللعبة ما يتأثر
+export function moving(b, kind, at, fn) { const was = new Map([...b.parts].map(([m, l]) => [m, l.length])); fn(); (b.moves ||= []).push({ kind, ...at, list: [...b.parts].map(([m, l]) => [m, was.get(m) || 0, l.length]).filter(([, a, z]) => z > a) }); }
+export function wheel(b, M, x, z, r = 0.74, w = 0.6) { moving(b, 'wheel', { x, y: r, z, r }, () => drawWheel(b, M, x, z, r, w)); }
+function drawWheel(b, M, x, z, r, w) {
   const s = Math.sign(x), e = r * 0.86;
   const g = new THREE.LatheGeometry([[r * 0.55, -w / 2], [e, -w / 2], [r, -w * 0.32], [r, w * 0.32], [e, w / 2], [r * 0.55, w / 2]].map(([a, h]) => new THREE.Vector2(a, h)), 20);
   g.rotateZ(Math.PI / 2); b.add(g, M.tire, { x, y: r, z, uv: 0.9 });
@@ -130,7 +133,7 @@ export function truck(b, M, P, { front, rear, axles }) {
   for (const z of axles) for (const s of [-1, 1]) wheel(b, M, s * 1.36, z);
 }
 
-export function jacks(b, M, zs) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.7, 0.2, 0.24, M.paintDark, s * 1.75, 1.15, z); b.cyl(0.11, 0.11, 1.2, M.steel, s * 2.0, 0.65, z, { seg: 8 }); b.cyl(0.36, 0.42, 0.12, M.steel, s * 2.0, 0.07, z); } }
+export function jacks(b, M, zs) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.7, 0.2, 0.24, M.paintDark, s * 1.75, 1.15, z); moving(b, 'leg', {}, () => { b.cyl(0.11, 0.11, 1.2, M.steel, s * 2.0, 0.65, z, { seg: 8 }); b.cyl(0.36, 0.42, 0.12, M.steel, s * 2.0, 0.07, z); }); } }
 
 function fins(b, mat, { n = 4, r, z, span, chord, sweep = 0.4, off = Math.PI / 4 }) {
   for (let i = 0; i < n; i++) {

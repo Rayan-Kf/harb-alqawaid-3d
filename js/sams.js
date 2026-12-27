@@ -1,7 +1,7 @@
 // الدفاعات العالمية: سام-6 وباتريوت وإس-400 وثاد، على أشكالها المعروفة. شكل بس، ونفس قوانين الدفاع الجوي.
 // الأجزاء المتحركة نفسها: turret يلف، elev يرتفع، tubes تختفي كل ما انطلق صاروخ.
 import * as THREE from 'three';
-import { Builder, piece, wheel, lamp } from './models.js';
+import { Builder, piece, wheel, moving, lamp } from './models.js';
 import { materials } from './textures.js';
 
 const none = () => new THREE.Object3D(), std = (o) => new THREE.MeshStandardMaterial(o), once = {}, get = (k, f) => (once[k] ||= f());
@@ -12,7 +12,7 @@ function round(g, x, y, z) { const { on, off } = caps(); g.position.set(x, y, z)
 const slots = (list) => { const { on, off } = caps(), step = 8 / list.length, out = Array.from({ length: 8 }, () => { const o = none(); o.material = on; o.userData = { on, off }; return o; }); list.forEach((o, i) => { out[Math.floor(i * step)] = o; }); return out; };
 const slab = (pts, w, dx = 0) => { const s = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2).translate(dx, 0, 0); };
 const fin = (b, m, r, z, a, [c0, c1, span, sweep], x = 0, y = 0) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(span, sweep); s.lineTo(span, sweep + c1); s.lineTo(0, c0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }).translate(r, 0, -0.018).rotateX(Math.PI / 2); g.rotateZ(a); b.add(g, m, { x, y, z }); };
-function outrigger(b, M, zs, w = 1.6) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.95, 0.2, 0.26, M.paintDark, s * w, 1.12, z); b.cyl(0.1, 0.1, 1.05, M.steel, s * (w + 0.42), 0.62, z, { seg: 10 }); b.cyl(0.34, 0.42, 0.1, M.steel, s * (w + 0.42), 0.06, z); } }
+function outrigger(b, M, zs, w = 1.6) { for (const z of zs) for (const s of [-1, 1]) { b.box(0.95, 0.2, 0.26, M.paintDark, s * w, 1.12, z); moving(b, 'leg', {}, () => { b.cyl(0.1, 0.1, 1.05, M.steel, s * (w + 0.42), 0.62, z, { seg: 10 }); b.cyl(0.34, 0.42, 0.1, M.steel, s * (w + 0.42), 0.06, z); }); } }
 
 // ---------- سام-6: مجنزرة واطية وعليها ثلاث صواريخ جنب بعض ----------
 function sam6(k) {
@@ -22,8 +22,8 @@ function sam6(k) {
     for (const s of [-1, 1]) {
       // جنزير: ست عجلات، والمسنّن قدام والشدّاد ورا
       const t = new THREE.Shape(); t.moveTo(f + 0.75, 0.02); t.lineTo(r - 0.85, 0.02); t.quadraticCurveTo(r + 0.05, 0.3, r + 0.02, 0.85); t.quadraticCurveTo(r - 0.05, 1.18, r - 0.4, 1.2); t.lineTo(f + 0.4, 1.22); t.quadraticCurveTo(f - 0.05, 1.2, f - 0.05, 0.85); t.quadraticCurveTo(f, 0.35, f + 0.75, 0.02); const h = new THREE.Path(); h.moveTo(f + 0.8, 0.13); h.lineTo(r - 0.88, 0.13); h.quadraticCurveTo(r - 0.08, 0.36, r - 0.1, 0.84); h.quadraticCurveTo(r - 0.14, 1.07, r - 0.42, 1.09); h.lineTo(f + 0.42, 1.11); h.quadraticCurveTo(f + 0.08, 1.09, f + 0.07, 0.84); h.quadraticCurveTo(f + 0.1, 0.42, f + 0.8, 0.13); t.holes.push(h);
-      b.add(new THREE.ExtrudeGeometry(t, { depth: 0.52, bevelEnabled: false }).translate(0, 0, -0.26).rotateY(-Math.PI / 2), M.tire, { x: s * 1.52, uv: 0.9 }); for (let i = 0; i < 26; i++) for (const y of [0.0, 1.23]) b.box(0.56, 0.05, 0.13, M.dark, s * 1.52, y + 0.01, f + 0.75 + i * ((r - f - 1.5) / 25), { r: 0 });
-      for (let i = 0; i < 6; i++) { const z = f + 1.35 + i * 1.12; b.cyl(0.42, 0.42, 0.34, M.tire, s * 1.52, 0.55, z, { axis: 'x', seg: 24 }); b.cyl(0.3, 0.3, 0.38, P, s * 1.52, 0.55, z, { axis: 'x', seg: 20 }); b.cyl(0.09, 0.11, 0.46, M.steel, s * 1.53, 0.55, z, { axis: 'x', seg: 8 }); }
+      b.add(new THREE.ExtrudeGeometry(t, { depth: 0.52, bevelEnabled: false }).translate(0, 0, -0.26).rotateY(-Math.PI / 2), M.tire, { x: s * 1.52, uv: 0.9 }); moving(b, 'track', { x: s * 1.52, w: 0.56, f: f - 0.05, r: r + 0.03, top: 1.22 }, () => { for (let i = 0; i < 26; i++) for (const y of [0.0, 1.23]) b.box(0.56, 0.05, 0.13, M.dark, s * 1.52, y + 0.01, f + 0.75 + i * ((r - f - 1.5) / 25), { r: 0 }); });
+      for (let i = 0; i < 6; i++) { const z = f + 1.35 + i * 1.12; moving(b, 'wheel', { x: s * 1.52, y: 0.55, z, r: 0.5 }, () => { b.cyl(0.42, 0.42, 0.34, M.tire, s * 1.52, 0.55, z, { axis: 'x', seg: 24 }); b.cyl(0.3, 0.3, 0.38, P, s * 1.52, 0.55, z, { axis: 'x', seg: 20 }); b.cyl(0.09, 0.11, 0.46, M.steel, s * 1.53, 0.55, z, { axis: 'x', seg: 8 }); for (let k = 0; k < 5; k++) b.cyl(0.04, 0.04, 0.41, M.dark, s * 1.52, 0.55 + Math.cos(k * 1.257) * 0.2, z + Math.sin(k * 1.257) * 0.2, { axis: 'x', seg: 6 }); }); }
       for (const [z, y, q] of [[f + 0.42, 0.74, 0.34], [r - 0.42, 0.74, 0.3]]) { b.cyl(q, q, 0.36, M.paintDark, s * 1.52, y, z, { axis: 'x', seg: 14 }); b.cyl(0.1, 0.1, 0.44, M.steel, s * 1.53, y, z, { axis: 'x', seg: 8 }); }
       b.box(0.62, 0.05, r - f, P, s * 1.53, 1.4, -0.35); b.box(0.5, 0.26, 1.1, M.paintDark, s * 1.52, 1.6, 2.4); b.cyl(0.13, 0.13, 0.1, M.lens, s * 1.1, 1.42, f + 0.55, { axis: 'z' }); b.box(0.34, 0.05, 0.05, M.dark, s * 1.1, 1.6, f + 0.6, { r: 0 }); b.box(0.42, 0.2, 0.06, M.glass, s * 0.55, 1.78, f + 1.55, { rx: 0.35 }); b.cyl(0.32, 0.34, 0.1, M.paintDark, s * 0.62, 1.8, f + 2.3, { seg: 20 }); b.cyl(0.02, 0.03, 2.4, M.dark, s * 1.35, 2.7, 3.2, { seg: 5 });
     }

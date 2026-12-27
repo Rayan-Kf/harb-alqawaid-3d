@@ -36,20 +36,42 @@ function jetShow(root, L, id, sound) {
     u.gear.visible = p.y < 12; u.glow.visible = t < 8.4; u.glow.scale.z = (t < 5.6 ? clamp(t / 1.2) * (big ? 0.35 : 1.3) : big ? 0.3 : 0.7) + Math.random() * 0.25;
     if (t > 0.5 && t < 3 && Math.random() < 0.7) fx.smoke.emit({ x: p.x - 8, y: 0.8, z: p.z + (Math.random() - 0.5) * 3, vx: -9, vy: 1, vz: (Math.random() - 0.5) * 6, life: 1.6, size: 1.2, sizeEnd: 6, color: [0.8, 0.7, 0.58], alpha: 0.22, drag: 1.4 });
     if (t > 10.45 && !hit) { hit = true; for (let i = 0; i < 26; i++) fx.smoke.emit({ x: p.x + 1, y: 0.7, z: p.z + (i % 2 ? 1.6 : -1.6), vx: 6 + Math.random() * 6, vy: 0.8 + Math.random(), vz: (Math.random() - 0.5) * 3, life: 1.3, size: 0.8, sizeEnd: 4.5, color: [0.86, 0.84, 0.8], alpha: 0.5, drag: 1.6 }); }
-    look.lerp(p, cut ? 1 : clamp(dt * 9)); const d = eye.distanceTo(look); cam.position.copy(eye); cam.fov = clamp(2 * Math.atan((big ? 17 : 12) / d) * 57.3, 9, 46) * tall; cam.lookAt(look.x, look.y + 1, look.z);
+    look.lerp(p, cut ? 1 : clamp(dt * 9)); const d = eye.distanceTo(look); cam.position.copy(eye); cam.fov = clamp(2 * Math.atan((big ? 12.5 : 9) / d) * 57.3, 9, 46) * tall; cam.lookAt(look.x, look.y + 1, look.z);
   } };
+}
+
+// يفصل القطع اللي تتحرك وقت المشي عن جسم الشاحنة: الكفرات تلف، والجنزير يمشي، وأرجل التثبيت مرفوعة لين توقف
+function undercarriage(g) {
+  const moves = g.userData.moves || [], made = [], cut = (geo, ranges) => {
+    const out = new THREE.BufferGeometry(), n = ranges.reduce((s, r) => s + r[1], 0);
+    for (const k of ['position', 'normal', 'uv']) { const src = geo.attributes[k], z = src.itemSize, a = new Float32Array(n * z); let o = 0; for (const [s, c] of ranges) { a.set(src.array.subarray(s * z, (s + c) * z), o); o += c * z; } out.setAttribute(k, new THREE.BufferAttribute(a, z)); } made.push(out); return out;
+  };
+  const spin = [], legs = [], belts = [], body = [...g.children].filter((m) => m.isMesh && m.geometry.userData.parts), taken = new Map(body.map((m) => [m.material, new Set()]));
+  for (const mv of moves) {
+    const o = new THREE.Group(); if (mv.kind === 'wheel') o.position.set(mv.x, mv.y, mv.z);
+    for (const [mat, a, z] of mv.list) { const m = body.find((e) => e.material === mat); if (!m) continue; const ps = m.geometry.userData.parts.slice(a, z); for (let i = a; i < z; i++) taken.get(mat).add(i); if (mv.kind === 'track') continue; const geo = cut(m.geometry, ps.map((p) => [p.start, p.count])); if (mv.kind === 'wheel') geo.translate(-mv.x, -mv.y, -mv.z); o.add(new THREE.Mesh(geo, mat)); }
+    if (mv.kind === 'track') { // حلقات الجنزير تمشي على مسار حوله
+const f = mv.f, r = mv.r, T = mv.top, P = [[f + 0.8, 0.02], [r - 0.85, 0.02], [r - 0.2, 0.3], [r, 0.8], [r - 0.12, T - 0.15], [r - 0.45, T], [f + 0.45, T], [f + 0.12, T - 0.15], [f, 0.85]], way = P.map((p, i) => { const q = P[(i + 1) % P.length]; return { p, dz: q[0] - p[0], dy: q[1] - p[1], len: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }), L = way.reduce((s, e) => s + e.len, 0), n = Math.round(L / 0.26), geo = new THREE.BoxGeometry(mv.w, 0.06, 0.13), mat = new THREE.MeshStandardMaterial({ color: 0x23211d, roughness: 0.8, metalness: 0.4 }), links = new THREE.InstancedMesh(geo, mat, n); made.push(geo, mat); links.position.x = mv.x; g.add(links); belts.push({ links, n, L, way });
+    } else { g.add(o); if (mv.kind === 'wheel') spin.push([o, mv.r]); else legs.push(o); }
+  }
+  for (const m of body) { const gone = taken.get(m.material); if (gone.size) m.geometry = cut(m.geometry, m.geometry.userData.parts.filter((_, i) => !gone.has(i)).map((p) => [p.start, p.count])); }
+  const d = new THREE.Object3D();
+  return { roll(dist, down) {
+    for (const [o, r] of spin) o.rotation.x = -dist / r; for (const o of legs) o.position.y = 0.5 * (1 - down);
+    for (const b of belts) { for (let i = 0; i < b.n; i++) { let s = (i / b.n * b.L + dist) % b.L, k = 0; while (k < b.way.length - 1 && s > b.way[k].len) s -= b.way[k++].len; const e = b.way[k], u = s / e.len; d.position.set(0, e.p[1] + e.dy * u, e.p[0] + e.dz * u); d.rotation.x = -Math.atan2(e.dy, e.dz); d.updateMatrix(); b.links.setMatrixAt(i, d.matrix); } b.links.instanceMatrix.needsUpdate = true; }
+  }, dispose() { for (const x of made) x.dispose(); } };
 }
 
 function gunShow(root, L, id, sound) {
   const kind = id.slice(0, 2), n = +id.slice(2), [type, X] = TYPE[kind], Z = 122; base(root, L, type); const a = makeAirfield(BLUE); a.group.position.set(0, 0, 182); a.parts.jet.userData.bomb.visible = false; root.add(a.group);
-  const p = makePlatform(type, BLUE), g = p.group, P = p.parts; root.add(g); const ARRIVE = 2.3, FIRE = kind === 'rd' ? 2.7 : 3.9, shell = P.missile || P.drone, rest = P.pivot?.rotation.x, yaw = P.head?.rotation.y || 0, home = shell?.position.clone();
+  const p = makePlatform(type, BLUE), g = p.group, P = p.parts, under = undercarriage(g); root.add(g); const ARRIVE = 2.3, FIRE = kind === 'rd' ? 2.7 : 3.9, shell = P.missile || P.drone, rest = P.pivot?.rotation.x, yaw = P.head?.rotation.y || 0, home = shell?.position.clone();
   const aim = P.elev?.parent ? P.elev.rotation.x : null, tubes = (P.tubes || []).filter((t) => t.parent), side = kind === 'ml' || kind === 'dp' ? -1 : 1, look = V(X, 3.6, Z), w = V(), was = V(), dir = V(), shots = [];
   // مجنزرة صوتها غير الشاحنة، وسلاح مجنزر يرمي اثنين
   sound(n === 3 ? 'track' : 'truck', { gain: 0.9 }); sound(id, { delay: FIRE - (kind === 'dp' || id === 'ml3' ? 0.12 : 0), gain: kind === 'rd' ? 0.9 : 1.3 });
   if (kind === 'ad') for (const at of id === 'ad3' ? [FIRE + 0.08, FIRE + 0.5] : [FIRE]) shots.push({ at, tube: tubes[shots.length * 2 % Math.max(1, tubes.length)] });
   const fly = (s) => (id === 'ad2' ? (s < 1.05 ? 11 * s - 1.5 * s * s : 9.9 + 5 * (s - 1.05) + 75 * (s - 1.05) ** 2) : 10 * s + 42 * s * s);
-  return { end: kind === 'rd' ? 7.6 : 8, step(t, dt, fx, cam, tall) {
-    const k = clamp(t / ARRIVE), go = 1 - (1 - k) ** 2.2, rock = t > ARRIVE ? Math.sin((t - ARRIVE) * 13) * Math.exp(-(t - ARRIVE) * 4) * 0.02 : -0.012 * (1 - k); g.position.set(X, 0.68, mix(Z + 24, Z, go)); g.rotation.x = rock; if (P.rack) P.rack.visible = t > ARRIVE + 0.2;
+  return { end: kind === 'rd' ? 7.6 : 8, dispose: under.dispose, step(t, dt, fx, cam, tall) {
+    const k = clamp(t / ARRIVE), go = 1 - (1 - k) ** 2.2, rock = t > ARRIVE ? Math.sin((t - ARRIVE) * 13) * Math.exp(-(t - ARRIVE) * 4) * 0.02 : -0.012 * (1 - k); g.position.set(X, 0.68, mix(Z + 24, Z, go)); g.rotation.x = rock; under.roll(24 * go, soft(ARRIVE, ARRIVE + 0.5, t)); if (P.rack) P.rack.visible = t > ARRIVE + 0.2;
     if (k < 0.92) for (const s of [-1.5, 1.5]) if (Math.random() < 0.6) fx.smoke.emit({ x: X + s, y: 0.9, z: g.position.z + 5, vx: s, vy: 0.8, vz: 2.5, life: 1.8, size: 1, sizeEnd: 5, color: [0.78, 0.66, 0.5], alpha: 0.28, drag: 1 });
     let follow = null; const s = t - FIRE, back = soft(6.2, 7.6, t);
     if (P.pivot) { // صاروخ أو مسيّرة: الذراع ترتفع، يطلع، ثم تنزل وتتعبّى
@@ -72,9 +94,10 @@ function gunShow(root, L, id, sound) {
 // يبدأ العرض على اللوحة. sound(id, opts) يشغّل صوت، وalive تقول هل الصفحة لسا مفتوحة. يرجع وعد يكتمل إذا خلص
 export function parade(game, look, kind, id, canvas, sound, alive) {
   return new Promise((done) => {
-    game.useMap('desert'); const L = game.looks[0], hex = game.myHex(); L.apply(look, hex);
+    game.useMap('desert'); // السور العالي والمرافق والمقر الكبير يوقفون قدام الكاميرا، فنخفيها وقت العرض
+    const L = game.looks[0], hex = game.myHex(); L.apply({ ...look, mark: 'mark0', ...(kind === 'jet' ? { wall: 'wall0', tent: 'tent0' } : {}) }, hex);
     const w = Math.min(1280, canvas.width), h = Math.round(w * canvas.height / canvas.width), tall = w / h < 1.5 ? 1.16 : 1, g = canvas.getContext('2d'), fx = game.effects; let show, st, t = 0, last = 0, over = false;
-    const stop = () => { if (over) return; over = true; game.parade = null; st?.close(); L.apply(game.myLook(), hex); done(); };
+    const stop = () => { if (over) return; over = true; game.parade = null; st?.close(); show?.dispose?.(); L.apply(game.myLook(), hex); done(); };
     try { st = open(game, { w, h, cam: [0, 5, 100], at: [0, 3, 122], fov: 45, mood: NOON, live: true, build: (root) => { show = (kind === 'jet' ? jetShow : gunShow)(root, L, id, sound); } }); st.root.traverse((o) => { o.frustumCulled = false; }); } catch (e) { console.warn(e); stop(); return; }
     game.parade = stop;
     const tick = (now) => {
