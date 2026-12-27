@@ -144,7 +144,7 @@ class Game {
   }
 
   openSetup(mode) {
-    this.leaveRoom();
+    this.leaveRoom(); this.random = null;
     if (mode === 'bot') this.mode = 'bot';
     this.home.hide(); $('hud').classList.add('hidden');
     this.setupScreen.open(mode);
@@ -297,6 +297,7 @@ class Game {
       onMessage: (t, m) => { if (this.session === sess) this.onNet(t, m); },
       onPeer: () => { if (this.session === sess) this.onPeerJoined(); },
       onLost: () => { if (this.session === sess) this.onPeerLost(); },
+      link: this.account.linkRules(() => this.session === sess && this.state.phase === 'battle', () => !!this.random),
     });
     this.session = sess;
     this.hostCfg = null; this.guestSetup = null;
