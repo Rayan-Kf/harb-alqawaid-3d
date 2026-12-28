@@ -271,7 +271,7 @@ export class HUD {
       const cap = S.magCapacity('player', kind);
       const ammoEl = el.querySelector('.ammo');
       if (ammoEl.childElementCount !== cap) { ammoEl.innerHTML = ''; for (let i = 0; i < cap; i++) ammoEl.appendChild(h('i')); }
-      [...ammoEl.children].forEach((c, i) => c.classList.toggle('full', i < m.ammo));
+      [...ammoEl.children].forEach((c, i) => { const next = m.restockLeft > 0 && i === m.ammo; c.classList.toggle('full', i < m.ammo); c.classList.toggle('next', next); if (next) c.style.setProperty('--f', `${Math.round((1 - (m.restockLeft - (m.loading - 1) * m.each) / m.each) * 100)}%`); });
       el.querySelector('.w-count').textContent = `${m.ammo}/${cap}`;
       const c = S.canLaunch('player', kind);
       const fire = el.querySelector('.w-fire');
