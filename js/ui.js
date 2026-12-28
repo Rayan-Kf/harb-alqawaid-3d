@@ -109,7 +109,8 @@ const UPG = {
   MAG_MISSILE: { name: 'مخزن الصواريخ' },
   MAG_DRONE: { name: 'مخزن المسيّرات' },
 };
-export const TENT_NAMES = ['خيمة 1', 'خيمة 2', 'خيمة 3'];
+const FORM = R.TENTS > 3 ? '7rb.formation2' : '7rb.formation'; // تشكيلة 2 ضد 2 لحالها
+export const TENT_NAMES = Array.from({ length: R.TENTS }, (_, i) => `خيمة ${i + 1}`);
 
 export class HUD {
   constructor(game) {
@@ -505,7 +506,7 @@ export class HUD {
       if (canFort) {
         const price = R.COSTS.FORTIFY[t.level];
         const blocked = t.level === 0 && S.fortifiedCount('player') >= R.MAX_FORTIFIED_TENTS;
-        const text = blocked ? 'وصلت خيمتين' : `تحصين ${price}⚡`;
+        const text = blocked ? (R.MAX_FORTIFIED_TENTS > 2 ? 'وصلت 3 خيام' : 'وصلت خيمتين') : `تحصين ${price}⚡`;
         if (v.btn.textContent !== text) v.btn.textContent = text;
         v.btn.disabled = blocked || me.money < price || S.phase !== 'battle';
       }
@@ -702,7 +703,7 @@ export class SetupScreen {
     this.onReady = onReady;
     this.audio = audio;
     this.online = online; // { host(), join(code), leave(), back(), roomChanged(), ... }
-    const saved = JSON.parse(store.get('7rb.formation') || 'null');
+    const saved = JSON.parse(store.get(FORM) || 'null');
     this.platforms = saved?.platforms || ['MISSILE_LAUNCHER', 'DRONE_PAD', 'RADAR', 'AIR_DEFENSE'];
     this.general = saved?.general < R.TENTS ? saved.general : 1;
     this.difficulty = store.get('7rb.difficulty') || 'field';
@@ -967,7 +968,7 @@ export class SetupScreen {
     store.set('7rb.difficulty', this.difficulty);
     store.set('7rb.quality', this.quality);
     if (this.mode !== 'random' && !(this.mode === 'online' && (this.random || this.room.role === 'guest'))) store.set('7rb.auto', autoDef ? 'on' : 'off');
-    if ($('setup-save').checked) store.set('7rb.formation', JSON.stringify({ platforms: this.platforms, general: this.general }));
+    if ($('setup-save').checked) store.set(FORM, JSON.stringify({ platforms: this.platforms, general: this.general }));
     const startsNow = this.onReady({ mode: this.mode, platforms: [...this.platforms], general: this.general, difficulty: this.difficulty, autoDefense: autoDef, minutes: this.minutes, quality: this.quality });
     if (startsNow) this.hide();
     else { this.waiting = true; this.render(); }
