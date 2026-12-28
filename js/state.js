@@ -434,7 +434,7 @@ export class GameState {
     if (!t || t.destroyed) return { ok: false, reason: 'الخيمة غير موجودة' };
     if (t.damaged) return { ok: false, reason: 'الخيمة انضربت وما تنحصّن' };
     if (t.level >= 2) return { ok: false, reason: 'وصلت أعلى تحصين' };
-    if (t.level === 0 && this.fortifiedCount(side) >= R.MAX_FORTIFIED_TENTS) return { ok: false, reason: 'تقدر تحصّن خيمتين بس' };
+    if (t.level === 0 && this.fortifiedCount(side) >= R.MAX_FORTIFIED_TENTS) return { ok: false, reason: R.MAX_FORTIFIED_TENTS > 2 ? 'تقدر تحصّن 3 خيام بس' : 'تقدر تحصّن خيمتين بس' };
     const price = R.COSTS.FORTIFY[t.level];
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     t.level++; t.hp = t.maxHp = R.TENT_HP[t.level];
@@ -542,7 +542,7 @@ export class GameState {
     this.incomeAcc += dt;
     while (this.incomeAcc >= 1) {
       this.incomeAcc -= 1;
-      for (const side of SIDES) this.earn(side, this.incomeRate());
+      this.income = true; for (const side of SIDES) this.earn(side, this.incomeRate()); this.income = false;
     }
 
     for (const side of SIDES) this.updateSide(side, dt);
@@ -804,12 +804,7 @@ export class GameState {
         A.stats.hits++;
         if (t.hp <= 0) {
           t.hp = 0; t.destroyed = true; A.stats.tent++;
-          if (D.general === tg.index) {
-            A.knowledge.tents[tg.index] = 'general';
-            this.emit('impact', { proj: p, result: 'general', tent: tg.index, side: def });
-            this.finish(att, 'general', { tent: tg.index, kind: p.kind });
-            return;
-          }
+          if (this.headDown(att, def, tg.index, p)) return;
           A.knowledge.tents[tg.index] = 'empty';
           this.earn(att, R.BOUNTY.EMPTY_TENT);
           D.morale = Math.max(0, D.morale - R.MORALE.EMPTY_TENT);
@@ -821,6 +816,14 @@ export class GameState {
         }
       }
     }
+  }
+
+  // فيها القائد؟ انتهت الجولة. و2 ضد 2 لها حساب ثاني في duo.js
+  headDown(att, def, tent, p) {
+    if (this.sides[def].general !== tent) return false;
+    this.sides[att].knowledge.tents[tent] = 'general';
+    this.emit('impact', { proj: p, result: 'general', tent, side: def });
+    this.finish(att, 'general', { tent, kind: p.kind }); return true;
   }
 
   // كم شي باقي واقف في القاعدة: المنصات والمطار، واللي تحت البناء محسوب
