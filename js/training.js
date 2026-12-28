@@ -71,7 +71,7 @@ function lessons(t) {
     { part: 'الهجوم', brief: 'اضغط الزر اللي ينوّر وشف صاروخك لين يضرب.', title: 'تتبّع سلاحك', hold: 1500, glow: cam('تتبّع سلاحي'), next: true, init: () => { t.count = 0; }, tick: () => { t.again(); if (t.okAt && S().projectiles.some((p) => p.owner === 'player' && p.state === 'flying')) t.okAt = performance.now(); g.speed = t.okAt || g.director.mode === 'follow' ? 1 : 0; }, end: () => { g.speed = 1; }, hint: () => (t.mini ? '' : 'الوقت واقف لين تضغطه'), done: () => g.director.mode === 'follow',
       text: 'اضغط «تتبّع سلاحي» وشف صاروخك لين يضرب.' },
     { part: 'الهجوم', brief: 'خلصت صواريخك؟ اضغط «تعبئة».', title: 'عبّ المخزن', tab: 'attack', need: () => S().refillPrice('player', 'MISSILE'), glow: weapon('MISSILE', '.w-restock'), init: () => { if (!me().mags.MISSILE.restockLeft) me().mags.MISSILE.ammo = 0; },
-      done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك؟ اضغط «تعبئة»، وتاخذ ${W.MISSILE.restock} ثواني. عبّ قبل ما تخلص كلها، لأن السعر واحد.` },
+      done: () => me().mags.MISSILE.restockLeft > 0, text: `خلصت صواريخك؟ اضغط «تعبئة»، وتاخذ ${W.MISSILE.restock} ثواني، وكل صاروخ يجهز ترميه على طول.` },
 
     { part: 'الدفاع', brief: 'الرادار يكشف اللي جايك، وصواريخ الاعتراض تصده.', title: 'قائمة الدفاع', tab: 'defense', glow: () => q('#defense-panel'), next: true,
       text: 'الرادار يوريك اللي جايك من بعيد.\nوصواريخ الاعتراض تصده، وترجع لحالها.\nوتقدر تطوّر الاثنين من هنا.' },
