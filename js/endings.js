@@ -1,6 +1,7 @@
 // نهايات الجولة غير الفوز: ضربة المقر، وانهيار المعنويات، والتعادل.
 import * as THREE from 'three';
 import { tentDeath, DEATH_SECONDS, CALM_SECONDS } from './tent.js';
+import { lang, tr } from './i18n.js';
 import { hqFeeds, quiet } from './hq.js';
 import { tentPos } from './layout.js';
 import { drawFlag, flagPicture } from './flag.js';
@@ -39,7 +40,7 @@ function truce(game) {
   const cloth = [mine(U), theirs(U)].map((draw, i) => { const z = i ? -2.5 : 2.5; add(new THREE.CylinderGeometry(0.05, 0.085, 8.4, 12), M.steel, -4.6, 4.2, z); add(new THREE.SphereGeometry(0.13, 14, 10), own(new THREE.MeshStandardMaterial({ color: 0xe0b04a, metalness: 0.9, roughness: 0.28 })), -4.6, 8.5, z); add(new THREE.CylinderGeometry(0.5, 0.62, 0.4, 20), M.concrete, -4.6, 0.3, z); const c = document.createElement('canvas'); c.width = 600; c.height = 356; draw(c); const t = own(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = add(new THREE.PlaneGeometry(3.5, 2.08, 22, 8).rotateY(Math.PI / 2), own(new THREE.MeshStandardMaterial({ map: t, roughness: 0.88, side: THREE.DoubleSide })), -4.6, 7.2, z); m.userData.z = z; return m; });
   const chiefs = [{ ...CREW[0], pen: false }, { ...CREW[1], foe: true }].map((l, i) => { const o = own(new Officer({ ...l, seed: i })); men.add(o.root); return { o, s: i ? -1 : 1 }; });
   const guard = [{ ...CREW[2] }, { ...CREW[3], headset: false, hat: 'red', foe: true }].map((l, i) => { const o = own(new Officer({ ...l, seed: i + 2 })); men.add(o.root); return { o, s: i ? -1 : 1 }; });
-  const box = el('div'), title = el('div', 'v-title calm'), who = el('div', 'v-who'); box.id = 'victory'; who.append(flagPicture(U.flag, U.savedColor(), 'flag-pic', 2), el('b', '', `${U.myTitle() || 'أنت'} و${U.foeTitle()}`), flagPicture(U.foe()?.flag, U.foeColor(), 'flag-pic', 2)); title.append(el('h2', '', 'تعادل'), who); box.append(el('i', 'v-bar top'), el('i', 'v-bar low'), title); document.body.append(box); document.body.classList.add('film'); requestAnimationFrame(() => box.classList.add('on'));
+  const box = el('div'), title = el('div', 'v-title calm'), who = el('div', 'v-who'); box.id = 'victory'; who.append(flagPicture(U.flag, U.savedColor(), 'flag-pic', 2), `${tr(U.myTitle() || 'أنت')} ${lang === 'en' ? '& ' : 'و'}${tr(U.foeTitle())}`, flagPicture(U.foe()?.flag, U.foeColor(), 'flag-pic', 2)); title.append(el('h2', '', 'تعادل'), who); box.append(el('i', 'v-bar top'), el('i', 'v-bar low'), title); document.body.append(box); document.body.classList.add('film'); requestAnimationFrame(() => box.classList.add('on'));
   audio.truce(); const t0 = performance.now(); let last = 0, gone = false;
   const wave = (t) => cloth.forEach((m, n) => { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const col = i % 23, x = col / 22 * 3.5, row = (i / 23) | 0; p.setXYZ(i, (Math.sin(t * 3.2 - x * 1.7 + n) * 0.2 + Math.sin(t * 5.7 - x * 3.1) * 0.06) * Math.min(1, x), 1.04 - row * 0.26 - x * 0.03, -x); } p.needsUpdate = true; m.geometry.computeVertexNormals(); });
   director.playScene((cam) => {
