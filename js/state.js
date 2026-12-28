@@ -80,6 +80,12 @@ function sortiePath(from, to) {
   ];
 }
 
+// الضيف في الأونلاين: skew كم ثانية متأخر أو متقدم عن المضيف، نعوّضها بالتدريج بدون ما يرجع السلاح لورا
+function catchUp(o, dt) {
+  if (!o.skew) return dt;
+  const add = Math.max(-0.7, Math.min(0.7, o.skew * 2)) * dt; o.skew -= add; return dt + add;
+}
+
 export class GameState {
   constructor({ seed = Date.now() % 1e9, autoDefense = true } = {}) {
     this.rng = makeRng(seed);
@@ -147,8 +153,7 @@ export class GameState {
     }
     if (!s.mags[kind]) return { ok: false, reason: 'سلاح غير معروف' };
     const m = s.mags[kind];
-    if (m.restockLeft > 0) return { ok: false, reason: 'المخزن يتعبّى' };
-    if (m.ammo <= 0) return { ok: false, reason: 'المخزن فاضي' };
+    if (m.ammo <= 0) return { ok: false, reason: m.restockLeft > 0 ? 'المخزن يتعبّى' : 'المخزن فاضي' };
     const pads = this.activeOf(side, LAUNCHER_OF[kind]);
     if (pads.length === 0) return { ok: false, reason: kind === 'MISSILE' ? 'ما عندك منصة صواريخ شغالة' : 'ما عندك منصة مسيّرات شغالة' };
     const readyPad = pads.find((p) => p.cooldown <= 0);
@@ -337,7 +342,9 @@ export class GameState {
     if (m.ammo >= this.magCapacity(side, kind)) return { ok: false, reason: 'المخزن مليان' };
     const price = this.refillPrice(side, kind);
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
-    m.restockLeft = R.WEAPONS[kind].restock;
+    // تتعبى وحدة وحدة، وكل وحدة تنرمي أول ما تجهز. المخزن الكامل ياخذ restock ثانية، والناقص أقل
+    const cap = this.magCapacity(side, kind);
+    m.loading = cap - m.ammo; m.each = R.WEAPONS[kind].restock / cap; m.restockLeft = m.loading * m.each;
     this.emit('restock_start', { side, kind });
     return { ok: true };
   }
@@ -591,7 +598,8 @@ export class GameState {
       const m = s.mags[kind];
       if (m.restockLeft > 0) {
         m.restockLeft -= dt;
-        if (m.restockLeft <= 0) { m.restockLeft = 0; m.ammo = this.magCapacity(side, kind); this.emit('restock_done', { side, kind }); }
+        while (m.loading > 0 && m.restockLeft <= (m.loading - 1) * m.each + 1e-6) { m.loading--; m.ammo = Math.min(this.magCapacity(side, kind), m.ammo + 1); }
+        if (m.loading <= 0 || m.restockLeft <= 0) { m.restockLeft = m.loading = 0; this.emit('restock_done', { side, kind }); }
       }
     }
   }
@@ -699,14 +707,14 @@ export class GameState {
         p.pos = { x: p.pos.x + c.vx * dt, y: Math.max(0.3, p.pos.y + c.vy * dt), z: p.pos.z + c.vz * dt };
         c.spin += dt * c.spinRate;
       } else if (p.state === 'flying') {
-        p.t = Math.min(0.995, p.t + dt / p.dur);
+        p.t = Math.min(0.995, p.t + catchUp(p, dt) / p.dur);
         p.pos = this.projPosAt(p, p.t);
       }
     }
     for (const itc of this.interceptors) {
       const p = this.projectiles.find((q) => q.id === itc.targetId);
       itc.prev = { ...itc.pos };
-      itc.t = Math.min(0.99, itc.t + dt / itc.dur);
+      itc.t = Math.min(0.99, itc.t + catchUp(itc, dt) / itc.dur);
       if (p && p.state === 'flying') itc.lastTarget = { ...p.pos };
       const base = this.itcBase(itc);
       const k = itc.willHit ? 0 : Math.min(1, itc.t * 1.2);

@@ -134,7 +134,7 @@ export class PersonaBot extends StrategicBotAI {
     const S = this.state, me = this.me(), at = S.time;
     if (this.scheduled.some((j) => j.at > at + 6) || !(this.on || this.push)) return false;
     if (this.who.late && S.autoDefense && at < S.doubleAt && this.rng() < 0.15) return false;
-    const mM = me.mags.MISSILE.restockLeft > 0 ? 0 : me.mags.MISSILE.ammo, mD = me.mags.DRONE.restockLeft > 0 ? 0 : me.mags.DRONE.ammo;
+    const mM = me.mags.MISSILE.ammo, mD = me.mags.DRONE.ammo;
     const canM = S.canLaunch(this.side, 'MISSILE').ok, canD = S.canLaunch(this.side, 'DRONE').ok;
     const can = { drone: canD, missile: canM, double: canM && mM >= 2, swarm: canD && mD >= 3, combo: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0, feint: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0 };
     let list = Object.entries(this.who.moves).filter(([k]) => can[k]).map(([k, v]) => [v * (TRICKS.includes(k) ? this.skill.trick : 1), k]);

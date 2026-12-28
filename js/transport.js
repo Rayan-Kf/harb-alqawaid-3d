@@ -30,12 +30,17 @@ class SupabaseTransport {
     }
     this.client = SupabaseTransport.client;
   }
-  connect() {
+  // السيرفر أحياناً يتأخر أول مرة، فنحاول مرة ثانية قبل ما نقول للاعب ما رد
+  async connect() {
+    try { return await this.join(6000); } catch { if (this.left) throw new Error('تعذّر الاتصال'); this.drop(); }
+    return this.join(10000);
+  }
+  join(limit) {
     return new Promise((resolve, reject) => {
-      this.channel = this.client.channel(`room-${this.code}`, { config: { broadcast: { self: false, ack: false } } });
-      this.channel.on('broadcast', { event: 'msg' }, ({ payload }) => this.handlers.forEach((h) => h(payload)));
-      const timer = setTimeout(() => reject(new Error('السيرفر ما رد')), 10000);
-      this.channel.subscribe((status) => {
+      const ch = this.channel = this.client.channel(`room-${this.code}`, { config: { broadcast: { self: false, ack: false } } });
+      ch.on('broadcast', { event: 'msg' }, ({ payload }) => { if (ch === this.channel) this.handlers.forEach((h) => h(payload)); });
+      const timer = setTimeout(() => reject(new Error('السيرفر ما رد')), limit);
+      ch.subscribe((status) => {
         if (status === 'SUBSCRIBED') { clearTimeout(timer); resolve(true); }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(timer); reject(new Error('تعذّر الاتصال بالسيرفر')); }
       });
@@ -43,7 +48,8 @@ class SupabaseTransport {
   }
   send(msg) { if (this.channel) this.channel.send({ type: 'broadcast', event: 'msg', payload: msg }); }
   onMessage(fn) { this.handlers.push(fn); }
-  close() { if (this.channel) this.client.removeChannel(this.channel); this.channel = null; }
+  drop() { if (this.channel) this.client.removeChannel(this.channel); this.channel = null; }
+  close() { this.left = true; this.drop(); }
   get kind() { return 'server'; }
 }
 
