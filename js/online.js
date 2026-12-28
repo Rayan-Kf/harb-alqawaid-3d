@@ -91,7 +91,7 @@ export class OnlineSession {
   close() {
     if (this.closed) return;
     this.send('bye');
-    this.closed = true;
+    this.closed = true; if (note) note.hidden = true;
     clearInterval(this.timer);
     setTimeout(() => this.link.close(), 200);
     setTimeout(() => this.transport && this.transport.close(), 300);
@@ -141,6 +141,17 @@ export function eventsForGuest(events) {
   return events.filter((e) => PUBLIC_EVENTS.has(e.type) || e.side === 'enemy').map(copy);
 }
 
+// اللقطة توصل متأخرة شوي، فلو حطينا مكان السلاح مثل ما وصل يرجع لورا وينط.
+// نكمل من المكان اللي يشوفه الضيف، ونسجّل الفرق بالثواني (skew) عشان predict يسرّع أو يهدّي لين يتساوون
+const JUMP = 2;
+function blend(q, before) {
+  const o = before.find((x) => x.id === q.id);
+  if (!o || o.state !== q.state || o.dur !== q.dur || o.leaveAt !== q.leaveAt) return q;
+  if (q.state === 'crashing') return { ...q, crash: o.crash, pos: o.pos, prev: o.prev };
+  const skew = (q.t - o.t) * q.dur;
+  return Math.abs(skew) > JUMP ? q : { ...q, t: o.t, pos: o.pos, prev: o.prev, skew };
+}
+
 // الضيف: يطبّق اللقطة على نسخته المحلية من حالة اللعبة
 export function applySnapshot(view, snap) {
   view.time = snap.time;
@@ -161,8 +172,9 @@ export function applySnapshot(view, snap) {
   snap.host.tents.forEach((t, i) => Object.assign(foe.tents[i], t));
   Object.assign(foe.stats, snap.host.stats);
   foe.general = -1;
-  view.projectiles = snap.projectiles.map(mirrorProj);
-  view.interceptors = snap.interceptors.map(mirrorItc);
+  view.projectiles = snap.projectiles.map((p) => blend(mirrorProj(p), view.projectiles));
+  view.interceptors = snap.interceptors.map((i) => blend(mirrorItc(i), view.interceptors));
+  view.quiet = 0;
 }
 
 export function mirrorEvent(e) {
@@ -173,4 +185,35 @@ export function mirrorEvent(e) {
   if (e.proj) out.proj = mirrorProj(e.proj);
   if (e.itc) out.itc = mirrorItc(e.itc);
   return out;
+}
+
+// ---------- سرعة الجولة وقت التعليق ----------
+// الجولة تمشي بالوقت الحقيقي حتى لو الجهاز يرسم ببطء، عشان بطء جهاز المضيف ما يبطّي الضيف
+export function realStep(game, dt) {
+  if (!['host', 'guest'].includes(game.mode) || !game.onlineStarted || game.state.phase !== 'battle') return dt;
+  return Math.min(1, (performance.now() - (game.lastLogic || 0)) / 1000);
+}
+
+// الضيف: يكمل الحركة لحاله بين اللقطات. إذا طوّل المضيف نوقف وننتظره ونقول للاعب
+const HOLD = 1.2, TELL = 1.6;
+let note = null;
+export function guestStep(S, dt) {
+  S.quiet = S.phase === 'battle' ? (S.quiet || 0) + dt : 0;
+  if (S.quiet < HOLD) S.predict(dt);
+  const slow = S.quiet > TELL;
+  if (slow && !note) { note = document.createElement('div'); note.id = 'net-wait'; note.setAttribute('role', 'status'); note.textContent = 'الاتصال ضعيف، ننتظر خصمك…'; document.getElementById('hud').append(note); }
+  if (note) note.hidden = !slow;
+}
+
+// لو صاحب الغرفة غيّر التبويب، المتصفح يوقف الرسم ويبطّي المؤقتات، فنكمل منطق الجولة بمؤقت من Worker ما يبطى
+export function keepHosting(game) {
+  const step = () => {
+    if (game.mode !== 'host' || !game.onlineStarted) return;
+    const gap = (performance.now() - (game.lastLogic || 0)) / 1000;
+    if (gap > 0.3) game.logicStep(Math.min(2, gap));
+  };
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 200)'], { type: 'text/javascript' }));
+    game.beat = new Worker(url); game.beat.onmessage = step; game.beat.onerror = () => setInterval(step, 1000);
+  } catch { setInterval(step, 1000); }
 }

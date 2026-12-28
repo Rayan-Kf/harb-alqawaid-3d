@@ -1,7 +1,7 @@
 // الاتصال المباشر بين الجهازين (WebRTC). السيرفر يعرّفهم على بعض وقت الانتظار، وبعدها رسائل الجولة تمشي بينهم على طول.
 // إذا ما ضبط خلال ثواني، أو انقطع وسط الجولة، يرجع كل شي على السيرفر بدون ما يضيع أمر.
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-const TRY = 5000, BEAT = 700, DEAD = 3000, AGAIN = 20000, TRIES = 3, KEEP = 8000, HOLD = 1000, ANSWER = 1500;
+const TRY = 5000, BEAT = 700, DEAD = 2200, AGAIN = 20000, TRIES = 3, KEEP = 8000, HOLD = 1000, ANSWER = 1500;
 const now = () => performance.now();
 
 export class DirectLink {
@@ -151,7 +151,7 @@ export class DirectLink {
       if (t - this.heard > DEAD || (!busy && !this.rules.allowed())) { this.fall(); return; }
       try { this.dc.send('.'); } catch { this.fall(); }
     } else if (this.state === 'trying') { if (t - this.since > TRY) this.drop(); }
-    else if (this.host && this.peer && !busy && !this.held && this.tries < TRIES && t - this.last > AGAIN && window.RTCPeerConnection && this.rules.allowed()) this.start();
+    else if (this.host && this.peer && (!busy || this.fell) && !this.held && this.tries < TRIES && t - this.last > AGAIN && window.RTCPeerConnection && this.rules.allowed()) this.start();
   }
 
   // عدّاد الأدمن: الجولة كانت مباشرة، أو بدأت مباشرة وانقطعت، أو عن طريق السيرفر
