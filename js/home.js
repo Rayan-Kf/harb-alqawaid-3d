@@ -8,14 +8,16 @@ import { Admin, mode, duoMine } from './admin.js';
 import { isLive, liveOn } from './base.js';
 import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
+import { Guide, showWin, showNow } from './guide.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATUS = { home: 'متصل', room: 'في غرفة', battle: 'في جولة', offline: 'غير متصل' };
-const SETTINGS = ['settings', 'account', 'flag', 'graphics', 'sound', 'screen'];
+const SETTINGS = ['settings', 'account', 'flag', 'win', 'lang', 'graphics', 'sound', 'screen', 'help'];
 // صفحات يقدر الأدمن يقفلها عند الكل: أي زر يوديك لها يختفي
 const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board' }, shut = (view) => !!GATE[view] && !isLive(GATE[view]);
+const saved = (t) => { for (const e of document.querySelectorAll('.look-saved')) e.textContent = t; };
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
 export class Home {
@@ -87,6 +89,7 @@ export class Home {
       let old = null; try { old = JSON.parse(store.get('7rb.flagold')); } catch { /* ما فيه */ } if (!old) return;
       const L = act.look(); store.set('7rb.flagold', JSON.stringify(L.flag)); L.setLook({ flag: old, win: L.win }); this.editor.history = []; this.editor.picked = null; this.editor.fonts(); this.lookChanged(); act.audio.click();
     };
+    this.guide = new Guide(this);
     this.render(); this.renderBoard(); this.loadBoard();
   }
 
@@ -100,7 +103,7 @@ export class Home {
   // نفس الحساب على أكثر من جهاز: آخر علم انحفظ يطلع فيها كلها خلال ثواني. look بصمة تجي مع كل مزامنة وتتغير إذا تغيّر العلم.
   // ولو فيه تعديل هنا ما وصل السيرفر نرسله بدل ما نمسحه
   async pullLook() {
-    const A = this.account, calm = () => A.me && !this.lookTimer && A.status() === 'home' && this.view !== 'flag', now = A.me?.look;
+    const A = this.account, calm = () => A.me && !this.lookTimer && A.status() === 'home' && !['flag', 'win'].includes(this.view), now = A.me?.look;
     if (!now || now === this.seenLook || this.pulling || !calm()) return;
     if (store.get('7rb.lookwait') === A.key) { this.lookChanged(); return; }
     this.pulling = true; const k = await A.look(), L = this.act.look(); this.pulling = false;
@@ -113,13 +116,13 @@ export class Home {
   // ينحفظ لحاله: في الجهاز على طول، وفي الحساب بعد ما توقف
   lookChanged() {
     if (this.account.key) store.set('7rb.lookwait', this.account.key);
-    clearTimeout(this.lookTimer); $('look-saved').textContent = '';
+    clearTimeout(this.lookTimer); saved(''); showWin(this);
     this.lookTimer = setTimeout(async () => {
       this.lookTimer = null;
       const L = this.act.look(); L.saveLook(); this.drawMe();
       const r = this.account.key ? await this.account.saveLook(L.flag, L.win) : {};
       if (!r.error && !this.lookTimer) store.set('7rb.lookwait', '');
-      $('look-saved').textContent = r.error ? 'انحفظ في جهازك. السيرفر ما رد' : 'انحفظ';
+      saved(r.error ? 'انحفظ في جهازك. السيرفر ما رد' : 'انحفظ');
     }, 700);
   }
 
@@ -145,7 +148,7 @@ export class Home {
     };
   }
 
-  show() { $('home').classList.remove('hidden'); $('play-train').classList.toggle('new', !store.get('7rb.trained')); this.render(); this.loadBoard(); }
+  show() { $('home').classList.remove('hidden'); $('play-train').classList.toggle('new', !store.get('7rb.trained')); this.render(); this.loadBoard(); this.guide.home(); }
   // ترقيت؟ أول ما ترجع للرئيسية ينفتح لك الصندوق. نحفظ آخر رتبة احتفلنا فيها لكل حساب
   promote() {
     const me = this.account.me; if (!me || $('home').classList.contains('hidden')) return;
@@ -338,6 +341,7 @@ export class Home {
       $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
     } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
     this.renderFriends(); this.renderRoomFriends(); this.renderInvite();
-    this.promote(); this.admin.render(); this.shop.render();
+    if (inSet) { showNow(this); showWin(this); }
+    this.promote(); this.admin.render(); this.shop.render(); this.guide?.changed();
   }
 }

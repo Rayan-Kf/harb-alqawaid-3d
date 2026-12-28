@@ -1202,7 +1202,7 @@ class Game {
         onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
         onLeave: leave,
       });
-      this.rematch.show();
+      this.rematch.show(); this.home.guide.sawFlag(foeCard?.flag);
       gain.then((g) => { if (g && this.ended && showGain(g, S.time)) this.audio.victory(); });
     };
     if (won) this.lastScene.over.then(show); else setTimeout(show, film ? film * 1000 : 1500);
