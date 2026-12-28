@@ -68,6 +68,7 @@ button { font-family: inherit; }
 .weapon .ammo { display: flex; gap: 3px; margin: 7px 0; flex-wrap: wrap; direction: ltr; justify-content: flex-end; }
 .weapon .ammo i { width: 9px; height: 18px; border-radius: 2px; background: #5a5f55; }
 .weapon .ammo i.full { background: linear-gradient(#f4f1e6, #b9b4a6); box-shadow: 0 0 4px rgba(255, 255, 255, .25); }
+.weapon .ammo i.next { background: linear-gradient(to top, var(--amber) var(--f, 0%), #5a5f55 var(--f, 0%)); }
 .weapon .ammo.drone i.full { background: linear-gradient(#e6c48a, #a98552); }
 .weapon .w-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
 .weapon .w-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -445,3 +446,6 @@ button, .slot, .tent, .mk { touch-action: manipulation; }
 .c-size { display: none; } #coach.sizing .c-size { display: flex; gap: 10px; margin-top: 10px; } #coach .c-size .btn { width: 52px; height: 44px; font-size: 24px; } #coach .c-size .ui-val { min-width: 52px; font-size: 16px; color: #f2f0ea; }
 #coach.small.sizing { grid-template: "bar bar bar bar bar" 3px "title title part back quit" 34px "text text text text text" auto "size size go go go" auto / 1fr auto auto auto auto; row-gap: 2px; } #coach.small.sizing .c-size { grid-area: size; justify-self: start; margin-top: 4px; }
 @media (max-width: 700px) { #coach.small .c-size { gap: 5px; } #coach.small .c-size .btn { width: 44px; } #coach.small .c-size .ui-val { min-width: 46px; font-size: 15px; } }
+/* الضيف ينتظر المضيف */
+#net-wait { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 9px 16px; border-radius: 9px; background: var(--bg-solid); border: 1px solid #d9a441; color: #ffd98a; font-weight: 700; font-size: 14.5px; white-space: nowrap; pointer-events: none; }
+#net-wait[hidden] { display: none; }
