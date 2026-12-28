@@ -1,7 +1,7 @@
 // الكاميرا: حرة، وستة أوضاع، ولقطة البداية والنهاية، واهتزاز خفيف.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BASE_Z } from './layout.js';
+import { BASE_Z, DUO } from './layout.js';
 import { ICONS } from './rules.js';
 
 export const CAMERA_MODES = [
@@ -25,6 +25,8 @@ const PRESETS = {
   enemy: { pos: V(30, 70, -40), target: V(0, 0, -128) },
   field: { pos: V(300, 210, 40), target: V(0, 0, 0) },
 };
+
+if (DUO) { PRESETS.free = { pos: V(84, 84, 250), target: V(0, 0, 92) }; PRESETS.mybase = { pos: V(0, 78, 226), target: V(0, 0, 126) }; PRESETS.mybaseAir = { pos: V(0, 112, 272), target: V(0, 0, 148) }; PRESETS.enemy = { pos: V(36, 86, -22), target: V(0, 0, -128) }; }
 
 export class CameraDirector {
   constructor(camera, dom) {

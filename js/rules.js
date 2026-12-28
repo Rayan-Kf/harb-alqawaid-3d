@@ -1,4 +1,5 @@
 // قواعد اللعبة: كل الأرقام في مكان واحد، وكل النصوص في الواجهة تقرأ منها.
+import { DUO } from './layout.js';
 // أيقونات مرسومة بدل الإيموجي، شكلها واحد على كل الأجهزة
 const I = (d, extra = '') => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/>${extra}</svg>`;
 const F = 'fill="currentColor" stroke="none"';
@@ -46,12 +47,12 @@ export const GAME_RULES = {
   DOUBLE_INCOME_LAST: 180,      // آخر 3 دقايق الدخل مضاعف، وفي الجولات القصيرة يبدأ أبدر شوي
   BATTLEFIELD_KM: 260,
 
-  SLOTS: 6,                     // خانات القاعدة
-  EXPANSION_SLOTS: 1,           // الخانة السابعة بالتوسيع
-  START_PLATFORMS: 4,
-  MAX_PER_TYPE: 2,
-  TENTS: 3,
-  MAX_FORTIFIED_TENTS: 2,
+  SLOTS: DUO ? 12 : 6,                     // خانات القاعدة
+  EXPANSION_SLOTS: DUO ? 0 : 1,           // الخانة السابعة بالتوسيع
+  START_PLATFORMS: DUO ? 6 : 4, // في 2 ضد 2 لكل قائد
+  MAX_PER_TYPE: DUO ? 4 : 2,
+  TENTS: DUO ? 5 : 3,
+  MAX_FORTIFIED_TENTS: DUO ? 3 : 2,
 
   ECONOMY: {
     START: 160,
@@ -109,7 +110,12 @@ export const GAME_RULES = {
   },
   LAUNCH_SPEED_FACTOR: 0.75,    // تطوير منصة الإطلاق يقلل الوقت بين الإطلاقات
 
-  MAGAZINE: {
+  // في 2 ضد 2 المخزن مشترك بين اثنين، فأكبر، وسعر الحبة قريب من العادي
+  MAGAZINE: DUO ? {
+    START: { MISSILE: 6, DRONE: 8 },
+    MISSILE: { capacity: [6, 9, 12], refill: [115, 160, 205] },
+    DRONE: { capacity: [8, 12, 16], refill: [80, 113, 146] },
+  } : {
     START: { MISSILE: 4, DRONE: 6 }, // ذخيرة البداية
     MISSILE: { capacity: [4, 6, 8], refill: [80, 110, 140] },
     DRONE: { capacity: [6, 9, 12], refill: [60, 85, 110] },
