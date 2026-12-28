@@ -1,0 +1,19 @@
+/* 2 ضد 2: خانات أكثر، ولوحة الخوي */
+.duo #slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.duo #tents { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.duo #hud.port #slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } .duo #hud.port #tents { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.duo .slot { padding-block: 3px; } .duo .slot .s-icon { font-size: 15px; }
+#mate { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); padding: 0; min-width: 190px; overflow: visible; z-index: 5; }
+.mate-chip { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 6px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .mate-chip b { font-weight: 600; white-space: nowrap; } .mate-chip u { text-decoration: none; opacity: .6; } .mate-cash { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.mate-chip i { width: 10px; height: 10px; border-radius: 50%; background: #6fd8ff; } #mate[data-is="hurt"] i { background: #ff5a44; animation: mate-beat .8s infinite alternate; } #mate[data-is="dead"] i { background: #777; } #mate[data-is="hurt"] { border-color: #ff5a44; } @keyframes mate-beat { to { opacity: .25; } }
+.mate-save { display: block; width: calc(100% - 16px); margin: 0 8px 8px; min-height: 44px; } .mate-save[hidden] { display: none; }
+.mate-more { display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 300px; padding: 10px; border: 1px solid var(--line-strong, #4b5a44); border-radius: 10px; background: rgba(12, 17, 13, .96); } .mate-more.open { display: grid; gap: 10px; }
+.mate-row { display: flex; align-items: center; gap: 6px; } .mate-row span { margin-inline-end: auto; } .mate-say { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .mate-more .btn { min-height: 38px; }
+#im-down { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); padding: 14px 18px; text-align: center; border-color: #ff5a44; max-width: 420px; z-index: 5; } #im-down[hidden] { display: none; } #im-down b { font-size: 20px; } #im-down p { margin: 4px 0 10px; } .down-tents { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .down-tents[hidden], .down-tents [hidden] { display: none; } .down-tents .btn { min-height: 40px; }
+#hud.sat-open #mate, #hud.sat-open #im-down { visibility: hidden; }
+.duo #setup-difficulty small { display: none; }
+.duo #sat-markers .mk:nth-child(-n+12):nth-child(even) span { top: auto; bottom: -17px; }
+#hud.port #mate { display: block; top: 68px; bottom: auto; max-height: none; overflow: visible; z-index: 7; left: auto; right: 8px; transform: none; width: 210px; min-width: 0; } #hud.port .mate-more { left: auto; right: 0; transform: none; width: min(300px, calc(100vw - 20px)); }
+#hud.port #im-down { display: block; top: 262px; bottom: auto; left: 50%; right: auto; max-height: none; transform: translateX(-50%); width: calc(100% - 24px); z-index: 6; } #hud.port #im-down[hidden] { display: none; }
+.duo #setup-slots { grid-template-columns: repeat(3, 1fr); }
+.duo .weapon .ammo i { width: 7px; } .duo .weapon .ammo { gap: 2px; }

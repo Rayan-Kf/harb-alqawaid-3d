@@ -1,6 +1,6 @@
 // العالم: سماء الغروب، الصحراء، الجبال، الصخور، والغبار. وuse() تبدّل الخريطة كاملة.
 import * as THREE from 'three';
-import { BASE_Z } from './layout.js';
+import { BASE_Z, E, pull } from './layout.js';
 import { materials, groundTextures, shrubTex, slotPadTex } from './textures.js';
 import { Builder } from './models.js';
 import { buildCity, cityHeight, CITY_GROUND, NIGHT_SKY, NIGHT } from './city.js';
@@ -36,7 +36,7 @@ function ridge(x, z) {
 }
 
 function desertHeight(x, z) {
-  const ax = Math.abs(x);
+  const ax = Math.abs(pull(x));
   const dunes = (fbm(x * 0.03, z * 0.03) - 0.5) * 4 + Math.sin(x * 0.05 + z * 0.02) * 0.6;
   // جبال بحواف حادة وأودية، مثل تعرية حقيقية
   const wob = (fbm(x * 0.012 + 20, z * 0.012) - 0.5) * 50;
@@ -180,7 +180,7 @@ export function buildWorld(scene, quality, renderer) {
   far.position.y = -2.5; desert.add(far);
 
   // ----- صخور بأشكال مختلفة -----
-  const free = (x, z, m = 0) => !(Math.abs(x) < 72 + m && (Math.abs(z - 130) < 48 || Math.abs(z + 130) < 48)) && !(Math.abs(x) < 72 + m && Math.abs(Math.abs(z) - 190) < 30) && !(Math.abs(x) < 7 && Math.abs(z) < 125);
+  const free = (x, z, m = 0) => (x = pull(x), true) && !(Math.abs(x) < 72 + m && (Math.abs(z - 130) < 48 || Math.abs(z + 130) < 48)) && !(Math.abs(x) < 72 + m && Math.abs(Math.abs(z) - 190) < 30) && !(Math.abs(x) < 7 && Math.abs(z) < 125);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   const scatter = (geoS, matS, count, seed, size, spread, sink, up) => {
     const im = new THREE.InstancedMesh(geoS, matS, count); let k = 0, g = 0;
@@ -279,20 +279,20 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
   g.position.set(0, 0, z0); g.rotation.y = side === 'enemy' ? Math.PI : 0;
   root.add(g); scene.add(root);
   const b = new Builder(), cb = new Builder();
-  const fb = new Builder(); fb.box(98, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 }); const floor = fb.build().children[0]; g.add(floor);
+  const fb = new Builder(); fb.box(98 + 2 * E, 0.5, 66, M.concrete, 0, 0.2, 0, { r: 0, uv: 1 / 12 }); const floor = fb.build().children[0]; g.add(floor);
   for (const s of [-1, 1]) {
     // كشاف
-    b.cyl(0.12, 0.2, 11, M.steel, s * 46, 5.9, 12, { seg: 8 }); b.box(0.2, 0.2, 2.6, M.steel, s * 46, 11.2, 12); for (const o of [-0.9, 0, 0.9]) { b.box(0.35, 0.55, 0.7, M.dark, s * 45.8, 11.5, 12 + o); b.box(0.05, 0.42, 0.56, M.lens, s * 45.6, 11.45, 12 + o); }
+    b.cyl(0.12, 0.2, 11, M.steel, s * (46 + E), 5.9, 12, { seg: 8 }); b.box(0.2, 0.2, 2.6, M.steel, s * (46 + E), 11.2, 12); for (const o of [-0.9, 0, 0.9]) { b.box(0.35, 0.55, 0.7, M.dark, s * (45.8 + E), 11.5, 12 + o); b.box(0.05, 0.42, 0.56, M.lens, s * (45.6 + E), 11.45, 12 + o); }
     // حاوية وصناديق وبراميل
-    cb.box(2.6, 2.7, 6.2, M.container, s * 42, 1.85, 2); for (let i = 0; i < 15; i++) cb.box(2.68, 2.3, 0.1, M.container, s * 42, 1.85, -0.8 + i * 0.4);
-    for (let i = 0; i < 7; i++) cb.cyl(0.36, 0.36, 1.05, i % 3 ? P : M.red, s * (40.6 + (i % 3) * 0.8), 1.0, 8 + Math.floor(i / 3) * 0.85, { seg: 14 });
-    for (let i = 0; i < 6; i++) cb.box(1.5, 0.75, 0.9, M.crate, s * (41 + (i % 2) * 1.8), 0.85 + Math.floor(i / 2) * 0.76, 17 + (i % 3) * 0.12, { ry: (i % 3) * 0.08 });
+    cb.box(2.6, 2.7, 6.2, M.container, s * (42 + E), 1.85, 2); for (let i = 0; i < 15; i++) cb.box(2.68, 2.3, 0.1, M.container, s * (42 + E), 1.85, -0.8 + i * 0.4);
+    for (let i = 0; i < 7; i++) cb.cyl(0.36, 0.36, 1.05, i % 3 ? P : M.red, s * (E + 40.6 + (i % 3) * 0.8), 1.0, 8 + Math.floor(i / 3) * 0.85, { seg: 14 });
+    for (let i = 0; i < 6; i++) cb.box(1.5, 0.75, 0.9, M.crate, s * (E + 41 + (i % 2) * 1.8), 0.85 + Math.floor(i / 2) * 0.76, 17 + (i % 3) * 0.12, { ry: (i % 3) * 0.08 });
   }
   g.add(b.build()); const clutter = cb.build(); g.add(clutter);
   const tb = new Builder();
   for (const s of [-1, 1]) {
     // برج حراسة
-    const tx = s * 45, tz = -29;
+    const tx = s * (45 + E), tz = -29;
     for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) tb.cyl(0.13, 0.16, 8, M.steel, tx + x, 4.4, tz + z, { seg: 8 });
     for (const y of [2.4, 5]) for (const o of [-1.6, 1.6]) { tb.cyl(0.05, 0.05, 4.0, M.steel, tx, y, tz + o, { rz: 0.95, seg: 5 }); tb.cyl(0.05, 0.05, 4.0, M.steel, tx + o, y, tz, { rx: 0.95, seg: 5 }); }
     tb.box(4.4, 0.2, 4.4, M.crate, tx, 8.4, tz); for (const o of [-1, 1]) { tb.box(4.4, 1.1, 0.14, P, tx, 9.0, tz + o * 2.1); tb.box(0.14, 1.1, 4.4, P, tx + o * 2.1, 9.0, tz); }
@@ -307,32 +307,40 @@ export function buildBaseGround(scene, side, color, slotPositions, tentPositions
 
   const pads = [];
   slotPositions.forEach((sp, i) => {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.3, 13), [M.concrete, M.concrete, new THREE.MeshStandardMaterial({ map: slotPadTex(i + 1, side === 'player' ? '#9fc4ff' : '#ffa294'), roughness: 0.92 }), M.concrete, M.concrete, M.concrete]);
+    const pg = new THREE.BoxGeometry(13, 0.3, 13); if (E) { pg.clearGroups(); pg.addGroup(0, 12, 0); pg.addGroup(12, 6, 2); pg.addGroup(18, 18, 0); } // خانات أكثر، فنقلل أوامر الرسم
+    const pad = new THREE.Mesh(pg, [M.concrete, M.concrete, new THREE.MeshStandardMaterial({ map: slotPadTex(i + 1, side === 'player' ? '#9fc4ff' : '#ffa294'), roughness: 0.92 }), M.concrete, M.concrete, M.concrete]);
     pad.position.set(sp.x, 0.55, sp.z); pad.receiveShadow = true; root.add(pad); pads.push(pad.material[2]);
   });
 
   // أكياس رمل مرصوصة
   const bagG = new THREE.CapsuleGeometry(0.34, 0.75, 3, 8); bagG.rotateZ(Math.PI / 2); bagG.scale(1.15, 0.62, 1.05);
   const list = [], wall = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.floor(L / 1.5), an = Math.atan2(z2 - z1, x2 - x1); for (let r = 0; r < 4; r++) for (let i = 0; i < n; i++) { const t = (i + 0.5 + (r % 2) * 0.5) / n; if (t < 1) list.push([x1 + (x2 - x1) * t, 0.2 + r * 0.36, z1 + (z2 - z1) * t, -an + (hash(i, r) - 0.5) * 0.16]); } };
-  wall(-51, -35, -9, -35); wall(9, -35, 51, -35); wall(-51, 35, 51, 35); wall(-51, -35, -51, 35); wall(51, -35, 51, 35);
+  { const w = 51 + E; wall(-w, -35, -9, -35); wall(9, -35, w, -35); wall(-w, 35, w, 35); wall(-w, -35, -w, 35); wall(w, -35, w, 35); }
   const bags = new THREE.InstancedMesh(bagG, M.bag, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
   list.forEach(([x, y, z, a], i) => bags.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(new THREE.Euler(0, a, 0)), one)));
   bags.castShadow = bags.receiveShadow = true; bags.computeBoundingSphere(); g.add(bags);
 
   // العلم: وجهه وظهره بنفس الرسمة، والظهر معكوس عشان الكتابة تنقرا من الجهتين
-  const cloth = document.createElement('canvas'), FW = 7.6, FH = 4.5; cloth.width = 600; cloth.height = 356;
-  const face = new THREE.CanvasTexture(cloth), back = new THREE.CanvasTexture(cloth), flags = [];
+  // في 2 ضد 2 كل سارية لها علم قائد
+  const FW = 7.6, FH = 4.5, flags = [], sheets = [];
+  const sheet = () => {
+  const cloth = document.createElement('canvas'); cloth.width = 600; cloth.height = 356;
+  const face = new THREE.CanvasTexture(cloth), back = new THREE.CanvasTexture(cloth);
   for (const x of [face, back]) { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; }
   back.wrapS = THREE.RepeatWrapping; back.repeat.x = -1; back.offset.x = 1;
   const faceMat = new THREE.MeshStandardMaterial({ map: face, roughness: 0.9 }), backMat = new THREE.MeshStandardMaterial({ map: back, roughness: 0.9, side: THREE.BackSide });
+  const s = { faceMat, backMat, set(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; } }; sheets.push(s); return s;
+  };
+  sheet(); if (E) sheet();
   // برا البوابة والسور والنخل، عشان القماش يرفرف بدون ما يدخل في شي
-  for (const x of [-21.5, 21.5]) {
+  for (const [n, x] of [-21.5, 21.5].entries()) {
+    const { faceMat, backMat } = sheets[E ? n : 0];
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 14.6, 8), M.steel); pole.position.set(x, 7.3, -27); pole.castShadow = true; g.add(pole);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH, 20, 5), faceMat); flag.position.set(x + FW / 2, 12.1, -27); flag.castShadow = true; flag.add(new THREE.Mesh(flag.geometry, backMat)); g.add(flag); flags.push(flag);
   }
   return {
-    group: root, inner: g, clutter, towers, blocks, flagMat: faceMat, pads, floor, bags, flags,
-    setFlag(draw) { draw(cloth); face.needsUpdate = back.needsUpdate = true; },
+    group: root, inner: g, clutter, towers, blocks, flagMat: sheets[0].faceMat, pads, floor, bags, flags,
+    setFlag(draw) { sheets[0].set(draw); }, setFlag2(draw) { sheets[1]?.set(draw); },
     update(t) {
       for (const f of flags) {
         const p = f.geometry.attributes.position;

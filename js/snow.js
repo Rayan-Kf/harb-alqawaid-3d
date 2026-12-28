@@ -1,6 +1,7 @@
 // خريطة الثلج: وادي أبيض بين جبال، ونهر متجمد يقطع النص وعليه جسر خشب، وغابات صنوبر وأكواخ، وثلج ينزل.
 // العالي كله من |x| 88 وطالع، والنص واطي عشان ما يغطي على المسيّرات والطيارات.
 import * as THREE from 'three';
+import { E, pull } from './layout.js';
 import { materials } from './textures.js';
 import { Builder } from './models.js';
 
@@ -8,7 +9,7 @@ const rngOf = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a 
 // بعد النقطة عن وسط النهر. نفس الحساب في لون الأرض تحت
 const river = (x, z) => Math.abs(z - Math.sin(x * 0.028) * 9 - Math.sin(x * 0.07) * 3);
 export const snowHeight = ({ fbm, ridge, smooth }) => (x, z) => {
-  const ax = Math.abs(x), az = Math.abs(z), rd = river(x, z);
+  const ax = Math.abs(pull(x)), az = Math.abs(z), rd = river(x, z);
   const drift = (fbm(x * 0.028, z * 0.028) - 0.5) * 4.2 + (fbm(x * 0.11 + 7, z * 0.11) - 0.5) * 0.9;
   const m = smooth(84, 185, ax + (fbm(x * 0.012 + 60, z * 0.012 + 8) - 0.5) * 42), gap = 0.12 + 0.88 * smooth(10, 95, rd);
   const peaks = m > 0 ? m * gap * (12 + ridge(x * 0.0085 + 31, z * 0.0085 + 12) * 150 + ridge(x * 0.036 + 3, z * 0.036) * 20) * (0.6 + fbm(x * 0.006 + 9, z * 0.006) * 0.8) : 0;
@@ -96,14 +97,14 @@ export function buildSnow({ quality, height, rocks, ground }) {
   // نجمّع الشجر حسب الربع عشان اللي ورا الكاميرا ما ينرسم
   const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }), near = [pine(8, 9, 5), pine(7, 8, 6)], far = pine(4, 5, 7), bags = {};
   const grow = (k, o) => { const key = `${k}|${o.x > 0 ? 1 : 0}${o.z > 0 ? 1 : 0}`; (bags[key] ||= []).push(o); };
-  const plant = (count, lo, hi, zr, k, size) => { let n = 0, g = 0; while (n < count && g++ < count * 14) { const s = rnd() < 0.5 ? -1 : 1, x = s * (lo + rnd() ** 1.3 * (hi - lo)), z = (rnd() - 0.5) * 2 * zr, ax = Math.abs(x), az = Math.abs(z); if (river(x, z) < 15 || (ax < 82 && az > 84 && az < 226) || Math.sin(x * 0.045 + 3) + Math.sin(z * 0.038 + x * 0.02) + rnd() * 1.6 < 0.35 || slope(x, z) > 0.95) continue; const h = size * (0.65 + rnd() * 0.75), v = 0.85 + rnd() * 0.3; grow(typeof k === 'number' ? k : Math.floor(rnd() * 2), { x, z, y: height(x, z) - 0.25, ry: rnd() * 6.3, s: [h * (0.95 + rnd() * 0.3), h, h * (0.95 + rnd() * 0.3)], v: [v, v, v] }); n++; } };
+  const plant = (count, lo, hi, zr, k, size) => { let n = 0, g = 0; while (n < count && g++ < count * 14) { const s = rnd() < 0.5 ? -1 : 1, x = s * (lo + rnd() ** 1.3 * (hi - lo)), z = (rnd() - 0.5) * 2 * zr, ax = Math.abs(pull(x)), az = Math.abs(z); if (river(x, z) < 15 || (ax < 82 && az > 84 && az < 226) || Math.sin(x * 0.045 + 3) + Math.sin(z * 0.038 + x * 0.02) + rnd() * 1.6 < 0.35 || slope(x, z) > 0.95) continue; const h = size * (0.65 + rnd() * 0.75), v = 0.85 + rnd() * 0.3; grow(typeof k === 'number' ? k : Math.floor(rnd() * 2), { x, z, y: height(x, z) - 0.25, ry: rnd() * 6.3, s: [h * (0.95 + rnd() * 0.3), h, h * (0.95 + rnd() * 0.3)], v: [v, v, v] }); n++; } };
   plant(low ? 90 : 230, 70, 112, 215, null, 10.5); plant(low ? 380 : quality === 'high' ? 1300 : 950, 100, 300, 330, 2, 12.5);
   // خلف القواعد
-  for (let i = 0, g = 0; i < (low ? 90 : 300) && g < 4000; g++) { const x = (rnd() - 0.5) * 420, z = (rnd() < 0.5 ? -1 : 1) * (238 + rnd() * 120); if (Math.abs(x) < 78 && Math.abs(z) < 252) continue; if (slope(x, z) > 0.95) continue; const h = 9 + rnd() * 7; grow(2, { x, z, y: height(x, z) - 0.25, ry: rnd() * 6.3, s: [h, h, h], v: [1, 1, 1] }); i++; }
+  for (let i = 0, g = 0; i < (low ? 90 : 300) && g < 4000; g++) { const x = (rnd() - 0.5) * 420, z = (rnd() < 0.5 ? -1 : 1) * (238 + rnd() * 120); if (Math.abs(x) < 78 + E && Math.abs(z) < 252) continue; if (slope(x, z) > 0.95) continue; const h = 9 + rnd() * 7; grow(2, { x, z, y: height(x, z) - 0.25, ry: rnd() * 6.3, s: [h, h, h], v: [1, 1, 1] }); i++; }
   for (const k in bags) { const t = Number(k[0]); many(t < 2 ? near[t] : far, wood, bags[k], t < 2 || quality === 'high'); }
 
   // صخور، والثلج يتجمع فوقها لحاله من لون الأرض
-  rocks.forEach((geo, v) => { const list = []; let g = 0; while (list.length < (low ? 34 : 90) && g++ < 900) { const x = (rnd() - 0.5) * 320, z = (rnd() - 0.5) * 540, ax = Math.abs(x), az = Math.abs(z); if ((ax < 76 && az > 86 && az < 226) || ax < 8 || (ax < 60 && river(x, z) < 6)) continue; const s = (0.4 + rnd() ** 4 * (ax > 80 ? 7 : 2.4)); list.push({ x, z, y: height(x, z) - s * 0.2, rx: rnd() * 0.7, ry: rnd() * 6.3, rz: rnd() * 0.7, s: [s * (0.8 + rnd() * 0.6), s * (0.6 + rnd() * 0.5), s] }); } many(geo, ground, list); });
+  rocks.forEach((geo, v) => { const list = []; let g = 0; while (list.length < (low ? 34 : 90) && g++ < 900) { const x = (rnd() - 0.5) * 320, z = (rnd() - 0.5) * 540, ax = Math.abs(pull(x)), az = Math.abs(z); if ((ax < 76 && az > 86 && az < 226) || ax < 8 || (ax < 60 && river(x, z) < 6)) continue; const s = (0.4 + rnd() ** 4 * (ax > 80 ? 7 : 2.4)); list.push({ x, z, y: height(x, z) - s * 0.2, rx: rnd() * 0.7, ry: rnd() * 6.3, rz: rnd() * 0.7, s: [s * (0.8 + rnd() * 0.6), s * (0.6 + rnd() * 0.5), s] }); } many(geo, ground, list); });
 
   const white = new THREE.MeshStandardMaterial({ color: 0xdde6f0, roughness: 0.9 }), log = new THREE.MeshStandardMaterial({ map: M.crate.map, normalMap: M.crate.normalMap, color: 0x9a7a5c, roughness: 0.95 }), lit = new THREE.MeshStandardMaterial({ color: 0x3a2410, emissive: 0xffb050, emissiveIntensity: 2.0 });
   // الجسر
@@ -119,7 +120,7 @@ export function buildSnow({ quality, height, rocks, ground }) {
   }
   const huts = [[-64, 52, 1.2], [-70, 36, 0.5], [66, -50, -1.9], [71, 40, -1.4], [-68, -44, 1.9], [64, 62, 2.5]]; for (const [mat, geo] of hut.geometries()) many(geo, mat, huts.map(([x, z, ry]) => ({ x, z, y: height(x, z) - 0.25, ry, s: [1, 1, 1] })));
   // أكوام ثلج مكنوسة حول سور القواعد
-  const heap = rocks[0], heaps = []; for (const s of [-1, 1]) for (let i = 0; i < (low ? 40 : 90); i++) { const side = rnd(), z0 = s * 130; let x, z; if (side < 0.5) { x = (rnd() < 0.5 ? -1 : 1) * (54.5 + rnd() * 1.6); z = z0 + (rnd() - 0.5) * 72; } else { x = (rnd() < 0.5 ? -1 : 1) * (13 + rnd() * 42); z = s * (90.5 - rnd() * 1.4); } const k = 0.9 + rnd() * 1.5; heaps.push({ x, z, y: -0.15, ry: rnd() * 6.3, s: [k * 1.5, k * 0.6, k * 1.3] }); } many(heap, white, heaps, false);
+  const heap = rocks[0], heaps = []; for (const s of [-1, 1]) for (let i = 0; i < (low ? 40 : 90); i++) { const side = rnd(), z0 = s * 130; let x, z; if (side < 0.5) { x = (rnd() < 0.5 ? -1 : 1) * (E + 54.5 + rnd() * 1.6); z = z0 + (rnd() - 0.5) * 72; } else { x = (rnd() < 0.5 ? -1 : 1) * (13 + rnd() * (42 + E)); z = s * (90.5 - rnd() * 1.4); } const k = 0.9 + rnd() * 1.5; heaps.push({ x, z, y: -0.15, ry: rnd() * 6.3, s: [k * 1.5, k * 0.6, k * 1.3] }); } many(heap, white, heaps, false);
 
   const snow = flakes(low ? 1100 : 3200); root.add(snow);
   return { root, fires, update(dt, t) { snow.material.uniforms.uTime.value = t; snow.material.uniforms.uH.value = innerHeight * 1.1; } };

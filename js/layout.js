@@ -3,17 +3,25 @@ export const BASE_Z = { player: 130, enemy: -130 };
 export const DIR = { player: -1, enemy: 1 }; // اتجاه العدو على محور z
 
 // x = يمين ويسار، f = قدّام باتجاه العدو
-export const SLOT_LOCAL = [
+// 2 ضد 2: الصفحة تتحمّل من جديد بقاعدة أكبر، فالجولة العادية ما يتغير فيها شي
+export const DUO = (() => { if (globalThis.TEST_DUO) return true; try { return new URLSearchParams(location.search).get('duo') === '1' || sessionStorage.getItem('7rb.duo') === '1'; } catch { return false; } })();
+// تفتح الصفحة من جديد على القاعدة الكبيرة، أو ترجعها للعادية
+const turn = (on) => { try { if (on) sessionStorage.setItem('7rb.duo', '1'); else sessionStorage.removeItem('7rb.duo'); } catch { /* بدون تخزين */ } location.href = location.pathname; };
+export const enterDuo = () => turn(true), leaveDuo = () => turn(false);
+export const E = DUO ? 15 : 0; // زيادة عرض القاعدة من كل جهة
+export const pull = (x) => Math.sign(x) * Math.max(0, Math.abs(x) - E); // الجبال والشجر تبعد بنفس الزيادة
+export const SLOT_LOCAL = DUO ? [12, -5].flatMap((f) => [-47.5, -28.5, -9.5, 9.5, 28.5, 47.5].map((x) => ({ x, f }))) : [
   { x: -30, f: 8 }, { x: -10, f: 8 }, { x: 10, f: 8 }, { x: 30, f: 8 },
   { x: -20, f: -5 }, { x: 0, f: -5 }, { x: 20, f: -5 },
 ];
-export const TENT_LOCAL = [
+export const TENT_LOCAL = DUO ? [-50, -25, 0, 25, 50].map((x) => ({ x, f: -24 })) : [
   { x: -26, f: -21 }, { x: 0, f: -23 }, { x: 26, f: -21 },
 ];
 
 // المطار خلف القاعدة: المدرج على محور x، والطيارة توقف عند الطرف اليسار
 export const AIR_F = -52;
 export const JET_PARK_X = -48;
+export const JET2 = { x: -29, z: 11 }; // الطائرة الثانية في 2 ضد 2: على الساحة جنب المدرج، وz لبرا القاعدة
 export const other = (side) => (side === 'player' ? 'enemy' : 'player');
 
 export function toWorld(side, local, y = 0) {

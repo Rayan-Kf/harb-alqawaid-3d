@@ -4,8 +4,9 @@ import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
 import { celebrate } from './promo.js';
 import { Shop } from './shop.js';
-import { Admin, mode } from './admin.js';
-import { isLive } from './base.js';
+import { Admin, mode, duoMine } from './admin.js';
+import { isLive, liveOn } from './base.js';
+import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
@@ -31,6 +32,7 @@ export class Home {
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
     const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
     for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
+    $('play-duo').onclick = enterDuo;
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
@@ -304,7 +306,7 @@ export class Home {
   render() {
     const A = this.account, s = A.state; mode.boss = this.admin.allowed; if ((this.view === 'admin' && !mode.boss) || shut(this.view)) this.view = 'play';
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
-    $('home').dataset.view = this.view;
+    $('home').dataset.view = this.view; $('play-duo').hidden = !liveOn('duo') && !duoMine.on;
     $('home').dataset.account = s; if (s === 'ready') this.pullLook();
     const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);

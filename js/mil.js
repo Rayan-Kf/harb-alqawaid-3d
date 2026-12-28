@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Builder, truck, wheel } from './models.js';
 import { materials, paint, clothMat, tileNoise, dataTex, normalTex } from './textures.js';
+import { E } from './layout.js';
 const std = (o) => new THREE.MeshStandardMaterial(o), once = {}, get = (k, f) => (once[k] ||= f());
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, R = (a) => (rnd() - 0.5) * 2 * a;
 let coat = null; const TAN = () => coat, OD = () => coat, GREY = () => get('grey', () => paint([0x8b8f8c, 0x7f8481], 621, { dirt: 0.35, rough: 0.6, metal: 0.4 }));
@@ -96,7 +97,7 @@ function bunkerPost(b, x, z) { const M = materials(); bags(b, x - 1.8, z - 1.8, 
 function gate(g, b, big) { const M = materials(); for (const s of [-1, 1]) { b.box(3.4, 5.6, 4.4, M.concrete, s * 9.8, 3.1, -35, { r: 0.08, uv: 0.1 }); b.box(3.9, 0.35, 4.9, M.concrete, s * 9.8, 6, -35, { uv: 0.1 }); b.box(2.2, 0.8, 0.1, M.glass, s * 9.8, 4.6, -37.22, { r: 0 }); b.box(0.1, 0.8, 2.4, M.glass, s * 8.08, 4.6, -35.4, { r: 0 }); for (let k = 0; k < 5; k++) b.box(0.62, 1.1, 0.06, k % 2 ? M.dark : M.scaffold, s * 9.8 - 1.25 + k * 0.62, 1.1, -37.23, { r: 0 }); bags(b, s * 9.8 - 1.7, -37, s * 9.8 + 1.7, -37, 3, 6.2); b.cyl(0.3, 0.22, 0.4, M.dark, s * 8.6, 7.2, -37, { axis: 'z' }); b.cyl(0.27, 0.27, 0.05, M.lens, s * 8.6, 7.2, -37.22, { axis: 'z' }); b.cyl(0.03, 0.05, 4, M.dark, s * 10.8, 8.2, -34, { seg: 5 }); } if (big) { b.box(17, 0.7, 1.2, M.paintDark, 0, 6.9, -35); for (let i = 0; i < 15; i++) b.box(0.08, 0.9, 1.3, M.steel, -7.8 + i * 1.12, 6.9, -35, { rz: i % 2 ? 0.7 : -0.7, r: 0 }); } for (let i = 0; i < 12; i++) b.box(0.62, 0.18, 0.14, i % 2 ? M.red : M.white, -7.4 + i * 0.62, 1.5, -37.6, { r: 0 }); for (let i = 0; i < 9; i++) b.box(0.08, 3.4, 0.08, M.steel, 1.6 + i * 0.75, 2.1, -34.4, { r: 0 }); for (const y of [0.6, 2.1, 3.7]) b.box(6.6, 0.1, 0.1, M.steel, 4.7, y, -34.4, { r: 0 }); }
 
 // ---------- اللي ينباع في المتجر ----------
-const FRONT = [[-51, -35, -8, -35], [8, -35, 51, -35]], REST = [[-51, 35, 51, 35], [-51, -35, -51, 35], [51, -35, 51, 35]], ALL = [...FRONT, ...REST], POSTS = [[-48, -32], [48, -32], [-48, 32], [48, 32]];
+const HW = 51 + E, FRONT = [[-HW, -35, -8, -35], [8, -35, HW, -35]], REST = [[-HW, 35, HW, 35], [-HW, -35, -HW, 35], [HW, -35, HW, 35]], ALL = [...FRONT, ...REST], POSTS = [[-HW + 3, -32], [HW - 3, -32], [-HW + 3, 32], [HW - 3, 32]];
 const start = (L, n) => { coat = materials().paint[L.side]; seed = 77 + n; };
 const pens = (b, xs = [-20, 20]) => { for (const x of xs) for (const s of [-1, 1]) hesco(b, x + s * 6.9, 0, x + s * 6.9, 11.6, { h: 1.25, d: 1.1 }); };
 export const FLOORS = { floor2: () => floor(1) };

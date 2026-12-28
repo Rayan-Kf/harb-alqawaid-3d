@@ -7,6 +7,7 @@ import { makeHouse, ruinHouse } from './tents.js';
 import { FLOORS, WALLS, MARKS } from './mil.js';
 import './camp.js'; // يضيف باقي الأشكال على نفس القوائم
 import { setLook } from './clear.js';
+import { E } from './layout.js';
 import { materials, paint, dataTex, normalTex, tileNoise, clothMat } from './textures.js';
 
 // القسم الثالث: التبويب اللي يجمع أكثر من نوع
@@ -88,6 +89,7 @@ let live = {}; try { live = JSON.parse(localStorage.getItem('7rb.switches') || '
 // الأدمن يشوف المقفول وهو يجرّب ضد البوت، والباقين ما يتغير عندهم شي
 let open = () => false; export const unlock = (f) => { open = f; };
 export const isLive = (k) => open() || live[k] !== false;
+export const liveOn = (k) => live[k] === true; // للي أساسه مقفل لين يشغّله الأدمن
 export function setLive(s) { if (!s || typeof s !== 'object') return; live = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v !== false])); try { localStorage.setItem('7rb.switches', JSON.stringify(live)); } catch { /* بدون تخزين */ } }
 // القسم مفتوح في المتجر؟ واللي ينشاف في الساحة: المقفول يرجع لشكله الأول
 const LOCK = { wall: 'walls', tent: 'tents' };
@@ -97,6 +99,12 @@ export const seen = (l) => { l = cleanLook(l); for (const k in LOCK) if (!kindOp
 // روبوتات العشوائي لها قواعد مرتبة بعد، وكل واحد له شكل ثابت
 export const robotLook = (name) => { let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return cleanLook(Object.fromEntries(KINDS.map(([k], n) => [k, `${k}${(h >>> (n * 4)) % 3}`]))); };
 
+// القاعدة الكبيرة: عتاد الجوانب يبعد مع السور عشان ما يصير فوق المنصات
+function wide(b, g) {
+  const far = (x, z) => (Math.abs(x) > 40 && z > -14 ? Math.sign(x) * E : 0), put = b.add.bind(b), hang = g.add.bind(g);
+  b.add = (geo, mat, o = {}) => put(geo, mat, { ...o, x: (o.x || 0) + far(o.x || 0, o.z || 0) });
+  g.add = (...l) => { for (const m of l) m.position.x += far(m.position.x, m.position.z); return hang(...l); };
+}
 const once = {}, get = (k, fn) => (once[k] ||= fn()), std = (o) => new THREE.MeshStandardMaterial(o);
 // تمويه رقمي: مربعات صغيرة بأربع ألوان، وفوقها غبار
 function digital(seed, light = 1) {
@@ -155,7 +163,7 @@ export class BaseLook {
   swap(kind, id, build) {
     const old = this.parts[kind]; if (old) { this.ground.inner.remove(old); old.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); delete this.parts[kind]; }
     if (!build) return;
-    const b = new Builder(), g = this.parts[kind] = new THREE.Group(); build(b, materials(), this, g); g.add(b.build()); this.ground.inner.add(g);
+    const b = new Builder(), g = this.parts[kind] = new THREE.Group(); if (E && kind === 'mark') wide(b, g); build(b, materials(), this, g); g.add(b.build()); this.ground.inner.add(g);
   }
 
   // في مشهد الفوز ينرفع علم الفايز وسط الساحة

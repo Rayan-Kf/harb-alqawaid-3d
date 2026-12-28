@@ -1,5 +1,6 @@
 // مجسّمات المنصات والخيام والأسلحة. كل مجسّم يندمج في قطع قليلة حسب الخامة عشان يكون مفصّل وخفيف.
 import * as THREE from 'three';
+import { DUO, JET2 } from './layout.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { materials, runwayTex } from './textures.js';
 import { ARMS, useRide } from './arms.js';
@@ -387,6 +388,11 @@ export function tilesPiece() {
 
 // المطار: مدرج وحظيرة وبرج مراقبة. out = اتجاه بعيد عن الساحة على محور z
 export function makeAirfield(team) {
+  const a = airfield(team); if (!DUO) return a;
+  const out = TEAM_KEY(team) === 'player' ? 1 : -1, j = a.parts.jet2 = makeJet(team); j.position.set(JET2.x, 1.62, JET2.z * out); j.userData.glow.visible = false; j.userData.bomb.visible = false; j.rotation.y = Math.PI / 2 + 0.5 * out;
+  a.group.add(j); return a;
+}
+function airfield(team) {
   const k = TEAM_KEY(team), tag = `${GEN[k].AIR}-${GEN[k].JET}`; if (GEN.sea) return seaAirfield(k, team, tag, GEN[k].AIR); if (GEN[k].AIR) return bigAirfield(GEN[k].AIR + 1, k, team, tag);
   const M = materials(), P = M.paint[k], out = k === 'player' ? 1 : -1, g = new THREE.Group();
   const rw = new THREE.Mesh(new THREE.BoxGeometry(124, 0.5, 11.6), [M.concrete, M.concrete, runwayMat(), M.concrete, M.concrete, M.concrete]);

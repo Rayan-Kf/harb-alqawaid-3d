@@ -1,6 +1,7 @@
 // الدخان والنار والانفجارات. نظام جزيئات خفيف يعيد استخدام نفس الذاكرة.
 import * as THREE from 'three';
 import { SUN_DIR, terrainHeight } from './world.js';
+import { E } from './layout.js';
 import { onCarrier } from './fleet.js';
 import { smokeAtlas, scorchTex, materials } from './textures.js';
 
@@ -168,7 +169,7 @@ export class Effects {
   mark(pos, size) {
     if (onCarrier(pos.x, pos.z)) return;
     const m = this.scorch[this.scI++ % this.scorch.length];
-    const inBase = Math.abs(pos.x) < 49 && Math.abs(Math.abs(pos.z) - 130) < 33;
+    const inBase = Math.abs(pos.x) < 49 + E && Math.abs(Math.abs(pos.z) - 130) < 33;
     m.position.set(pos.x, inBase ? 0.73 : Math.max(0, terrainHeight(pos.x, pos.z)) + 0.25, pos.z);
     m.rotation.y = Math.random() * 6.28; m.scale.set(size, 1, size); m.visible = true;
   }

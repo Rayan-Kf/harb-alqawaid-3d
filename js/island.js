@@ -1,6 +1,7 @@
 // خريطة الجزيرة: كل قاعدة على جزيرتها، وبينهم بحر. شواطئ ونخيل وغابات، وسفينة حربية جانحة، ورصيف قدام كل قاعدة.
 // الجزيرة فيها مكان القاعدة والمطار مستوي، والتلال من |x| 88 وطالع أو ورا المطار.
 import * as THREE from 'three';
+import { E, pull } from './layout.js';
 import { materials, dataTex, normalTex, tileNoise } from './textures.js';
 import { Builder } from './models.js';
 
@@ -9,7 +10,7 @@ export const SEA = -1.25;
 // جزر صغيرة: مكانها ونصف قطرها وارتفاعها
 const ISLETS = [[-134, 40, 20, 13], [98, -30, 20, 12], [-78, -14, 9, 2.2], [76, 20, 10, 2.4], [148, 60, 26, 26], [-160, -52, 30, 32], [-250, 40, 60, 60], [270, -90, 70, 70], [210, 30, 20, 30], [-330, -180, 80, 80], [390, 160, 90, 95], [-420, 190, 90, 85]];
 export const islandHeight = ({ fbm, ridge, smooth }) => (x, z) => {
-  const ax = Math.abs(x), az = Math.abs(z), n = (fbm(x * 0.022 + 5, z * 0.022 + 9) - 0.48);
+  const ax = Math.abs(pull(x)), az = Math.abs(z), n = (fbm(x * 0.022 + 5, z * 0.022 + 9) - 0.48);
   const e = (1 - ((ax / 130) ** 4 + (Math.abs(az - 168) / 93) ** 4) ** 0.25) * 90 + n * 22 * smooth(60, 100, Math.max(ax, 170 - az));
   let h = e < 0 ? Math.max(-14, SEA + e * 0.17) : SEA + (0 - SEA) * smooth(0, 12, e);
   if (e > 6) { const hill = Math.max(smooth(80, 112, ax), smooth(226, 246, az)) * smooth(4, 34, e); h += hill * (5 + ridge(x * 0.021 + 3, z * 0.021) * 42 + fbm(x * 0.09, z * 0.09) * 6) + smooth(74, 84, ax) * fbm(x * 0.08, z * 0.08) * 1.4; }
@@ -18,7 +19,7 @@ export const islandHeight = ({ fbm, ridge, smooth }) => (x, z) => {
 };
 
 export const ISLAND_GROUND = `
-  float slope=1.-wn.y, y=vWP.y, ax=abs(vWP.x), az=abs(vWP.z);
+  float slope=1.-wn.y, y=vWP.y, ax=max(abs(vWP.x)-${E.toFixed(1)},0.), az=abs(vWP.z);
   gR=smoothstep(.27,.48,slope+(r1.r-.5)*.34)*smoothstep(-.6,1.5,y);
   vec3 beach=vec3(.80,.68,.49)*(.74+s1.r*.26+s2.r*.20)*mix(.92,1.06,s3.b);
   float wet=1.-smoothstep(-1.15,-.62,y+(s2.b-.5)*.25); beach*=1.-wet*.42; if(y<-1.3) beach=mix(beach,vec3(.42,.44,.36),.35);
@@ -103,7 +104,7 @@ export function buildIsland({ quality, height, noise, rocks, ground, tools }) {
   const sea = ocean(height, tools, low); root.add(sea);
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), jungle = new THREE.MeshStandardMaterial({ ...leaves(), vertexColors: true, roughness: 0.9 });
   const split = (geo, mat, list, sh) => { const B = {}; for (const o of list) (B[`${o.x > 0}${o.z > 0}`] ||= []).push(o); for (const k in B) many(geo, mat, B[k], sh); };
-  const camp = (x, z) => Math.abs(x) < 77 && Math.abs(z) > 90 && Math.abs(z) < 224;
+  const camp = (x, z) => Math.abs(x) < 77 + E && Math.abs(z) > 90 && Math.abs(z) < 224;
 
   // نخيل على الشواطئ وحول القواعد
   const palms = [palmGeo(3, 13), palmGeo(8, 12)], L = [[], []]; let n = 0, g = 0; while (n < (low ? 110 : 300) && g++ < 9000) { const x = (rnd() - 0.5) * 290, z = (rnd() - 0.5) * 540, y = height(x, z); if (y < -0.75 || y > 9 || camp(x, z) || (Math.abs(x) < 12 && Math.abs(z) < 100) || (Math.abs(z) < 92 && Math.abs(x) < 60 && rnd() < 0.55)) continue; const h = (Math.abs(x) < 64 && Math.abs(z) < 95 ? 6.2 : 8.5) * (0.8 + rnd() * 0.5), v = 0.8 + rnd() * 0.45; L[n % 2].push({ x, z, y: y - 0.15, ry: rnd() * 6.3, s: [h * 1.05, h, h * 1.05], v: [v, v, v * 0.9] }); n++; }
@@ -112,7 +113,7 @@ export function buildIsland({ quality, height, noise, rocks, ground, tools }) {
   const T = [[], []]; n = g = 0; while (n < (low ? 420 : 1500) && g++ < 24000) { const far = n > (low ? 300 : 1050), x = (rnd() - 0.5) * (far ? 900 : 290), z = (rnd() - 0.5) * (far ? 640 : 540), y = height(x, z); if (y < 1.1 || camp(x, z) || (far && Math.abs(x) < 165) || Math.hypot(height(x + 2, z) - y, height(x, z + 2) - y) > 2.6) continue; const s = far ? 4 + rnd() * 5 : 1.6 + rnd() ** 2 * 3.2, v = 0.7 + rnd() * 0.75; T[n % 2].push({ x, z, y: y + s * 0.25, ry: rnd() * 6.3, s: [s * 1.15, s * (0.8 + rnd() * 0.5), s * 1.15], v: [v * (0.85 + rnd() * 0.5), v, v * 0.8] }); n++; }
   T.forEach((l, i) => split(bushGeo(quality === 'high' ? 3 : low ? 1 : 2, noise, i * 7), jungle, l, quality === 'high'));
   // شجيرات واطية على طرف الرمل
-  const S = []; n = g = 0; while (n < (low ? 70 : 260) && g++ < 6000) { const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 500, y = height(x, z); if (y < -0.35 || y > 4 || (Math.abs(x) < 58 && Math.abs(z) > 90 && Math.abs(z) < 172) || (Math.abs(x) < 74 && Math.abs(z) > 160 && Math.abs(z) < 222) || Math.abs(x) < 8) continue; const s = 0.35 + rnd() * 0.75, v = 0.9 + rnd() * 0.7; S.push({ x, z, y: y + s * 0.2, ry: rnd() * 6.3, s: [s * 1.3, s * 0.8, s * 1.3], v: [v, v, v * 0.7] }); n++; } many(bushGeo(2, noise, 30), jungle, S);
+  const S = []; n = g = 0; while (n < (low ? 70 : 260) && g++ < 6000) { const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 500, y = height(x, z); if (y < -0.35 || y > 4 || (Math.abs(x) < 58 + E && Math.abs(z) > 90 && Math.abs(z) < 172) || (Math.abs(x) < 74 && Math.abs(z) > 160 && Math.abs(z) < 222) || Math.abs(x) < 8) continue; const s = 0.35 + rnd() * 0.75, v = 0.9 + rnd() * 0.7; S.push({ x, z, y: y + s * 0.2, ry: rnd() * 6.3, s: [s * 1.3, s * 0.8, s * 1.3], v: [v, v, v * 0.7] }); n++; } many(bushGeo(2, noise, 30), jungle, S);
   // صخور على الشاطئ وفي البحر، وأعمدة صخر بعيدة
   rocks.forEach((geo, v) => { const l = []; let k = 0; while (l.length < (low ? 26 : 70) && k++ < 2500) { const x = (rnd() - 0.5) * 300, z = (rnd() - 0.5) * 520, y = height(x, z); if (y < -3.2 || y > 1.2 || camp(x, z) || Math.abs(x) < 14) continue; const s = 0.4 + rnd() ** 4 * (Math.abs(x) > 70 ? 6 : 2.2); l.push({ x, z, y: y - s * 0.15, rx: rnd() * 0.7, ry: rnd() * 6.3, rz: rnd() * 0.7, s: [s * (0.8 + rnd() * 0.6), s * (0.6 + rnd() * 0.6), s] }); } if (v === 0) for (const [x, z, s] of [[-124, -6, 7], [-131, 4, 11], [118, 44, 9], [124, 36, 13], [-140, 62, 12], [150, -66, 14]]) l.push({ x, z, y: SEA + s * 0.3, ry: x * 0.37, s: [s * 0.7, s * 2.0, s * 0.8] }); many(geo, ground, l); });
 

@@ -5,7 +5,7 @@ import { GameState } from './state.js';
 import { NetworkSyncManager } from './network.js';
 import { makeBot } from './personas.js';
 import { Rematch } from './rematch.js';
-import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR } from './layout.js';
+import { slotPos, tentPos, targetPos, airPos, JET_PARK_X, other, SLOT_LOCAL, TENT_LOCAL, DIR, E, DUO } from './layout.js';
 import { navy } from './navy.js';
 import { growJet, flyB2 } from './jets.js';
 import { setTextureQuality, materials } from './textures.js';
@@ -662,7 +662,7 @@ class Game {
     const aspect = rect.width / rect.height;
     // إذا العدو بنى مطار، الصورة توسع عشان يبان خلف قاعدته
     const wide = this.state.sides.enemy.air.status !== 'none';
-    const halfW = wide ? Math.max(66, 56 * aspect) : 64, halfH = halfW / aspect;
+    const halfW = (wide ? Math.max(66, 56 * aspect) : 64) + E, halfH = halfW / aspect;
     $('sat-markers').classList.toggle('wide', wide);
     const c = this.satCam, cz = wide ? -150 : -136;
     if (c.position.z !== cz) { c.position.z = cz; c.updateMatrixWorld(); }
@@ -1210,3 +1210,4 @@ class Game {
 }
 
 window.game = new Game();
+if (DUO) import('./team.js').then((m) => m.install(window.game)); // 2 ضد 2

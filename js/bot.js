@@ -33,7 +33,7 @@ export class StrategicBotAI {
   rand(a, b) { return a + this.rng() * (b - a); }
   me() { return this.state.sides[this.side]; }
   foe() { return this.state.sides[other(this.side)]; }
-  act(action) { return this.net.dispatch(this.side, action); }
+  act(action) { return this.net.dispatch(this.side, action, this.who); }
 
   setup() {
     const st = this.plan;
