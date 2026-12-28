@@ -1,6 +1,7 @@
 // خريطة البحر: أسطولين وقت الغروب. لكل طرف حاملة طيارات عليها المدرج، ولاصقة فيها سفينة القاعدة، وحولهم مدمرات.
 // السطح على ارتفاع الأرض العادي عشان المسافات والقوانين نفسها، والبحر تحته.
 import * as THREE from 'three';
+import { E } from './layout.js';
 import { materials } from './textures.js';
 import { GEN, Builder, makeJet, lamp } from './models.js';
 import { drawJet } from './jets.js';
@@ -12,7 +13,7 @@ export const WATER = -7.5;
 const TOP = 0.14; // سطح السفن
 // حدود السطح من فوق: x على طول السفينة ومقدمتها يمين، وz لبرا بعيد عن العدو، من وسط الطرف
 const CARRIER = [[-86, 172], [-86, 196], [-76, 206], [38, 206], [58, 198], [82, 194], [88, 188], [88, 177], [80, 171.6], [-80, 171.6]];
-const BASE = [[-72, 92], [-72, 162], [-66, 170], [52, 170], [68, 160], [82, 143], [86, 131], [82, 118], [68, 101], [54, 88], [40, 85], [-64, 85]];
+const BASE = [[-72, 92], [-72, 162], [-66, 170], [52, 170], [68, 160], [82, 143], [86, 131], [82, 118], [68, 101], [54, 88], [40, 85], [-64, 85]].map(([x, z]) => [x + Math.sign(x) * E, z]);
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
 const SHIPS = {}; // حاملة كل طرف: وين وصلت، وهل هي واقفة جنب القاعدة
 // آثار الانفجار ما تنرسم على الحاملة، لأنها ممكن تغرق وتبقى الآثار بالهوا
@@ -121,11 +122,11 @@ function paintCarrier(num) { return (g, { text, rnd, edge }) => {
   text(num, 72, 189.6, 8.5, Math.PI / 2, WHITE);
 }; }
 function paintBase(num) { return (g, { text, edge }) => {
-  edge(1.1, YELLOW, 0.45); g.strokeStyle = WHITE; g.lineWidth = 0.35; g.strokeRect(-55, 91.5, 110, 77);
+  edge(1.1, YELLOW, 0.45); g.strokeStyle = WHITE; g.lineWidth = 0.35; g.strokeRect(-55 - E, 91.5, 110 + 2 * E, 77);
   // مهبط المروحية على المقدمة
-  g.fillStyle = 'rgba(30,44,38,.55)'; g.beginPath(); g.arc(68.5, 131, 9.2, 0, 7); g.fill(); g.strokeStyle = WHITE; g.lineWidth = 0.55; g.beginPath(); g.arc(68.5, 131, 8.4, 0, 7); g.stroke();
-  text(num, 60.5, 111, 8, Math.PI / 2, WHITE); for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? YELLOW : 'rgba(20,20,20,.8)'; g.fillRect(-13 + i, 86.6, 1, 1.4); }
-  for (let i = 0; i < 8; i++) LINE(g, WHITE, 0.3, [[-68, 100 + i * 7], [-58, 100 + i * 7]]);
+  g.fillStyle = 'rgba(30,44,38,.55)'; g.beginPath(); g.arc(68.5 + E, 131, 9.2, 0, 7); g.fill(); g.strokeStyle = WHITE; g.lineWidth = 0.55; g.beginPath(); g.arc(68.5 + E, 131, 8.4, 0, 7); g.stroke();
+  text(num, 60.5 + E, 111, 8, Math.PI / 2, WHITE); for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? YELLOW : 'rgba(20,20,20,.8)'; g.fillRect(-13 + i, 86.6, 1, 1.4); }
+  for (let i = 0; i < 8; i++) LINE(g, WHITE, 0.3, [[-68 - E, 100 + i * 7], [-58 - E, 100 + i * 7]]);
 }; }
 
 // بدن السفينة: طبقات من نفس عدد النقاط، من طرف السطح لين تحت الموية
@@ -156,11 +157,11 @@ function baseShip(side, num) {
   b.box(106, 0.45, 0.16, team, -10, -0.55, 84.95, { r: 0 });
   for (const [x, z] of [[-58, 84.2], [30, 84.2]]) { b.box(5.4, 0.3, 4, S, x, -0.7, z); b.box(4.4, 1.6, 2.4, S, x, -1.6, z + 0.9); gun(b, x, -0.5, z, 0); }
   // سفينة القاعدة: برج قيادة صغير ورا، وخلايا صواريخ، ورافعة، وأعمدة إضاءة
-  block(b, 9, 3.6, 13, -63, 0, 150, 0.95, S); block(b, 7, 2.8, 9, -63, 3.5, 149, 0.95, L); b.box(6.9, 1.0, 9.0, M.glass, -63, 5.1, 149, { r: 0 }); block(b, 4, 2.0, 4, -63, 6.2, 149, 0.8, S); b.cyl(0.18, 0.3, 7, S, -63, 11.4, 149, { seg: 8 }); b.box(3.6, 0.13, 0.13, S, -63, 12.8, 149, { r: 0 }); b.add(new THREE.SphereGeometry(1.1, 18, 12), M.white, { x: -63, y: 8.0, z: 153 });
-  b.box(11, 0.7, 15, S, -62, 0.4, 108); for (let i = 0; i < 24; i++) b.box(1.5, 0.14, 1.9, L, -66 + (i % 4) * 2.6, 0.8, 102.4 + Math.floor(i / 4) * 2.25, { r: 0 });
-  for (const [x, z] of [[-55, 88.5], [55, 92], [-55, 166], [50, 166]]) { b.cyl(0.13, 0.2, 9, M.steel, x, 4.6, z, { seg: 8 }); b.box(1.8, 0.4, 0.5, M.dark, x, 9.2, z); b.box(1.6, 0.28, 0.1, M.lens, x, 9.1, z - 0.27, { r: 0 }); }
-  const blink = lamp(0xff3020, -63, 15.1, 149, 0.22); g.add(b.build(), blink); const all = flipped(g, flip); plateOn(all, num, flip)(10, 5, 42, -3.6, 85.6, true);
-  KIT.coat(M.paint[side]); const hp = new THREE.Group(); KIT.heli(hp, 0, 0, 0.9); hp.position.set(68.5, -0.28, flip ? -131 : 131); all.add(hp);
+  block(b, 9, 3.6, 13, -63 - E, 0, 150, 0.95, S); block(b, 7, 2.8, 9, -63 - E, 3.5, 149, 0.95, L); b.box(6.9, 1.0, 9.0, M.glass, -63 - E, 5.1, 149, { r: 0 }); block(b, 4, 2.0, 4, -63 - E, 6.2, 149, 0.8, S); b.cyl(0.18, 0.3, 7, S, -63 - E, 11.4, 149, { seg: 8 }); b.box(3.6, 0.13, 0.13, S, -63 - E, 12.8, 149, { r: 0 }); b.add(new THREE.SphereGeometry(1.1, 18, 12), M.white, { x: -63 - E, y: 8.0, z: 153 });
+  b.box(11, 0.7, 15, S, -62 - E, 0.4, 108); for (let i = 0; i < 24; i++) b.box(1.5, 0.14, 1.9, L, -66 - E + (i % 4) * 2.6, 0.8, 102.4 + Math.floor(i / 4) * 2.25, { r: 0 });
+  for (const [x, z] of [[-55 - E, 88.5], [55 + E, 92], [-55 - E, 166], [50 + E, 166]]) { b.cyl(0.13, 0.2, 9, M.steel, x, 4.6, z, { seg: 8 }); b.box(1.8, 0.4, 0.5, M.dark, x, 9.2, z); b.box(1.6, 0.28, 0.1, M.lens, x, 9.1, z - 0.27, { r: 0 }); }
+  const blink = lamp(0xff3020, -63 - E, 15.1, 149, 0.22); g.add(b.build(), blink); const all = flipped(g, flip); plateOn(all, num, flip)(10, 5, 42, -3.6, 85.6, true);
+  KIT.coat(M.paint[side]); const hp = new THREE.Group(); KIT.heli(hp, 0, 0, 0.9); hp.position.set(68.5 + E, -0.28, flip ? -131 : 131); all.add(hp);
   return { group: all, blink };
 }
 
@@ -256,7 +257,7 @@ function shelter(b, side) {
 // حواجز الحديد حول الساحة بدل أكياس الرمل، ومفتوحة عند المدخل
 export function navalRail(side) {
   const M = materials(), S = steel(), b = new Builder(), run = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.round(L / 6), a = Math.atan2(-(z2 - z1), x2 - x1); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t, w = L / n; b.box(w - 0.3, 1.15, 0.14, light(), x, 0.95, z, { ry: a, r: 0.03 }); b.box(w - 0.3, 0.13, 0.3, S, x, 1.56, z, { ry: a, r: 0 }); b.box(0.16, 1.5, 0.55, S, x1 + (x2 - x1) * i / n, 0.9, z1 + (z2 - z1) * i / n, { ry: a, r: 0 }); if (i % 3 === 1) b.box(1.2, 0.5, 0.18, M.red, x, 1.0, z, { ry: a, r: 0.04 }); } };
-  run(-51, -35, -9, -35); run(9, -35, 51, -35); run(51, 35, -51, 35); run(-51, 35, -51, -35); run(51, -35, 51, 35); for (const x of [-9, 9]) { b.box(0.7, 2.2, 0.7, S, x, 1.2, -35); b.box(0.74, 0.3, 0.74, M.team[side], x, 2.0, -35, { r: 0 }); b.box(0.3, 0.3, 0.3, M.lens, x, 2.45, -35); } return b.build();
+  { const w = 51 + E; run(-w, -35, -9, -35); run(9, -35, w, -35); run(w, 35, -w, 35); run(-w, 35, -w, -35); run(w, -35, w, 35); } for (const x of [-9, 9]) { b.box(0.7, 2.2, 0.7, S, x, 1.2, -35); b.box(0.74, 0.3, 0.74, M.team[side], x, 2.0, -35, { r: 0 }); b.box(0.3, 0.3, 0.3, M.lens, x, 2.45, -35); } return b.build();
 }
 
 // ---------- استدعاء الحاملة ----------
@@ -349,8 +350,8 @@ export function seaAirfield(side, team, tag, level) {
   const M = materials(), P = M.paint[side], out = side === 'player' ? 1 : -1, g = new THREE.Group(), part = (key, f) => { const b = get(`sea-${key}-${side}`, () => { const n = new Builder(); f(n); return n; }); return b.build(); };
   const base = part('base', (b) => {
     const cart = (x, z, m) => { b.box(2.6, 0.5, 1.3, m, x, 0.65, z); b.box(0.9, 0.5, 1.2, m, x + 0.7, 1.1, z); for (const s of [-1, 1]) for (const e of [-0.8, 0.8]) b.cyl(0.26, 0.26, 0.22, M.tire, x + e, 0.4, z + s * 0.6, { axis: 'z', seg: 12 }); };
-    cart(-34, out * 9.4, M.scaffold); cart(-20, out * 10, M.white); cart(2, out * 9.6, M.scaffold); cart(44, out * 9.8, M.red);
-    for (const x of [-27, -24]) { b.box(2.4, 0.3, 1.4, M.paintDark, x, 0.6, out * 9.6); for (const e of [-0.4, 0.4]) b.cyl(0.2, 0.2, 2.2, M.white, x, 0.95, out * 9.6 + e, { axis: 'x', seg: 10 }); }
+    if (!E) { cart(-34, out * 9.4, M.scaffold); cart(-20, out * 10, M.white); } cart(2, out * 9.6, M.scaffold); cart(44, out * 9.8, M.red);
+    if (!E) for (const x of [-27, -24]) { b.box(2.4, 0.3, 1.4, M.paintDark, x, 0.6, out * 9.6); for (const e of [-0.4, 0.4]) b.cyl(0.2, 0.2, 2.2, M.white, x, 0.95, out * 9.6 + e, { axis: 'x', seg: 10 }); }
     // عاكس عادم الإقلاع
     for (let i = 0; i < 3; i++) b.box(0.25, 2.3, 2.6, M.steel, -57.5, 1.1, -2.9 + i * 2.9, { rz: 0.5 });
   });
