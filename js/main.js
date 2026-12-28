@@ -36,7 +36,7 @@ import { Home } from './home.js';
 import { Matchmaker } from './match.js';
 import { Training, isNew, welcome } from './training.js';
 import { initMobile, fromApp, offerInstall } from './mobile.js';
-import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent } from './online.js';
+import { OnlineSession, newRoomCode, makeSnapshot, eventsForGuest, applySnapshot, mirrorEvent, realStep, guestStep, keepHosting } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 const TEAM = { player: 0x3d8bff, enemy: 0xff4a3a };
@@ -730,7 +730,7 @@ class Game {
     if (menu && this.warm > 3) { this.logicStep(dt); this.training?.update(); return; }
     this.adaptRatio(raw);
     if (this.paused) { this.camera.updateMatrixWorld(); if (this.post) this.post.render(0, this.t); else this.renderer.render(this.scene, this.camera); this.renderSatellite(); return; }
-    this.logicStep(dt);
+    this.logicStep(realStep(this, dt));
     this.syncVisuals(dt);
     this.effects.update(dt);
     this.world.update(dt, this.t, this);
@@ -759,7 +759,7 @@ class Game {
     const S = this.state;
     this.lastLogic = performance.now();
     let left = dt * (this.speed ?? 1); // 0 = واقف (التدريب)
-    if (this.mode === 'guest') S.predict(dt);
+    if (this.mode === 'guest') guestStep(S, dt);
     else {
       while (left > 1e-6) {
         const step = Math.min(0.05, left); left -= step;
@@ -781,14 +781,7 @@ class Game {
     }
   }
 
-  // لو صاحب الغرفة غيّر التبويب، المتصفح يوقف الرسم، فنكمل منطق الجولة كل ثانية عشان صديقه ما يتجمد
-  startBackgroundTicker() {
-    setInterval(() => {
-      if (this.mode !== 'host' || !this.onlineStarted) return;
-      const gap = (performance.now() - (this.lastLogic || 0)) / 1000;
-      if (gap > 0.5) this.logicStep(Math.min(2, gap));
-    }, 1000);
-  }
+  startBackgroundTicker() { keepHosting(this); }
 
   resize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -989,12 +982,12 @@ class Game {
     } else {
       const kind = m.kind === 'MISSILE_LAUNCHER' ? 'MISSILE' : 'DRONE';
       const mag = S.sides[side].mags[kind];
-      const ready = s.cooldown <= 0 && mag.ammo > 0 && mag.restockLeft <= 0;
+      const ready = s.cooldown <= 0 && mag.ammo > 0;
       const want = ready ? (kind === 'MISSILE' ? m.parts.up || 0.95 : 0.28) : 0.08;
       m.parts.pivot.rotation.x += (want - m.parts.pivot.rotation.x) * Math.min(1, dt * 2.5);
       m.parts.doors?.((m.parts.pivot.rotation.x - 0.08) * 6);
       const ammoVis = kind === 'MISSILE' ? m.parts.missile : m.parts.drone;
-      ammoVis.visible = ready || (s.cooldown < 1.5 && mag.ammo > 0 && mag.restockLeft <= 0);
+      ammoVis.visible = ready || (s.cooldown < 1.5 && mag.ammo > 0);
       m.parts.lamp.material.emissive.setHex(ready ? 0x40ff70 : mag.restockLeft > 0 ? 0xffa020 : 0xff4030);
       m.parts.lamp.visible = ready || blink;
       if (m.parts.rack) m.parts.rack.visible = mag.ammo > 1;
@@ -1121,7 +1114,7 @@ class Game {
         if (e.side === 'player') H.report(`🔄 بدأت تعبئة مخزن ${e.kind === 'MISSILE' ? 'الصواريخ' : 'المسيّرات'}`, 'info');
         break;
       case 'restock_done':
-        if (e.side === 'player') { this.audio.buildDone(); H.report(`📦 مخزن ${e.kind === 'MISSILE' ? 'الصواريخ' : 'المسيّرات'} مليان`, 'good'); }
+        if (e.side === 'player') { this.audio.buildDone(); H.report(`📦 خلصت تعبئة ${e.kind === 'MISSILE' ? 'الصواريخ' : 'المسيّرات'}`, 'good'); }
         break;
       case 'upgrade':
         if (e.side === 'player') { this.audio.cash(); H.report('⬆ تمت الترقية', 'good'); }
