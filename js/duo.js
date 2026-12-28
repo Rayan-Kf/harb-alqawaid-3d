@@ -65,7 +65,7 @@ export class DuoState extends GameState {
   act_SETUP(side, { general, platforms }) {
     const s = this.sides[side], w = this.who ?? 0, h = s.heads[w];
     if (!Array.isArray(platforms) || platforms.length !== R.START_PLATFORMS) return { ok: false, reason: 'لازم تختار 6 منصات' };
-    for (const t of platforms) if (!TYPE_INFO[t]) return { ok: false, reason: 'نوع غير معروف' }; else if (platforms.filter((x) => x === t).length > R.MAX_PER_TYPE / 2) return { ok: false, reason: 'كل قائد يختار منصتين من نفس النوع بالكثير' };
+    for (const t of platforms) if (!TYPE_INFO[t]) return { ok: false, reason: 'نوع غير معروف' }; else if (platforms.filter((x) => x === t).length > R.MAX_PER_TYPE / 2) return { ok: false, reason: 'كل قائد يختار 3 منصات من نفس النوع بالكثير' };
     if (!(general >= 0 && general < R.TENTS)) return { ok: false, reason: 'اختر خيمتك' };
     if (s.heads[1 - w].tent === general) return { ok: false, reason: 'خويك في هالخيمة، اختر غيرها' };
     h.tent = general; platforms.forEach((t, i) => this.placePlatform(side, D2.START_SLOTS[w][i], t));

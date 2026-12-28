@@ -36,8 +36,8 @@ export function install(g) {
   // ---------- التجهيز ----------
   const U = g.setupScreen; for (const t of ['MISSILE_LAUNCHER', 'AIR_DEFENSE', 'DRONE_PAD', 'RADAR']) if (U.platforms.length < R.START_PLATFORMS && U.platforms.filter((x) => x === t).length < 2) U.platforms.push(t);
   U.platforms.length = R.START_PLATFORMS;
-  U.validate = () => { for (const t of U.platforms) if (U.platforms.filter((x) => x === t).length > R.MAX_PER_TYPE / 2) return `أقصى شي منصتين من نوع ${TYPE_INFO[t].short}`; return null; };
-  $('setup-slots').previousElementSibling.firstChild.textContent = 'منصاتك الست ';
+  U.validate = () => { for (const t of U.platforms) if (U.platforms.filter((x) => x === t).length > R.MAX_PER_TYPE / 2) return `أقصى شي 3 منصات من نوع ${TYPE_INFO[t].short}`; return null; };
+  const h4 = $('setup-slots').previousElementSibling; h4.firstChild.textContent = 'منصاتك الست '; h4.querySelector('small').textContent = 'أقصى شي 3 من نفس النوع';
   wrap(U, 'render', (old) => { old(); $('setup-title').textContent = '2 ضد 2'; });
   $('base-panel').querySelectorAll('.row-title small')[1].textContent = 'تقدر تحصّن 3 خيام، والتحصين ما ينشاف';
 
