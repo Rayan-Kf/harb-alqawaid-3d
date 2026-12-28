@@ -350,7 +350,7 @@ export class GameState {
     const isRebuild = sl.status === 'ruins';
     if (isRebuild && sl.rebuilt) return { ok: false, reason: 'هالخانة انبنت مرة من قبل' };
     if (sl.status !== 'empty' && !isRebuild) return { ok: false, reason: 'الخانة مشغولة' };
-    if (this.countType(side, type) >= R.MAX_PER_TYPE) return { ok: false, reason: 'أقصى شي منصتين من نفس النوع' };
+    if (this.countType(side, type) >= R.MAX_PER_TYPE) return { ok: false, reason: R.MAX_PER_TYPE > 2 ? `أقصى شي ${R.MAX_PER_TYPE} منصات من نفس النوع` : 'أقصى شي منصتين من نفس النوع' };
     const price = this.buildPrice(sl);
     if (!this.spend(side, price)) return { ok: false, reason: `تحتاج ${price}⚡` };
     if (isRebuild) sl.rebuilt = true;

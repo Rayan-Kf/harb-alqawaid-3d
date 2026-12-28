@@ -50,7 +50,7 @@ export const GAME_RULES = {
   SLOTS: DUO ? 12 : 6,                     // خانات القاعدة
   EXPANSION_SLOTS: DUO ? 0 : 1,           // الخانة السابعة بالتوسيع
   START_PLATFORMS: DUO ? 6 : 4, // في 2 ضد 2 لكل قائد
-  MAX_PER_TYPE: DUO ? 4 : 2,
+  MAX_PER_TYPE: DUO ? 6 : 2, // في 2 ضد 2: ثلاث لكل قائد
   TENTS: DUO ? 5 : 3,
   MAX_FORTIFIED_TENTS: DUO ? 3 : 2,
 
