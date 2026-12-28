@@ -21,7 +21,7 @@ export const isNew = () => !store.get('7rb.trained') && !store.get('7rb.difficul
 // أول شي يشوفه اللاعب الجديد فوق الرئيسية: وش اللعبة، وإن اللي جاي تدريب
 export function welcome(game) {
   const box = el('div', 'screen'), card = el('div', 'hello-text'), logo = el('img'), go = el('button', 'play main'), skip = el('button', 'hello-skip', 'أعرف ألعب، تخطَّ التدريب');
-  box.id = 'hello'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'التدريب'); logo.src = 'logo.svg'; logo.alt = ''; go.append(el('b', '', 'ابدأ التدريب'));
+  store.set('7rb.fresh', 'on'); box.id = 'hello'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'التدريب'); logo.src = 'logo.svg'; logo.alt = ''; go.append(el('b', '', 'ابدأ التدريب'));
   card.append(logo, el('h1', '', 'حرب القواعد'), el('p', '', 'دمّر خيمة قائد العدو قبل ما يدمّر خيمتك'), go, el('small', '', 'نعلمك اللعبة خطوة خطوة'), skip);
   const other = el('button', 'hello-lang', lang === 'en' ? 'العربية' : 'English'); other.dataset.lang = lang === 'en' ? 'ar' : 'en'; other.lang = other.dataset.lang;
   box.append(el('div', 'art-hero'), card, other); document.body.append(box);
