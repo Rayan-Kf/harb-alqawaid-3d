@@ -29,3 +29,7 @@ input.pin { font: 700 24px/1 ui-monospace, Menlo, monospace !important; letter-s
 #ask-done .btn { width: 100%; font-size: 18px; } .pop-card p.ask-coins { padding: 14px; border-radius: 12px; background: #1b261b; color: #f0c453; font-weight: 600; } .ask-coins b { font-size: 28px; }
 #long-code { margin-top: 14px; } #long-code summary { cursor: pointer; padding-block: 8px; color: #a9d98a; }
 @media (max-height: 500px) { #ask-main .pin-form { grid-template-columns: 1fr 1fr; gap: 6px 12px; } .pin-form > :not([data-in^="new login"]) { grid-column: 1 / -1; } .pin-foot { margin-top: 2px; } #ask-name h2 { margin: 0; } #ask-text { margin-bottom: 6px !important; } .pin-foot button { min-height: 40px; } }
+
+/* العلم ورسالة الفوز مقفلين لين يسجل */
+#home[data-account="none"] :is([data-is="flag"], [data-is="win"]) > :not(h2, .note, .locked) { display: none !important; }
+.locked { margin-top: 18px; padding: 26px 22px; border: 1px solid var(--line); border-radius: 14px; background: rgba(15, 20, 16, .82); text-align: center; } .locked svg { width: 40px; height: 40px; color: #a9d98a; } .locked b { display: block; margin: 8px 0 4px; font: 700 24px var(--font); } .locked p { margin: 0 auto 16px; max-width: 420px; } .locked .join-line { justify-content: center; }
