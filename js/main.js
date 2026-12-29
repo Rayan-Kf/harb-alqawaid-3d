@@ -1192,7 +1192,7 @@ class Game {
         ],
         friendHere: this.session?.peer, friend: this.setupScreen.peerName(),
         online: this.mode !== 'bot', random,
-        onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.openSetup('bot'); } else leave(); },
+        onAgain: () => { if (random) this.search(this.randomCfg); else if (this.session?.peer) this.backToRoom(); else if (this.mode === 'bot') { this.newMatch(); this.goHome(); this.home.start('bot'); } else leave(); },
         onLeave: leave,
       });
       this.rematch.show(); this.home.guide.sawFlag(foeCard?.flag);
