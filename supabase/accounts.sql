@@ -453,6 +453,96 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_object_agg(x.fid, x.flag), '{}'::jsonb) from (select distinct on (p.fid) p.fid, p.flag from app.players p where p.fid = any (p_ids[1:12])) x
 $$;
 
+-- ---------- الدخول باسم ورقم سري ----------
+-- كل جهاز له مفتاحه. أول مفتاح في players، والأجهزة اللي دخلت بالرقم السري مفاتيحها هنا. الرقم ينحفظ مشفّر (bcrypt)
+alter table app.players add column pin_hash text;
+create table app.keys (key_hash text primary key, player_id uuid not null references app.players(id) on delete cascade, at timestamptz not null default now());
+create index keys_player on app.keys (player_id, at);
+create table app.tries (name_key text not null, ip_hash text not null, at timestamptz not null default now());
+create index tries_name on app.tries (name_key, at);
+create index tries_ip on app.tries (ip_hash, at);
+alter table app.keys enable row level security;
+alter table app.tries enable row level security;
+
+create or replace function app.me(k text) returns uuid language sql stable set search_path = '' as $$
+  select coalesce((select id from app.players where key_hash = app.hash_key(k)), (select player_id from app.keys where key_hash = app.hash_key(k)))
+$$;
+create function app.ip_hash() returns text language sql stable set search_path = '' as $$
+  select app.hash_key('ip:' || coalesce(nullif(h ->> 'cf-connecting-ip', ''), split_part(coalesce(h ->> 'x-forwarded-for', ''), ',', 1)))
+  from (select coalesce(nullif(current_setting('request.headers', true), '')::jsonb, '{}'::jsonb) as h) x
+$$;
+-- الأرقام اللي أي أحد يجربها أول: كلها نفس الرقم، أو ورا بعض
+create function app.pin_error(p text) returns text language sql immutable set search_path = '' as $$
+  select case when p is null or p !~ '^[0-9]{4}$' then 'pin_form'
+    when p ~ '^(.)\1{3}$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 or p in ('1122', '1212', '2580') then 'pin_weak' end
+$$;
+
+drop function public.game_register(text, text, text);
+create function public.game_register(p_key text, p_name text, p_color text, p_pin text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare err text := app.name_error(p_name); ih text := app.ip_hash(); me uuid; gift int := 0;
+begin
+  if p_key is null or p_key !~ '^[A-Z2-7]{20}$' then return jsonb_build_object('error', 'key_bad'); end if;
+  if err is null and p_pin is not null then err := app.pin_error(p_pin); end if;
+  if err is not null then return jsonb_build_object('error', err); end if;
+  delete from app.signups where at < now() - interval '1 day';
+  if (select count(*) from app.signups where ip_hash = ih and at > now() - interval '1 hour') >= 10 then return jsonb_build_object('error', 'slow_down'); end if;
+  if p_pin is not null then gift := 500; end if; -- هدية الترحيب
+  begin
+    insert into app.players (name, name_key, key_hash, color, coins, pin_hash)
+    values (app.clean_name(p_name), app.name_key(p_name), app.hash_key(p_key), app.color_ok(p_color), gift, case when p_pin is not null then extensions.crypt(p_pin, extensions.gen_salt('bf', 8)) end) returning id into me;
+  exception when unique_violation then return jsonb_build_object('error', 'name_taken');
+  end;
+  insert into app.signups (ip_hash) values (ih);
+  return jsonb_build_object('ok', true, 'id', me, 'gift', gift);
+end $$;
+
+-- جهاز جديد يدخل بالاسم والرقم. p_key مفتاح ولّده الجهاز، وينربط بالحساب إذا الرقم صح
+create function public.game_login(p_key text, p_name text, p_pin text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare nk text := left(app.name_key(p_name), 64); ih text := app.ip_hash(); p app.players%rowtype;
+begin
+  if p_key is null or p_key !~ '^[A-Z2-7]{20}$' then return jsonb_build_object('error', 'key_bad'); end if;
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then return jsonb_build_object('error', 'pin_form'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('pin:' || nk, 0)); -- المحاولات على نفس الاسم وحدة وحدة
+  delete from app.tries where at < now() - interval '1 day';
+  if (select count(*) from app.tries where name_key = nk and ip_hash = ih and at > now() - interval '15 minutes') >= 5
+    or (select count(*) from app.tries where ip_hash = ih and at > now() - interval '1 hour') >= 20
+    or (select count(*) from app.tries where name_key = nk) >= 30 then return jsonb_build_object('error', 'locked'); end if;
+  select * into p from app.players where name_key = nk;
+  if not found or p.pin_hash is null or extensions.crypt(p_pin, p.pin_hash) <> p.pin_hash then
+    insert into app.tries (name_key, ip_hash) values (nk, ih);
+    return jsonb_build_object('error', 'pin_bad');
+  end if;
+  delete from app.tries where name_key = nk and ip_hash = ih;
+  insert into app.keys (key_hash, player_id) values (app.hash_key(p_key), p.id) on conflict do nothing;
+  delete from app.keys where player_id = p.id and key_hash not in (select key_hash from app.keys where player_id = p.id order by at desc limit 10); -- آخر 10 أجهزة
+  return jsonb_build_object('ok', true, 'color', p.color);
+end $$;
+
+create function public.game_set_pin(p_key text, p_pin text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.me(p_key); err text := app.pin_error(p_pin);
+begin
+  if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  if err is not null then return jsonb_build_object('error', err); end if;
+  update app.players set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 8)) where id = me;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- باقي الدوال كانت تدوّر على المفتاح الأول بس. الحين أي جهاز من أجهزة الحساب ينفع
+do $do$
+declare f record; d text;
+begin
+  for f in select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%key_hash = app.hash_key(p_key)%' loop
+    d := replace(pg_get_functiondef(f.oid), 'key_hash = app.hash_key(p_key)', 'id = app.me(p_key)');
+    execute d;
+  end loop;
+  select pg_get_functiondef('public.game_sync(text,text)'::regprocedure) into d;
+  if position('''admin'', admin,' in d) = 0 then raise exception 'sync changed'; end if;
+  execute replace(d, '''admin'', admin,', '''admin'', admin, ''pin'', pin_hash is not null,');
+end $do$;
+
 revoke all on all functions in schema app from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'game\_%' loop

@@ -9,6 +9,7 @@ import { isLive, liveOn } from './base.js';
 import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
 import { Guide, showWin, showNow } from './guide.js';
+import { initJoin, showPin } from './join.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ export class Home {
   // act: { play(mode), invite(friend), join(invite), canJoin(), room(), name(n), color(c), chime() }
   constructor(account, act) {
     this.account = account; this.act = act;
-    this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v) });
+    this.shop = new Shop(account, { ...act.shop, audio: act.audio, go: (v) => this.go(v), join: () => this.join.open('new') });
     // الجوال بالعرض: شكل المهام يفتح لوحتها، وأي ضغطة تسكّرها
     const mis = document.querySelector('.tile.missions'), flip = (on) => { mis.classList.toggle('open', on); $('missions-open').setAttribute('aria-expanded', on); };
     $('missions-open').onclick = (e) => { e.stopPropagation(); flip(true); }; mis.addEventListener('click', () => flip(false));
@@ -32,30 +33,14 @@ export class Home {
     this.flags = new Flags((...a) => account.call(...a), () => { this.render(); this.renderBoard(); });
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
-    const start = (mode) => { if (mode === 'random' && account.state === 'none') { this.go('account'); this.wantRandom = true; } else act.play(mode); };
+    const start = (mode) => { if (mode === 'random' && account.state === 'none') this.join.open('new', () => act.play('random')); else act.play(mode); };
     for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
     $('play-duo').onclick = enterDuo;
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
 
-    for (const f of document.querySelectorAll('.join-form')) {
-      const input = f.querySelector('input'), err = f.querySelector('.error');
-      input.value = store.get('7rb.name') || '';
-      f.onsubmit = (e) => { e.preventDefault(); this.submit(f, err, async () => {
-        const r = await account.register(input.value, store.get('7rb.flag') || 'blue');
-        if (!r.error) { act.chime(); this.lookChanged(); if (this.wantRandom) act.play('random'); }
-        return r;
-      }); };
-    }
-    $('login-form').onsubmit = (e) => { e.preventDefault(); this.submit($('login-form'), $('login-error'), async () => {
-      const r = await account.login($('login-code').value);
-      if (!r.error) {
-        $('login-code').value = '';
-        this.keepLook(await account.look(), r.me.color);
-      }
-      return r;
-    }); };
+    this.join = initJoin(this);
 
     $('set-shake').checked = store.get('7rb.shake') !== 'off'; act.shake($('set-shake').checked);
     $('set-shake').onchange = () => { const on = $('set-shake').checked; store.set('7rb.shake', on ? 'on' : 'off'); act.shake(on); };
@@ -72,7 +57,7 @@ export class Home {
       try { await navigator.clipboard.writeText(account.code); $('code-copy').textContent = 'انتسخ'; } catch { this.codeOpen = true; this.render(); $('code-copy').textContent = 'انسخه بيدك'; }
       setTimeout(() => { $('code-copy').textContent = 'نسخ'; }, 2000);
     };
-    this.twice($('account-out'), 'متأكد؟ بدون الرمز ما ترجع', async () => { account.forget(); });
+    this.twice($('account-out'), 'متأكد؟ ترجع باسمك ورقمك السري', async () => { account.forget(); });
     this.twice($('account-delete'), 'متأكد؟ ينحذف نهائياً', async () => { const r = await account.remove(); $('danger-error').textContent = r.error ? errorText(r.error) : ''; });
 
     $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
@@ -161,7 +146,7 @@ export class Home {
     // الإعدادات في الشاشة الواسعة تفتح على أول قسم، وفي الجوال تطلع القائمة أول
     if (view === 'settings' && matchMedia('(min-width: 701px)').matches) view = 'account';
     if (view === 'store') view = 'base'; if (shut(view)) return;
-    this.view = view; this.codeOpen = this.alerts = false; if (view !== 'account') this.wantRandom = false;
+    this.view = view; this.codeOpen = this.alerts = false;
     this.render();
     if (view === 'board' || view === 'play') this.loadBoard();
     $('home-body').scrollTop = 0;
@@ -336,7 +321,7 @@ export class Home {
       if (this.loadedFor !== A.me.id) { this.loadedFor = A.me.id; $('rename-input').value = A.me.name; this.act.name(A.me.name); }
       else if (this.nameWas !== A.me.name) this.act.name(A.me.name);
       this.nameWas = A.me.name;
-      this.showRename();
+      this.showRename(); showPin(A.me);
       $('account-code').textContent = this.codeOpen ? A.code : '••••-••••-••••-••••-••••';
       $('code-show').textContent = this.codeOpen ? 'إخفاء' : 'إظهار';
     } else if (this.loadedFor) { this.loadedFor = null; this.found = null; $('friend-search').value = ''; this.act.name(null); }
