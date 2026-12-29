@@ -79,6 +79,8 @@ export class Home {
       const L = act.look(); store.set('7rb.flagold', JSON.stringify(L.flag)); L.setLook({ flag: old, win: L.win }); this.editor.history = []; this.editor.picked = null; this.editor.fonts(); this.lookChanged(); act.audio.click();
     };
     this.guide = new Guide(this);
+    // علم قديم باقي في جهاز ما فيه حساب
+    { const L = act.look(); if (!account.key && (L.flag.items.length || L.win || store.get('7rb.flag') || store.get('7rb.flagold'))) this.clearLook(true); }
     this.render(); this.renderBoard(); this.loadBoard();
   }
 
@@ -90,10 +92,10 @@ export class Home {
     if (k.error === 'down') { bad.textContent = errorText('down'); return; }
     A.forget(); this.clearLook();
   }
-  clearLook() {
+  clearLook(guest) {
     clearTimeout(this.lookTimer); this.lookTimer = null; this.seenLook = null;
-    for (const s of ['flag', 'flagold', 'name', 'lookwait', 'asked', 'askpin']) store.set(`7rb.${s}`, '');
-    const L = this.act.look(); L.color = L.savedColor(); L.name = $('setup-name').value = '';
+    for (const s of ['flag', 'flagold', 'lookwait', ...(guest ? [] : ['name', 'asked', 'askpin'])]) store.set(`7rb.${s}`, '');
+    const L = this.act.look(); L.color = L.savedColor(); if (!guest) L.name = $('setup-name').value = '';
     this.editor.history = []; this.editor.picked = null; L.setLook({ flag: null, win: '' }); $('win-text').value = '';
     L.saveLook(); L.render(); this.drawMe(); this.render();
   }

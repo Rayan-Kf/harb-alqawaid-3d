@@ -14,16 +14,17 @@ const set = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
 // القيمة الحالية جنب كل قسم في الإعدادات، عشان تعرفها بدون ما تدخل
 export function showNow(home) {
   const L = home.act.look(), now = (k) => document.querySelector(`[data-now="${k}"]`), a = now('account');
-  a.dataset.name = ''; set(a, home.account.me?.name || ''); set(now('win'), L.win ? 'مكتوبة' : 'فاضية'); const l = now('lang'); l.dataset.name = ''; set(l, lang === 'en' ? 'English' : 'العربية');
+  a.dataset.name = ''; set(a, home.account.me?.name || ''); set(now('win'), !home.account.key ? '🔒' : L.win ? 'مكتوبة' : 'فاضية'); const l = now('lang'); l.dataset.name = ''; set(l, lang === 'en' ? 'English' : 'العربية');
   set(now('graphics'), QUALITY[L.quality] || ''); set(now('sound'), document.querySelector('.view .vol-val')?.textContent || '');
-  let c = now('flag').firstChild; if (!c) { c = el('canvas'); c.width = 60; c.height = 36; now('flag').append(c); } drawFlag(c, L.flag, L.savedColor());
+  if (!home.account.key) { now('flag').textContent = '🔒'; return; }
+  let c = now('flag').firstElementChild; if (!c) { c = el('canvas'); c.width = 60; c.height = 36; now('flag').replaceChildren(c); } drawFlag(c, L.flag, L.savedColor());
 }
 export function showWin(home) {
   const L = home.act.look(), box = $('win-show'); set(box.querySelector('blockquote'), L.win || '…'); set(box.querySelector('span'), home.account.me?.name || L.name || 'أنت'); drawFlag(box.querySelector('canvas'), L.flag, L.savedColor());
 }
 
 const STEPS = [
-  { at: '#me-flag-btn', title: 'علمك', text: 'اضغط عليه وصممه. يرفرف على قاعدتك ويشوفه خصمك' },
+  { at: '#me-flag-btn', title: 'علمك', text: 'اضغط عليه وصممه. يرفرف على قاعدتك ويشوفه خصمك', guest: 'سجّل وصممه. يرفرف على قاعدتك ويشوفه خصمك' },
   { at: '#home-nav [data-view="base"]', title: 'المتجر', text: 'اكسب عملات من اللعب وغيّر شكل قاعدتك وأسلحتك. شكل بس، ما يعطي قوة' },
   { at: '#home-nav [data-view="friends"]', title: 'الأصدقاء', text: 'ضيف خويك باسمه وادعه لجولة' },
   { at: '#gear', title: 'الإعدادات', text: 'من هنا تغيّر اللغة والصوت والجرافيكس' },
@@ -44,7 +45,7 @@ export class Guide {
 
   start() {
     // الجديد: لين يخلص التعريف. واللي طلع يصمم علمه نكمّل معه من بعد العلم
-    if (store.get('7rb.fresh') === 'on' && store.get('7rb.trained')) { const at = +(store.get('7rb.tour') || -1); if (at < 0) this.color(); else this.tour(at); return; }
+    if (store.get('7rb.fresh') === 'on' && store.get('7rb.trained')) { const at = +(store.get('7rb.tour') || -1); if (at < 0 && this.h.account.key) this.color(); else this.tour(Math.max(0, at)); return; }
     this.tip();
   }
   close() { this.box?.remove(); this.box = null; this.spot = null; document.querySelector('.guide-lit')?.classList.remove('guide-lit'); }
@@ -63,7 +64,7 @@ export class Guide {
   dialog(box, name) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', name); box.onkeydown = (e) => { if (e.key === 'Escape') this.finish(); e.stopPropagation(); }; document.body.append(box); }
 
   tour(at) {
-    this.close(); const L = STEPS.map((s) => ({ ...s, el: document.querySelector(s.at) })).filter((s) => s.el && !s.el.hidden && s.el.getClientRects().length), show = L.findIndex((s) => STEPS.findIndex((x) => x.at === s.at) >= at); if (show < 0) { this.finish(); return; }
+    this.close(); const L = STEPS.map((s) => ({ ...s, ...(s.guest && !this.h.account.key ? { text: s.guest } : {}), el: document.querySelector(s.at) })).filter((s) => s.el && !s.el.hidden && s.el.getClientRects().length), show = L.findIndex((s) => STEPS.findIndex((x) => x.at === s.at) >= at); if (show < 0) { this.finish(); return; }
     const box = this.box = el('div', 'guide tour'), ring = el('i', 'guide-ring'), card = el('div', 'gcard'), title = el('h2'), text = el('p'), foot = el('div', 'guide-foot'), dots = el('span', 'guide-dots'), next = el('button', 'btn primary'), skip = el('button', 'guide-skip', 'تخطَّ');
     L.forEach(() => dots.append(el('i'))); foot.append(next, dots, skip); card.append(title, text, foot); box.append(ring, card); this.ring = ring; this.card = card; this.dialog(box, 'جولة تعريف');
     let n = show; const draw = () => { const s = L[n]; this.spot = s.el; set(title, s.title); set(text, s.text); set(next, s.go || 'التالي'); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n)); set(skip, s.go ? 'بعدين' : 'تخطَّ'); this.place(); next.focus({ preventScroll: true }); };
@@ -86,7 +87,7 @@ export class Guide {
     const mine = (me?.items || []).length, cheap = Math.min(...ITEMS.filter((i) => i.price > 0 && !i.old).map((i) => i.price));
     const list = [
       ['pin', me && me.pin === false, 'حط رمز سري لحسابك', 'تدخل فيه من أي جهاز، وما يضيع حسابك', 'حطه الحين', 'account'],
-      ['flag', plain && store.get('7rb.sawflag') === 'on', 'عجبك علم خصمك؟', 'ارسم علمك وخله يرفرف على قاعدتك', 'صمم علمك', 'flag'],
+      ['flag', me && plain && store.get('7rb.sawflag') === 'on', 'عجبك علم خصمك؟', 'ارسم علمك وخله يرفرف على قاعدتك', 'صمم علمك', 'flag'],
       ['shop', isLive('store') && me && !mine && me.coins >= cheap, 'عملاتك تكفي لأول قطعة', 'غيّر شكل قاعدتك، ويشوفها خصمك', 'المتجر', 'base'],
       ['win', me?.wins > 0 && !L.win, 'فزت؟ خل خصمك يتذكرك', 'اكتب رسالة تطلع له إذا خسر منك', 'اكتبها', 'win'],
     ], t = list.find(([k, ok]) => ok && !seen(k)); if (!t) return;
