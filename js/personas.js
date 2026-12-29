@@ -2,6 +2,7 @@
 // ويتعلّق بهدف، ويزعل إذا انضرب، ويسرح أحياناً. ما يغش: يشوف اللي يشوفه أي لاعب بس.
 import { GAME_RULES as R, TYPES } from './rules.js';
 import { StrategicBotAI } from './bot.js';
+import { makeBot as makeOldBot } from './personas-old.js';
 
 const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = TYPES.AIR_DEFENSE;
 
@@ -164,7 +165,9 @@ export class PersonaBot extends StrategicBotAI {
   }
 }
 
-export function makeBot(state, net, difficulty, name) {
+// human: مفتاح «الروبوت يفكر كإنسان» في صفحة الأدمن. إذا مقفل يرجع الروبوت القديم مثل ما كان
+export function makeBot(state, net, difficulty, name, human) {
+  if (!human) return makeOldBot(state, net, difficulty, name);
   const opts = { side: 'enemy', difficulty, seed: Math.floor(Math.random() * 1e9) };
   // كل الروبوتات لها شخصية، وتتغير كل جولة. بس التدريب يبقى هادي للاعب الجديد
   if (!PERSONAS[name] && difficulty !== 'training') { const all = Object.keys(PERSONAS); name = all[Math.floor(Math.random() * all.length)]; }

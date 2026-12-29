@@ -1,7 +1,7 @@
 // شاشة 2 ضد 2: يشتغل بس إذا الصفحة مفتوحة على القاعدة الكبيرة. يركّب فوق اللعبة العادية بدون ما يغيّر ملفاتها.
 import * as THREE from 'three';
 import { GAME_RULES as R, TYPE_INFO } from './rules.js';
-import { DuoState, DuoBot, DUO_RULES as D, SIGNALS } from './duo.js';
+import { DuoState, DuoBot, OldDuoBot, DUO_RULES as D, SIGNALS } from './duo.js';
 import { NetworkSyncManager } from './network.js';
 import { leaveDuo } from './layout.js';
 import { drawFlag, cleanFlag } from './flag.js';
@@ -24,7 +24,7 @@ export function install(g) {
     g.audio.unlock(); g.applyQuality(cfg.quality); g.useMap(g.setupScreen.map); g.crew = CREW;
     const S = g.state; S.autoDefense = cfg.autoDefense; S.setMinutes(cfg.minutes); S.tested = true; g.difficulty = cfg.difficulty; // تجربة مع روبوتات: ما تنحسب
     const r = g.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general }, 0); if (!r.ok) { g.hud.report(r.reason, 'bad'); return; }
-    const seed = () => Math.floor(Math.random() * 1e9), bots = [['player', 1], ['enemy', 0], ['enemy', 1]].map(([side, who]) => new DuoBot(S, g.net, { side, who, difficulty: cfg.difficulty, seed: seed() })); for (const b of bots) b.setup();
+    const seed = () => Math.floor(Math.random() * 1e9), bots = [['player', 1], ['enemy', 0], ['enemy', 1]].map(([side, who]) => new (g.account.switches?.mind === true ? DuoBot : OldDuoBot)(S, g.net, { side, who, difficulty: cfg.difficulty, seed: seed() })); for (const b of bots) b.setup();
     g.bot = { mate: bots[0], says: bots[1].says, update: (dt) => { for (const b of bots) b.update(dt); } };
     g.applyColors(); g.menuButton('إيقاف مؤقت'); $('hud').classList.remove('hidden'); g.director.playIntro(4);
     g.countdown(['3', '2', '1', 'ابدأ!'], () => { S.startBattle(); g.hud.report(`بدأت المعركة. معك ${mateName()}، والدفاع ${S.autoDefense ? 'آلي ويدوي' : 'يدوي بس'}.`, 'info'); });
