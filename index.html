@@ -193,19 +193,8 @@
         <h2>حسابي</h2>
         <p class="down-note note hidden">تعذّر الاتصال بالسيرفر. نحاول مرة ثانية، وتقدر تلعب ضد البوت عادي</p>
         <div class="if-none">
-          <p>سوّ حساب باسمك عشان تضيف أصدقاءك وتدعوهم. ما يحتاج إيميل ولا كلمة سر.</p>
-          <form class="join-form">
-            <label for="new-name">اختر اسمك</label>
-            <div class="line"><input id="new-name" maxlength="16" autocomplete="off" spellcheck="false" /><button class="btn primary">سوّ حساب</button></div>
-            <p class="error" role="alert"></p>
-          </form>
-          <details id="have-account"><summary>عندي حساب من قبل</summary>
-            <form id="login-form">
-              <label for="login-code">رمز حسابك</label>
-              <div class="line"><input id="login-code" class="code-input" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…" /><button class="btn">ادخل</button></div>
-              <p id="login-error" class="error" role="alert"></p>
-            </form>
-          </details>
+          <p>اسم ورمز سري من 4 إلى 8 خانات، وتحفظ نقاطك ورتبتك وتضيف أصدقاءك. بدون إيميل ولا رقم جوال.</p>
+          <div class="line join-line"><button class="btn primary" data-join="new" type="button">سوّ حساب</button><button class="btn" data-join="login" type="button">عندي حساب</button></div>
         </div>
         <div class="if-ready">
           <form id="rename-form">
@@ -213,9 +202,13 @@
             <div class="line"><input id="rename-input" maxlength="16" autocomplete="off" spellcheck="false" /><button id="rename-save" class="btn primary">احفظ الاسم</button></div>
             <p id="rename-error" class="error" role="alert"></p><p id="rename-ok" class="ok" role="status"></p>
           </form>
-          <h3>رمز حسابك</h3>
-          <p class="note">حسابك محفوظ في هالجهاز بس. احفظ الرمز عندك عشان ترجع له لو غيّرت جهازك أو مسحت بيانات المتصفح. لا تعطيه أحد.</p>
-          <div class="line"><code id="account-code"></code><button id="code-show" class="btn">إظهار</button><button id="code-copy" class="btn">نسخ</button></div>
+          <h3>الرمز السري</h3>
+          <p class="note" id="pin-note">تدخل حسابك من أي جهاز باسمك وهالرمز. لا تعطيه أحد.</p>
+          <form id="pin-form"><div class="line"><input id="pin-input" class="pin" maxlength="8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" placeholder="••••" aria-label="رمز سري من 4 إلى 8 خانات" /><button class="btn primary">غيّر الرمز</button></div><p id="pin-error" class="error" role="alert"></p><p id="pin-ok" class="ok" role="status"></p></form>
+          <details id="long-code"><summary>نسيت الرمز؟ احفظ رمز الاسترجاع</summary>
+            <p class="note">رمز طويل يرجّع حسابك لو نسيت رمزك السري. انسخه عندك ولا تعطيه أحد.</p>
+            <div class="line"><code id="account-code"></code><button id="code-show" class="btn">إظهار</button><button id="code-copy" class="btn">نسخ</button></div>
+          </details>
           <div class="danger-row"><button id="account-out" class="btn">خروج من الحساب</button><button id="account-delete" class="btn">حذف الحساب</button></div>
           <p id="danger-error" class="error" role="alert"></p>
         </div>
@@ -313,11 +306,7 @@
         <p class="down-note note hidden">تعذّر الاتصال بالسيرفر. نحاول مرة ثانية</p>
         <div class="if-none">
           <p>سوّ حساب باسمك عشان تضيف أصدقاءك وتدعوهم.</p>
-          <form class="join-form">
-            <label for="new-name-2">اختر اسمك</label>
-            <div class="line"><input id="new-name-2" maxlength="16" autocomplete="off" spellcheck="false" /><button class="btn primary">سوّ حساب</button></div>
-            <p class="error" role="alert"></p>
-          </form>
+          <div class="line join-line"><button class="btn primary" data-join="new" type="button">سوّ حساب</button><button class="btn" data-join="login" type="button">عندي حساب</button></div>
         </div>
         <div class="if-ready">
           <form id="search-form"><input id="friend-search" type="search" maxlength="16" autocomplete="off" spellcheck="false" placeholder="ابحث عن لاعب باسمه" aria-label="ابحث عن لاعب باسمه" /></form>
@@ -438,17 +427,30 @@
   <div id="countdown" class="hidden"></div>
 
   <!-- النتيجة -->
-  <div id="ask-name" class="pop-card hidden" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+  <div id="ask-name" class="pop-card hidden" role="dialog" aria-modal="true" aria-label="حسابي">
     <div>
       <div id="ask-ranks" aria-hidden="true"></div>
-      <h2 id="ask-title">اكتب اسمك واحفظ نقاطك</h2>
-      <p>كل فوز يقرّبك من رتبة فريق أول، ويطلع اسمك في ترتيب اللاعبين. بدون إيميل ولا كلمة سر.</p>
-      <form class="join-form">
-        <div class="line"><input id="new-name-3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="اسمك في اللعبة" aria-label="اسمك في اللعبة" /><button class="btn primary">احفظ</button></div>
-        <p class="error" role="alert"></p>
-      </form>
-      <p class="ask-code">عندك حساب في جهاز ثاني؟ رمزه هناك في <b>الإعدادات</b>، ثم <b>حسابي</b>. ادخل به هنا وكمّل بنفس الحساب.</p>
-      <div class="line ask-foot"><button id="ask-have" class="btn">عندي حساب</button><button id="ask-later" class="btn">بعدين</button></div>
+      <div id="ask-main">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <form id="ask-form" class="pin-form">
+          <div data-in="new login"><label for="ask-user">اسمك في اللعبة</label><input id="ask-user" maxlength="16" autocomplete="off" spellcheck="false" /></div>
+          <div data-in="new login set"><label for="ask-pin">رمز سري من 4 إلى 8 خانات</label><input id="ask-pin" class="pin" maxlength="8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" placeholder="••••" /></div>
+          <div data-in="code"><label for="ask-code">رمز الاسترجاع</label><input id="ask-code" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" placeholder="ABCD-EFGH-…" /></div>
+          <small data-in="new set">أرقام أو حروف إنجليزية. تدخل فيه من أي جهاز، ولا تعطيه أحد.</small>
+          <button id="ask-forgot" type="button" data-in="login">نسيت الرمز؟</button>
+          <p class="error" role="alert"></p>
+          <button class="btn primary"></button>
+          <small id="ask-gift">🎁 هدية الترحيب: 500 عملة</small>
+        </form>
+        <div class="pin-foot"><button id="ask-have" type="button"></button><button id="ask-later" type="button">بعدين</button></div>
+      </div>
+      <div id="ask-done" hidden>
+        <h2><span>يا هلا</span> <span id="ask-hi" data-name></span></h2>
+        <p>حسابك جاهز. من الحين كل فوز ينحسب لك ويقرّبك من فريق أول.</p>
+        <p class="ask-coins"><b id="ask-won"></b> <span>عملة هدية الترحيب 🎁</span></p>
+        <button id="ask-ok" class="btn primary" type="button">يلا نلعب</button>
+      </div>
     </div>
   </div>
   <div id="seat" class="pop-card hidden" role="alertdialog" aria-modal="true" aria-labelledby="seat-title" aria-describedby="seat-text">

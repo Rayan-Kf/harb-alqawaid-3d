@@ -67,7 +67,7 @@ export class Guide {
     const box = this.box = el('div', 'guide tour'), ring = el('i', 'guide-ring'), card = el('div', 'gcard'), title = el('h2'), text = el('p'), foot = el('div', 'guide-foot'), dots = el('span', 'guide-dots'), next = el('button', 'btn primary'), skip = el('button', 'guide-skip', 'تخطَّ');
     L.forEach(() => dots.append(el('i'))); foot.append(next, dots, skip); card.append(title, text, foot); box.append(ring, card); this.ring = ring; this.card = card; this.dialog(box, 'جولة تعريف');
     let n = show; const draw = () => { const s = L[n]; this.spot = s.el; set(title, s.title); set(text, s.text); set(next, s.go || 'التالي'); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n)); set(skip, s.go ? 'بعدين' : 'تخطَّ'); this.place(); next.focus({ preventScroll: true }); };
-    next.onclick = () => { this.h.act.audio.click(); if (L[n].go) { this.finish(); store.get('7rb.difficulty') || this.easy(); this.h.act.play('bot'); return; } n++; if (n >= L.length) { this.finish(); return; } store.set('7rb.tour', `${STEPS.findIndex((x) => x.at === L[n].at)}`); draw(); };
+    next.onclick = () => { this.h.act.audio.click(); if (L[n].go) { this.finish(); store.get('7rb.difficulty') || this.easy(); this.h.start('bot'); return; } n++; if (n >= L.length) { this.finish(); return; } store.set('7rb.tour', `${STEPS.findIndex((x) => x.at === L[n].at)}`); draw(); };
     skip.onclick = () => this.finish(); draw();
   }
   // أول جولة حقيقية تبدأ على أسهل مستوى، ويقدر يغيّره
@@ -85,6 +85,7 @@ export class Guide {
     if (this.tipped || $('guide-tip')) return; const L = this.h.act.look(), me = this.h.account.me, seen = (k) => store.get(`7rb.tip-${k}`), plain = !L.flag.items.length;
     const mine = (me?.items || []).length, cheap = Math.min(...ITEMS.filter((i) => i.price > 0 && !i.old).map((i) => i.price));
     const list = [
+      ['pin', me && me.pin === false, 'حط رمز سري لحسابك', 'تدخل فيه من أي جهاز، وما يضيع حسابك', 'حطه الحين', 'account'],
       ['flag', plain && store.get('7rb.sawflag') === 'on', 'عجبك علم خصمك؟', 'ارسم علمك وخله يرفرف على قاعدتك', 'صمم علمك', 'flag'],
       ['shop', isLive('store') && me && !mine && me.coins >= cheap, 'عملاتك تكفي لأول قطعة', 'غيّر شكل قاعدتك، ويشوفها خصمك', 'المتجر', 'base'],
       ['win', me?.wins > 0 && !L.win, 'فزت؟ خل خصمك يتذكرك', 'اكتب رسالة تطلع له إذا خسر منك', 'اكتبها', 'win'],

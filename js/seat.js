@@ -1,6 +1,7 @@
 // حساب واحد يلعب من جهاز واحد في نفس الوقت، والسيرفر هو اللي يحكم. ومعه رسالة «اكتب اسمك» للي يلعب بدون حساب.
 import { store } from './ui.js';
 import { RANKS, epaulette } from './ranks.js';
+import { countBot } from './join.js';
 
 const $ = (id) => document.getElementById(id);
 const BEAT = 12000;
@@ -41,17 +42,19 @@ export function initSeat(game) {
   // ---------- لعب بدون حساب: نعرض عليه يكتب اسمه إذا رجع للرئيسية، مرة في اليوم ----------
   const today = () => new Date().toDateString(), box = $('ask-name');
   $('ask-ranks').append(...[0, 2, 5, RANKS.length - 1].map(epaulette));
-  const hide = () => box.classList.add('hidden');
-  $('ask-later').onclick = () => { store.set('7rb.asked', today()); hide(); game.audio.click(); };
-  // لوحة الدخول بالرمز في صفحة الحساب
-  $('ask-have').onclick = () => { store.set('7rb.asked', today()); hide(); game.audio.click(); game.home.go('account'); $('have-account').open = true; $('login-code').focus(); };
+  let inBot = false;
   function ask() {
+    const bot = game.mode === 'bot' && !game.random && !game.training && !game.lab && game.state.phase === 'battle';
+    if (bot && !inBot && !A.key) countBot(); inBot = bot;
+    // الجديد: التدريب والتعريف أول، وما نسأله إلا بعد أول جولة حقيقية
+    if (store.get('7rb.fresh') === 'on' || game.training) { played = 0; return; }
     if (game.state.phase === 'battle') played++;
-    if (!box.classList.contains('hidden')) { if (A.key) hide(); return; }
+    if (!box.classList.contains('hidden')) return;
+    const free = () => !playing() && !document.querySelector('.guide') && !$('hello') && $('seat').classList.contains('hidden');
     const home = game.home.view === 'play' && !$('home').classList.contains('hidden');
-    if (!A.key && played > 10 && home && !playing() && !$('guide') && !$('hello') && $('seat').classList.contains('hidden') && store.get('7rb.asked') !== today()) {
-      played = 0; box.querySelector('input').value = store.get('7rb.name') || ''; box.classList.remove('hidden');
-    }
+    if (!A.key && played > 10 && home && free() && store.get('7rb.asked') !== today()) { played = 0; game.home.join.open('won'); }
+    // مسجل من قبل وما عنده رمز: نطلب منه يحط واحد، مرة في اليوم
+    if (A.key && A.me?.pin === false && home && free() && store.get('7rb.askpin') !== today()) game.home.join.open('set');
   }
   setInterval(() => { check(); ask(); }, 1000);
 }
