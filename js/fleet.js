@@ -1,7 +1,7 @@
 // خريطة البحر: أسطولين وقت الغروب. لكل طرف حاملة طيارات عليها المدرج، ولاصقة فيها سفينة القاعدة، وحولهم مدمرات.
 // السطح على ارتفاع الأرض العادي عشان المسافات والقوانين نفسها، والبحر تحته.
 import * as THREE from 'three';
-import { E } from './layout.js';
+import { E, other } from './layout.js';
 import { materials } from './textures.js';
 import { GEN, Builder, makeJet, lamp } from './models.js';
 import { drawJet } from './jets.js';
@@ -267,6 +267,17 @@ const newShip = (side) => ({ side, Z: side === 'player' ? EDGE : -EDGE, mode: 'n
 const shipOf = (side) => (SHIPS[side] ||= newShip(side)), A4 = new THREE.Matrix4(), B4 = new THREE.Matrix4(), E3 = new THREE.Euler(), P3 = new THREE.Vector3();
 // بدل موقع البناء: الوقت نفسه، بس يصير مسافة تقطعها السفينة
 export function summon(model, side) { const s = shipOf(side); s.mode = 'building'; s.want = 0; model.parts.jet.visible = false; return { group: model.group, spot: new THREE.Vector3(), busy: false, update(want) { s.want = want; }, dispose() {} }; }
+// الحاملة وهي جاية: اللي رايح لها يميل لمكانها الحين. الحساب ما يتغير، بس اللي تشوفه
+const LAST = new Map(), D3 = new THREE.Vector3();
+const drift = (p) => { const s = GEN.sea && p?.target?.kind === 'air' && SHIPS[other(p.owner)]; if (!s || s.docked || !s.stay || s.was === 'none') return null; const x = p.to.x, z = p.to.z; D3.set(x, TOP, z).applyMatrix4(s.T); return { x: D3.x - x, z: D3.z - z }; };
+const moved = (o, d, k, to) => { const pos = { x: o.pos.x + d.x * k, y: o.pos.y, z: o.pos.z + d.z * k }; return Object.assign(Object.create(o), { pos, prev: o.prev }, to && { to: { x: o.to.x + d.x, y: o.to.y, z: o.to.z + d.z } }); };
+// الطائرة تروح لها وترجع لمسارها، وقنبلتها تنزل عليها
+const pull = (p) => { if (p.kind === 'BOMB') return 1; if (p.kind !== 'JET') return ease(0.1, 1, p.t); const s = p.t * p.dur, L = p.leaveAt; return ease(2, 11.5, L ? Math.min(s, L) : s) * (L ? 1 - ease(L + 0.3, L + 5, s) : 1); };
+export function shipView(list, S) {
+  if (!GEN.sea) return list; if (LAST.size > 60) LAST.clear();
+  return list.map((o) => { const p = o.target ? o : S.projectiles.find((q) => q.id === o.targetId), d = drift(p); if (!d) return o; const v = moved(o, d, pull(p) * (o === p ? 1 : Math.min(1, o.t)), o === p); v.prev = LAST.get(o.id) || v.pos; LAST.set(o.id, v.pos); return v; });
+}
+export function shipEvent(e) { const d = drift(e.proj); return d ? { ...e, proj: moved(e.proj, d, pull(e.proj), true), ...(e.itc?.targetId === e.proj.id && e.type !== 'intercept_launch' && { itc: moved(e.itc, d, pull(e.proj)) }) } : e; }
 export function sinkCarrier(model) { const s = SHIPS[model.side]; if (s) s.mode = 'sink'; }
 
 // قاطرتين تدفها للرصيف: تطلع معها وهي تقرب، وتبعد إذا وقفت
@@ -323,7 +334,7 @@ function sail(s, dt, t, game, wake) {
 
 // كل ضربة تفتح مكانها بس: لهب صغير ودخان خفيف يثقل مع الوقت. وإذا انتهت، النار تنتشر على السطح وبعدها تميل وتغرق
 function damage(s, fx, sinking, q, dt, game) {
-  const air = game?.state.sides[s.side].air, lost = sinking ? 3 : air && s.was === 'active' ? Math.max(0, 3 - air.hp) : 0, n = sinking ? 3 + Math.floor(Math.min(3, Math.max(0, q - 2.5) / 2.2)) : lost;
+  const air = game?.state.sides[s.side].air, lost = sinking ? 3 : air && (s.was === 'active' || s.was === 'building') ? Math.max(0, 3 - air.hp) : 0, n = sinking ? 3 + Math.floor(Math.min(3, Math.max(0, q - 2.5) / 2.2)) : lost;
   s.marks.forEach((m, i) => { m.visible = i < n; if (i < n) s.fire[i] = (s.fire[i] || 0) + dt; }); s.fire.length = Math.min(s.fire.length, n); if (!fx || !(dt > 0)) return;
   for (let i = 0; i < n; i++) {
     const [sx, sz, k] = SPOTS[i], grow = ease(0, 7, s.fire[i]), p = P3.set(sx, TOP + 0.4, sz * Math.sign(s.Z)).applyMatrix4(s.T); if (p.y < WATER + 0.3) continue;

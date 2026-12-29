@@ -13,6 +13,7 @@ import { buildWorld, buildBaseGround } from './world.js';
 import { PostFX } from './post.js';
 import { GEN, makePlatform, makeTent, makeRuins, makeMissile, makeDroneMesh, makeInterceptor, makeMarker, makeJet, makeBomb, makeAirfield, burnAirfield, charJet, MATERIALS } from './models.js';
 import { platformSite, airfieldSite } from './build.js';
+import { shipView, shipEvent } from './fleet.js';
 import { paintCovers, snapBase } from './cover.js';
 import { parade } from './parade.js';
 import { BaseLook, cleanLook, seen, isLive, setLive, unlock } from './base.js';
@@ -813,7 +814,7 @@ class Game {
     }
     // الأسلحة بالجو
     const alive = new Set();
-    for (const p of S.projectiles) {
+    for (const p of shipView(S.projectiles, S)) {
       alive.add(p.id);
       let v = this.projVis.get(p.id);
       if (!v) v = this.addProjectile(p);
@@ -837,7 +838,7 @@ class Game {
     for (const [id, v] of this.projVis) if (!alive.has(id)) { this.scene.remove(v.mesh); this.projVis.delete(id); }
 
     const aliveI = new Set();
-    for (const itc of S.interceptors) {
+    for (const itc of shipView(S.interceptors, S)) {
       aliveI.add(itc.id);
       let v = this.itcVis.get(itc.id);
       if (!v) { const mesh = makeInterceptor(); this.scene.add(mesh); v = { mesh, dir: new THREE.Vector3(0, 1, 0) }; this.itcVis.set(itc.id, v); }
@@ -915,10 +916,10 @@ class Game {
     if (!vis.model || a.status === 'ruins') return;
     const m = vis.model.parts;
     if (a.status === 'building') {
-      vis.site.update(1 - a.buildLeft / R.AIR.BUILD, dt); this.weld(vis, dt);
+      vis.site.update(1 - a.buildLeft / R.AIR.BUILD, dt); this.weld(vis, dt); this.airSmoke(ekey, a, pos);
       return;
     }
-    if (!GEN.sea && a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4);
+    this.airSmoke(ekey, a, pos);
     m.lamp.visible = Math.floor(this.t * 1.5) % 2 === 0;
     vis.parked = a.jet === 'ready' || a.jet === 'prep' || a.jet === 'repair';
     m.jet.visible = vis.parked;
@@ -930,6 +931,8 @@ class Game {
     m.jet.rotation.y = Math.PI / 2 - Math.PI * e;
     m.jet.userData.bomb.visible = a.jet === 'ready';
   }
+
+  airSmoke(ekey, a, pos) { if (!GEN.sea && a.hp < R.AIR.HP && !this.effects.emitters.has(ekey)) this.effects.setEmitter(ekey, { x: -48, y: 6, z: pos.z + Math.sign(pos.z) * 13 }, 0.4); }
 
   // شرر لحام عند القطعة اللي توها ركبت
   weld(vis, dt) {
@@ -1025,6 +1028,7 @@ class Game {
   }
 
   onEvent(e) {
+    e = shipEvent(e);
     const S = this.state;
     const H = this.hud;
     switch (e.type) {

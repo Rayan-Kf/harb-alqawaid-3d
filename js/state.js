@@ -772,7 +772,7 @@ export class GameState {
       const a = D.air;
       if (a.status !== 'active' && a.status !== 'building') { this.emit('impact', { proj: p, result: 'ruins', side: def }); return; }
       A.stats.hits++;
-      a.hp -= R.WEAPONS[p.kind].damage;
+      a.hp -= a.status === 'building' && p.kind === 'MISSILE' ? a.hp : R.WEAPONS[p.kind].damage; // وهو ينبني صاروخ واحد يكفيه
       if (a.hp > 0) { this.emit('impact', { proj: p, result: 'air_damaged', side: def }); return; }
       a.hp = 0; a.status = 'ruins'; a.buildLeft = 0;
       const jetLost = a.jet !== 'flying' && a.jet !== 'lost';
