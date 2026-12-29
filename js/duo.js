@@ -3,6 +3,7 @@
 import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
 import { GameState } from './state.js';
 import { StrategicBotAI } from './bot.js';
+import { StrategicBotAI as OldBotAI } from './bot-old.js';
 import { other, JET2 } from './layout.js';
 
 export const DUO_RULES = {
@@ -159,7 +160,7 @@ export class DuoState extends GameState {
 }
 
 // روبوت في فريق: نفس عقل البوت، وفوقه ينعش خويه وما يتضارب معه في الدفاع
-export class DuoBot extends StrategicBotAI {
+const duoBot = (Base) => class extends Base {
   constructor(state, net, o) { super(state, net, o); this.who = o.who; state.head(o.side, o.who).robot = true; }
   // خويه اللاعب كلمه
   hear(id) { if (id === 2) this.nextThink = this.state.time; else if (id === 3) { const h = this.state.head(this.side, this.who), n = [...D2.GIVE].reverse().find((x) => h.money >= x + 60); if (n) this.act({ type: 'GIVE', amount: n }); } }
@@ -180,4 +181,5 @@ export class DuoBot extends StrategicBotAI {
   }
   // الدفاع على الروبوت الأول. الثاني يمسكه إذا طاح خويه، وإذا خويه لاعب يخليه له إلا المتأخر
   defend() { const m = this.mate(); if (this.who === 0 || m.status !== 'up' || !m.robot) super.defend(); }
-}
+};
+export const DuoBot = duoBot(StrategicBotAI), OldDuoBot = duoBot(OldBotAI); // حسب مفتاح «الروبوت يفكر كإنسان»

@@ -490,7 +490,7 @@ class Game {
     this.difficulty = cfg.difficulty;
     const r = this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });
     if (!r.ok) { this.hud.report(r.reason, 'bad'); return; }
-    this.bot = makeBot(S, this.net, cfg.difficulty, this.random && this.setupScreen.rival?.name);
+    this.bot = makeBot(S, this.net, cfg.difficulty, this.random && this.setupScreen.rival?.name, this.account.switches?.mind === true);
     this.bot.setup();
     this.applyColors();
     this.menuButton('إيقاف مؤقت');

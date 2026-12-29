@@ -1,4 +1,6 @@
 // بوت يفكر مثل الإنسان: ما يغش، يتأخر ويغلط، وعنده خطة ويغيّرها.
+// له يد وحدة: يسوي شي واحد في كل لحظة، والضغطة تاخذ وقت، وإذا فتح القمر الصناعي غفل عن الباقي.
+// وله عين وحدة: يعرف قاعدة خصمه من آخر مرة فتح فيها القمر الصناعي، والمباني اللي هدها توصله رسالتها.
 import { GAME_RULES as R, TYPES } from './rules.js';
 import { other } from './layout.js';
 import { makeRng } from './state.js';
@@ -24,6 +26,8 @@ export class StrategicBotAI {
     this.nextThink = 2 + this.rng() * 2;
     this.seen = new Map();
     this.scheduled = [];
+    this.task = null; this.handAt = 0; this.lastAim = null;
+    this.map = null; // وش يتذكر عن قاعدة خصمه
     this.lastAdapt = 0;
     this.fakeDone = 0;
   }
@@ -33,7 +37,44 @@ export class StrategicBotAI {
   rand(a, b) { return a + this.rng() * (b - a); }
   me() { return this.state.sides[this.side]; }
   foe() { return this.state.sides[other(this.side)]; }
-  act(action) { return this.net.dispatch(this.side, action, this.who); }
+  act(action) {
+    const r = this.net.dispatch(this.side, action, this.who);
+    if (this.state.phase === 'battle') this.handAt = this.state.time + this.rand(...this.p.hand);
+    return r;
+  }
+
+  // ---------- العين ----------
+  // يفتح القمر الصناعي ويشوف القاعدة مثل ما هي الحين
+  look() {
+    const f = this.foe();
+    this.map = { slots: f.slots.map((s) => ({ index: s.index, type: s.type, status: s.status, hp: s.hp, uid: s.uid })), air: { status: f.air.status, uid: f.air.uid }, at: this.state.time };
+  }
+  // اللي يعرفه عن خصمه: ذاكرته، ومعها اللي انهدم لأن رسالته توصل للكل. والمعنويات والخيام المدمّرة ظاهرة للاعبين
+  recall() {
+    if (!this.map) this.look();
+    const f = this.foe(), m = this.map;
+    for (const s of m.slots) { const now = f.slots[s.index]; if (now && (now.status === 'ruins' || now.status === 'empty')) s.status = now.status; else if (now && now.uid === s.uid) s.hp = now.hp; }
+    if (f.air.status === 'ruins' || f.air.status === 'none') m.air.status = f.air.status;
+    return { slots: m.slots, air: m.air, tents: f.tents, morale: f.morale };
+  }
+  knownAD() { return this.recall().slots.filter((s) => s.type === AD && s.status === 'active').length; }
+
+  // ---------- اليد ----------
+  get busy() { return !!this.task || this.state.time < this.handAt; }
+  // الإطلاق: يفتح القمر الصناعي ويختار الهدف ويضغط، وهذا ياخذ وقت. ونفس الهدف مرة ثانية أسرع
+  fire(kind, target) {
+    if (!this.state.canLaunch(this.side, kind).ok) return false;
+    const same = this.lastAim && this.lastAim.kind === target.kind && this.lastAim.index === target.index && this.state.time - this.lastAim.at < 12;
+    this.task = { kind, target, at: this.state.time + this.rand(...this.p.look) * (same ? 0.55 : 1) };
+    return true;
+  }
+  finish() {
+    const S = this.state, { kind, target } = this.task;
+    if (S.time < this.task.at) return;
+    this.task = null;
+    if (S.validTarget(this.side, target)) this.act({ type: 'LAUNCH', kind, target });
+    this.lastAim = { ...target, at: S.time };
+  }
 
   setup() {
     const st = this.plan;
@@ -45,11 +86,15 @@ export class StrategicBotAI {
     const S = this.state;
     if (S.phase !== 'battle') return;
     if (!S.autoDefense) this.defend();
+    if (this.task) return this.finish();
+    if (this.busy) return;
     this.runScheduled();
-    if (S.time >= this.nextThink) {
-      this.think();
-      this.nextThink = S.time + this.rand(...this.p.think);
-    }
+    if (this.busy || S.time < this.nextThink) return;
+    // إذا فيه شي جاي عليه، يخلص دفاعه أول
+    if (!S.autoDefense && this.worried) { this.nextThink = S.time + this.rand(...this.p.hand); return; }
+    this.nextThink = S.time + this.rand(...this.p.think);
+    this.think();
+    if (this.rng() < 0.3) this.nextThink = Math.min(this.nextThink, S.time + this.rand(...this.p.hand) * 1.5); // أحياناً يسوي شيئين ورا بعض
   }
 
   // ---------- الدفاع اليدوي ----------
@@ -58,27 +103,38 @@ export class StrategicBotAI {
     const threats = S.threatsFor(this.side).filter((p) => p.kind !== 'JET' || p.inReach); // البعيدة يشوفها وما يقدر عليها
     const info = S.radarInfo(this.side);
     const ready = S.activeOf(this.side, AD).reduce((n, b) => n + b.ready, 0);
-    const missilesIncoming = threats.filter((t) => t.kind === 'MISSILE' && t.engaged === 0).length;
+    const blind = S.activeOf(this.side, RD).length === 0 ? 1.4 : 1; // بدون رادار يدوّر الهدف بعينه في السما
+    const open = [];
     for (const p of threats) {
       let m = this.seen.get(p.id);
       if (!m) {
-        // بدون رادار متطور يحتاج وقت أطول يعرف نوع التهديد من سرعته
-        const extra = info >= 1 ? 0 : 0.6;
-        m = { decideAt: S.time + this.rand(...this.p.reaction) + extra, fooled: this.rng() < this.p.fooled };
+        // الرادار الضعيف يطلّع علامة ؟ بس، فيخمّن السلاح من سرعته، وبعد ثواني يتأكد
+        const real = info >= 1 || this.rng() < this.p.read;
+        m = { decideAt: S.time + this.rand(...this.p.reaction) * blind + (info >= 1 ? 0 : 0.6), fooled: this.rng() < this.p.fooled, sureAt: S.time + (real ? 0 : this.rand(2.5, 4)), guess: real ? p.kind : p.kind === 'DRONE' ? 'MISSILE' : 'DRONE', drop: this.rng() < this.p.drop };
         this.seen.set(p.id, m);
       }
-      if (p.engaged > 0 || S.time < m.decideAt) continue;
-      let engage;
-      if (p.kind === 'JET' && p.leaveAt) engage = this.difficulty !== 'training' && ready >= (this.difficulty === 'elite' ? 3 : 4); // يصيدها وهي راجعة إذا عنده فايض
-      else if (p.kind !== 'DRONE') engage = true;
-      else engage = m.fooled || ready - missilesIncoming >= 2;
-      if (engage) {
-        this.act({ type: 'INTERCEPT', targetId: p.id });
-        if (p.kind !== 'DRONE' && !p.leaveAt && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN) this.act({ type: 'INTERCEPT', targetId: p.id });
-      }
-      // لو أخطأ أو ما قرر، يرجع يفكر بعد شوي
-      m.decideAt = S.time + this.rand(...this.p.reaction) * 0.8 + 0.4;
+      if (info >= 1 || S.time >= m.sureAt) m.guess = p.kind;
+      if (p.engaged === 0 || m.again) open.push([p, m]);
     }
+    const heavy = open.filter(([p, m]) => m.guess === 'MISSILE' && p.engaged === 0).length;
+    // الأخطر أول: الثقيل، ثم اللي رايح لخيمة قائده إذا راداره يبيّن الهدف، ثم الأقرب
+    const fear = ([p, m]) => (m.guess === 'DRONE' ? 0 : 4) + (info >= 2 && p.target?.kind === 'tent' && p.target.index === this.me().general ? 3 : 0) + (p.t || 0) * 2;
+    const want = open.filter(([p, m]) => {
+      if (S.time < m.decideAt) return false;
+      if (m.again) return ready > 0;
+      if (m.guess === 'JET' && p.leaveAt) return this.difficulty !== 'training' && ready >= (this.difficulty === 'elite' ? 3 : 4); // يصيدها وهي راجعة إذا عنده فايض
+      return m.guess !== 'DRONE' || m.fooled || ready - heavy >= 2;
+    }).sort((a, b) => fear(b) - fear(a));
+    this.worried = want.length > 0 && ready > 0;
+    if (!this.worried) return;
+    // فاتح القمر الصناعي وسمع الإنذار: يا يترك هجمته ويرجع يدافع، يا يكمّلها ويتأخر
+    if (this.task) { if (!want.some(([, m]) => m.drop && m.guess !== 'DRONE')) return; this.task = null; this.handAt = Math.max(this.handAt, S.time + this.rand(...this.p.hand) * 0.6); }
+    if (S.time < this.handAt) return;
+    const [p, m] = want[0];
+    this.act({ type: 'INTERCEPT', targetId: p.id });
+    // على الثقيل يضغط مرة ثانية إذا عنده فايض. ولو طاش الاعتراض يرجع يفكر بعد شوي
+    m.again = !m.again && m.guess !== 'DRONE' && !p.leaveAt && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN;
+    m.decideAt = S.time + (m.again ? 0 : this.rand(...this.p.reaction) * 0.8 + 0.4);
     if (this.seen.size > 200) this.seen.clear();
   }
 
@@ -86,16 +142,11 @@ export class StrategicBotAI {
   think() {
     const S = this.state;
     if (this.p.adapt && S.time - this.lastAdapt > 60) this.adapt();
-    const acts = this.rng() < 0.3 ? 2 : 1;
-    let done = 0;
     const opening = S.time < 40;
     const order = opening
       ? [() => this.fortify(), () => this.attack(), () => this.restock(), () => this.upgrade()]
       : [() => this.restock(), () => this.rebuildOrBuild(), () => this.airfield(), () => this.rush(), () => this.airStrike(), () => this.attack(), () => this.upgrade(), () => this.fortify(), () => this.expand()];
-    for (const step of order) {
-      if (done >= acts) break;
-      if (step()) done++;
-    }
+    for (const step of order) if (step()) return;
   }
 
   adapt() {
@@ -171,8 +222,9 @@ export class StrategicBotAI {
 
   // الغارة: قنبلتها تهد الخيمة المحصّنة، فيبدأ باللي صمدت. والذكي يشغل الدفاع بمسيّرات قبلها
   airStrike() {
-    const S = this.state, me = this.me(), foe = this.foe();
+    const S = this.state, me = this.me();
     if (!S.canLaunch(this.side, 'JET').ok || me.money < R.AIR.SORTIE + 40) return false;
+    this.look(); const foe = this.recall();
     const known = me.knowledge.tents;
     const held = foe.tents.filter((t) => !t.destroyed && known[t.index] === 'survived');
     const target = held.length && this.rng() < 0.85 ? { kind: 'tent', index: held[0].index } : this.chooseTarget();
@@ -184,7 +236,7 @@ export class StrategicBotAI {
       this.scheduled.push({ at: S.time + 2 + gap, kind: 'JET', target, until: S.time + 12 });
       return true;
     }
-    return this.act({ type: 'LAUNCH', kind: 'JET', target }).ok;
+    return this.fire('JET', target);
   }
 
   expand() {
@@ -226,7 +278,7 @@ export class StrategicBotAI {
 
   // ---------- الهجوم ----------
   chooseTarget() {
-    const S = this.state, foe = this.foe(), me = this.me();
+    const S = this.state, foe = this.recall(), me = this.me();
     const st = this.plan;
     const early = S.time < 100;
     const defenses = foe.slots.filter((s) => (s.status === 'active' || s.status === 'building') && (s.type === AD || s.type === RD));
@@ -255,6 +307,8 @@ export class StrategicBotAI {
   attack() {
     const S = this.state, me = this.me();
     const st = this.plan;
+    if (!S.canLaunch(this.side, 'MISSILE').ok && !S.canLaunch(this.side, 'DRONE').ok) return false;
+    this.look();
     const target = this.chooseTarget();
     if (!target) return false;
     const mM = me.mags.MISSILE, mD = me.mags.DRONE;
@@ -268,7 +322,7 @@ export class StrategicBotAI {
     if (this.scheduled.length === 0 && this.rng() < salvoChance && canD && mD.ammo >= 2 && (mM.ammo >= 1)) {
       // هجمة منسقة: مسيّرات أول، وبعدها صاروخ يوصل معهم
       // كل ما كان دفاع الخصم أقوى، يحتاج مسيّرات طُعم أكثر
-      const enemyAD = S.activeOf(other(this.side), AD).length;
+      const enemyAD = this.knownAD();
       const want = (finalPush ? 3 : 2) + enemyAD * (this.difficulty === 'elite' ? 2 : 1) + Math.floor(this.rng() * 2);
       if (this.difficulty === 'elite' && mD.ammo < Math.min(want, S.magCapacity(this.side, 'DRONE')) && !finalPush) return false;
       const n = Math.min(mD.ammo, want);
@@ -279,24 +333,23 @@ export class StrategicBotAI {
       for (let j = 0; j < nm; j++) this.scheduled.push({ at: S.time + delay + j * 0.4, kind: 'MISSILE', target, until: S.time + delay + 12 });
       return true;
     }
-    if (canM && (target.kind === 'tent' || this.rng() < 0.5)) return this.act({ type: 'LAUNCH', kind: 'MISSILE', target }).ok;
-    if (canD) return this.act({ type: 'LAUNCH', kind: 'DRONE', target }).ok;
-    if (canM) return this.act({ type: 'LAUNCH', kind: 'MISSILE', target }).ok;
+    if (canM && (target.kind === 'tent' || this.rng() < 0.5)) return this.fire('MISSILE', target);
+    if (canD) return this.fire('DRONE', target);
+    if (canM) return this.fire('MISSILE', target);
     return false;
   }
 
+  // الهجمة المنسقة: ضغطة ضغطة، وكل ضغطة تاخذ وقتها
   runScheduled() {
     const S = this.state;
-    if (!this.scheduled.length) return;
-    const keep = [];
-    for (const job of this.scheduled) {
-      if (S.time < job.at) { keep.push(job); continue; }
-      let target = job.target;
-      if (!S.validTarget(this.side, target)) target = this.chooseTarget();
-      if (!target) continue;
-      const r = this.act({ type: 'LAUNCH', kind: job.kind, target });
-      if (!r.ok && S.time < job.until && (r.reason === 'المنصة تتجهز' || r.reason === 'المخزن يتعبّى')) keep.push({ ...job, at: S.time + 0.5 });
-    }
-    this.scheduled = keep;
+    this.scheduled = this.scheduled.filter((job) => S.time < job.until);
+    const k = this.scheduled.findIndex((job) => S.time >= job.at);
+    if (k < 0) return;
+    const job = this.scheduled[k];
+    const target = S.validTarget(this.side, job.target) ? job.target : (this.look(), this.chooseTarget());
+    this.scheduled.splice(k, 1);
+    if (!target || this.fire(job.kind, target)) return;
+    const { reason } = S.canLaunch(this.side, job.kind);
+    if (reason === 'المنصة تتجهز' || reason === 'المخزن يتعبّى') this.scheduled.push({ ...job, target, at: S.time + 0.5 });
   }
 }
