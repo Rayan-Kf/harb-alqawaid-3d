@@ -473,8 +473,9 @@ create function app.ip_hash() returns text language sql stable set search_path =
 $$;
 -- الأرقام اللي أي أحد يجربها أول: كلها نفس الرقم، أو ورا بعض
 create function app.pin_error(p text) returns text language sql immutable set search_path = '' as $$
-  select case when p is null or p !~ '^[0-9]{4}$' then 'pin_form'
-    when p ~ '^(.)\1{3}$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 or p in ('1122', '1212', '2580') then 'pin_weak' end
+  select case when p is null or lower(p) !~ '^[0-9a-z]{4,8}$' then 'pin_form'
+    when lower(p) ~ '^(.)\1+$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 or position(lower(p) in 'abcdefghijklmnopqrstuvwxyz') > 0
+      or position(lower(p) in 'qwertyuiop') > 0 or lower(p) in ('1122', '1212', '2580', '112233', '123123', '121212', 'password', 'pass', 'pass1234', 'abc123', 'abcd1234', '1234abcd', 'a1234', 'a123456', 'qwer1234') then 'pin_weak' end
 $$;
 
 drop function public.game_register(text, text, text);
@@ -483,14 +484,14 @@ language plpgsql security definer set search_path = '' as $$
 declare err text := app.name_error(p_name); ih text := app.ip_hash(); me uuid; gift int := 0;
 begin
   if p_key is null or p_key !~ '^[A-Z2-7]{20}$' then return jsonb_build_object('error', 'key_bad'); end if;
-  if err is null and p_pin is not null then err := app.pin_error(p_pin); end if;
+  if err is null and p_pin is not null then err := app.pin_error(p_pin); if err is null and lower(p_pin) = lower(app.clean_name(p_name)) then err := 'pin_weak'; end if; end if;
   if err is not null then return jsonb_build_object('error', err); end if;
   delete from app.signups where at < now() - interval '1 day';
   if (select count(*) from app.signups where ip_hash = ih and at > now() - interval '1 hour') >= 10 then return jsonb_build_object('error', 'slow_down'); end if;
   if p_pin is not null then gift := 500; end if; -- هدية الترحيب
   begin
     insert into app.players (name, name_key, key_hash, color, coins, pin_hash)
-    values (app.clean_name(p_name), app.name_key(p_name), app.hash_key(p_key), app.color_ok(p_color), gift, case when p_pin is not null then extensions.crypt(p_pin, extensions.gen_salt('bf', 8)) end) returning id into me;
+    values (app.clean_name(p_name), app.name_key(p_name), app.hash_key(p_key), app.color_ok(p_color), gift, case when p_pin is not null then extensions.crypt(lower(p_pin), extensions.gen_salt('bf', 8)) end) returning id into me;
   exception when unique_violation then return jsonb_build_object('error', 'name_taken');
   end;
   insert into app.signups (ip_hash) values (ih);
@@ -503,14 +504,14 @@ language plpgsql security definer set search_path = '' as $$
 declare nk text := left(app.name_key(p_name), 64); ih text := app.ip_hash(); p app.players%rowtype;
 begin
   if p_key is null or p_key !~ '^[A-Z2-7]{20}$' then return jsonb_build_object('error', 'key_bad'); end if;
-  if p_pin is null or p_pin !~ '^[0-9]{4}$' then return jsonb_build_object('error', 'pin_form'); end if;
+  if p_pin is null or lower(p_pin) !~ '^[0-9a-z]{4,8}$' then return jsonb_build_object('error', 'pin_form'); end if;
   perform pg_advisory_xact_lock(hashtextextended('pin:' || nk, 0)); -- المحاولات على نفس الاسم وحدة وحدة
   delete from app.tries where at < now() - interval '1 day';
   if (select count(*) from app.tries where name_key = nk and ip_hash = ih and at > now() - interval '15 minutes') >= 5
     or (select count(*) from app.tries where ip_hash = ih and at > now() - interval '1 hour') >= 20
     or (select count(*) from app.tries where name_key = nk) >= 30 then return jsonb_build_object('error', 'locked'); end if;
   select * into p from app.players where name_key = nk;
-  if not found or p.pin_hash is null or extensions.crypt(p_pin, p.pin_hash) <> p.pin_hash then
+  if not found or p.pin_hash is null or extensions.crypt(lower(p_pin), p.pin_hash) <> p.pin_hash then
     insert into app.tries (name_key, ip_hash) values (nk, ih);
     return jsonb_build_object('error', 'pin_bad');
   end if;
@@ -525,8 +526,9 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.me(p_key); err text := app.pin_error(p_pin);
 begin
   if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  if err is null and exists (select 1 from app.players where id = me and lower(name) = lower(p_pin)) then err := 'pin_weak'; end if;
   if err is not null then return jsonb_build_object('error', err); end if;
-  update app.players set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 8)) where id = me;
+  update app.players set pin_hash = extensions.crypt(lower(p_pin), extensions.gen_salt('bf', 8)) where id = me;
   return jsonb_build_object('ok', true);
 end $$;
 

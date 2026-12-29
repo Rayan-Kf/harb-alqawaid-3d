@@ -61,7 +61,7 @@ export class Home {
       try { await navigator.clipboard.writeText(account.code); $('code-copy').textContent = 'انتسخ'; } catch { this.codeOpen = true; this.render(); $('code-copy').textContent = 'انسخه بيدك'; }
       setTimeout(() => { $('code-copy').textContent = 'نسخ'; }, 2000);
     };
-    this.twice($('account-out'), 'متأكد؟ ترجع باسمك ورقمك السري', async () => { account.forget(); });
+    this.twice($('account-out'), 'متأكد؟ ترجع باسمك ورمزك السري', async () => { account.forget(); });
     this.twice($('account-delete'), 'متأكد؟ ينحذف نهائياً', async () => { const r = await account.remove(); $('danger-error').textContent = r.error ? errorText(r.error) : ''; });
 
     $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
