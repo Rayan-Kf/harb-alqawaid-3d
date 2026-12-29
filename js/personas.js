@@ -1,7 +1,6 @@
 // روبوتات اللعب العشوائي: كل واحد له طبع ثابت تعرفه من اسمه. يهجم على شكل موجات ويوقف يجمع،
 // ويتعلّق بهدف، ويزعل إذا انضرب، ويسرح أحياناً. ما يغش: يشوف اللي يشوفه أي لاعب بس.
 import { GAME_RULES as R, TYPES } from './rules.js';
-import { other } from './layout.js';
 import { StrategicBotAI } from './bot.js';
 
 const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = TYPES.AIR_DEFENSE;
@@ -89,9 +88,7 @@ export class PersonaBot extends StrategicBotAI {
       order = [() => this.restock(), () => this.rebuildOrBuild(), () => this.airfield(), () => this.rush(), () => this.airStrike(), attack, () => this.upgrade(), () => this.fortify(), () => this.expand()];
       if (saving) order = [() => this.restock(), () => this.airfield(), attack];
     }
-    const acts = this.rng() < 0.3 ? 2 : 1;
-    let done = 0;
-    for (const step of order) { if (done >= acts) break; if (step()) done++; }
+    for (const step of order) if (step()) break;
     if (this.angry) this.nextThink -= this.p.think[0] * 0.35;
   }
 
@@ -103,7 +100,7 @@ export class PersonaBot extends StrategicBotAI {
 
   // ---------- وين يضرب ----------
   chooseTarget() {
-    const S = this.state, foe = this.foe(), w = { ...this.who.aim }, up = (s) => s.status === 'active' || s.status === 'building';
+    const S = this.state, foe = this.recall(), w = { ...this.who.aim }, up = (s) => s.status === 'active' || s.status === 'building';
     if (this.mark && S.validTarget(this.side, this.mark) && this.rng() < this.who.focus) return this.mark;
     const slots = foe.slots.filter(up), noAD = !slots.some((s) => s.type === AD);
     // دفاعه طايح؟ أي لاعب يشوفها فرصة على الخيام
@@ -134,6 +131,8 @@ export class PersonaBot extends StrategicBotAI {
     const S = this.state, me = this.me(), at = S.time;
     if (this.scheduled.some((j) => j.at > at + 6) || !(this.on || this.push)) return false;
     if (this.who.late && S.autoDefense && at < S.doubleAt && this.rng() < 0.15) return false;
+    if (!S.canLaunch(this.side, 'MISSILE').ok && !S.canLaunch(this.side, 'DRONE').ok) return false;
+    this.look();
     const mM = me.mags.MISSILE.ammo, mD = me.mags.DRONE.ammo;
     const canM = S.canLaunch(this.side, 'MISSILE').ok, canD = S.canLaunch(this.side, 'DRONE').ok;
     const can = { drone: canD, missile: canM, double: canM && mM >= 2, swarm: canD && mD >= 3, combo: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0, feint: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0 };
@@ -141,13 +140,13 @@ export class PersonaBot extends StrategicBotAI {
     if (!list.length) list = ['missile', 'drone'].filter((k) => can[k]).map((k) => [1, k]);
     const move = this.weigh(list), target = move && this.chooseTarget();
     if (!target) return false;
-    if (move === 'missile') return this.act({ type: 'LAUNCH', kind: 'MISSILE', target }).ok;
-    if (move === 'drone' && target.kind === 'tent' && canM && this.rng() < 0.7) return this.act({ type: 'LAUNCH', kind: 'MISSILE', target }).ok;
-    if (move === 'drone') return this.act({ type: 'LAUNCH', kind: 'DRONE', target }).ok;
+    if (move === 'missile') return this.fire('MISSILE', target);
+    if (move === 'drone' && target.kind === 'tent' && canM && this.rng() < 0.7) return this.fire('MISSILE', target);
+    if (move === 'drone') return this.fire('DRONE', target);
     const add = (kind, t, goal, keep = 14) => this.scheduled.push({ at: at + t, kind, target: goal, until: at + t + keep });
     const gap = S.launchCooldown(this.side, 'DRONE') / Math.max(1, S.activeOf(this.side, DP).length), wide = R.WEAPONS.DRONE.flight - R.WEAPONS.MISSILE.flight;
     if (move === 'double') { add('MISSILE', 0, target); add('MISSILE', this.rand(0.3, 1.2), target); return true; }
-    const enemyAD = S.activeOf(other(this.side), AD).length;
+    const enemyAD = this.knownAD();
     if (move === 'swarm') { const n = Math.min(mD, 3 + Math.floor(this.rng() * 4)); for (let i = 0; i < n; i++) add('DRONE', i * gap * this.rand(0.7, 1), target, 20); return true; }
     const n = Math.min(mD, 2 + Math.round(enemyAD * this.skill.trick * 0.7) + Math.floor(this.rng() * 2));
     if (move === 'feint') {
@@ -167,5 +166,7 @@ export class PersonaBot extends StrategicBotAI {
 
 export function makeBot(state, net, difficulty, name) {
   const opts = { side: 'enemy', difficulty, seed: Math.floor(Math.random() * 1e9) };
+  // كل الروبوتات لها شخصية، وتتغير كل جولة. بس التدريب يبقى هادي للاعب الجديد
+  if (!PERSONAS[name] && difficulty !== 'training') { const all = Object.keys(PERSONAS); name = all[Math.floor(Math.random() * all.length)]; }
   return PERSONAS[name] ? new PersonaBot(state, net, { ...opts, persona: name }) : new StrategicBotAI(state, net, opts);
 }
