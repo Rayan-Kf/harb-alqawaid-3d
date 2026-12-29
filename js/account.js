@@ -11,6 +11,10 @@ const ERRORS = {
   slow_down: 'انفتحت حسابات كثيرة من نفس الشبكة. جرّب بعد ساعة',
   no_account: 'ما لقينا حساب بهالرمز',
   key_bad: 'الرمز ناقص أو غلط. لازم يكون 20 خانة',
+  pin_form: 'الرقم السري لازم يكون 4 أرقام',
+  pin_weak: 'هالرقم سهل ينحزر. اختر غيره',
+  pin_bad: 'الاسم أو الرقم السري غلط',
+  locked: 'محاولات كثيرة غلط. انتظر ربع ساعة وجرّب',
   not_friends: 'لازم يقبل صداقتك أول',
   not_found: 'هاللاعب ما عاد موجود',
   too_many: 'عندك طلبات كثيرة ما انقبلت. ألغِ بعضها أول',
@@ -93,14 +97,24 @@ export class Account {
     return r;
   }
 
-  async register(name, color) {
-    const key = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => ALPHABET[b & 31]).join('');
-    const r = await this.call('register', { p_name: name, p_color: color }, key);
+  newKey() { return [...crypto.getRandomValues(new Uint8Array(20))].map((b) => ALPHABET[b & 31]).join(''); }
+  async register(name, color, pin) {
+    const key = this.newKey();
+    const r = await this.call('register', { p_name: name, p_color: color, p_pin: pin }, key);
     if (!r.error) await this.use(key);
     return r;
   }
 
-  async login(text) {
+  // جهاز ثاني: مفتاح جديد لهالجهاز، والسيرفر يربطه بالحساب إذا الاسم والرقم صح
+  async login(name, pin) {
+    const key = this.newKey(), r = await this.call('login', { p_name: name, p_pin: pin }, key);
+    if (!r.error) await this.use(key);
+    return r;
+  }
+  setPin(pin) { return this.act('set_pin', { p_pin: pin }); }
+
+  // رمز الاسترجاع الطويل
+  async loginCode(text) {
     const key = text.toUpperCase().replace(/[^A-Z2-7]/g, '');
     if (key.length !== 20) return { error: 'key_bad' };
     const r = await this.call('sync', { p_status: 'home' }, key);
