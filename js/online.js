@@ -121,7 +121,7 @@ const copy = (o) => JSON.parse(JSON.stringify(o));
 function publicSide(s) {
   return {
     morale: s.morale, expanded: s.expanded, air: { status: s.air.status, hp: s.air.hp, buildLeft: s.air.buildLeft, uid: s.air.uid, jet: s.air.jet },
-    slots: s.slots.map((sl) => ({ index: sl.index, type: sl.type, status: sl.status, hp: sl.hp, buildLeft: sl.buildLeft, uid: sl.uid, rebuilt: sl.rebuilt, heat: sl.heat })),
+    slots: s.slots.map((sl) => ({ index: sl.index, type: sl.type, status: sl.status, hp: sl.hp, buildLeft: sl.buildLeft, uid: sl.uid, rebuilt: sl.rebuilt })),
     tents: s.tents.map((t) => ({ index: t.index, destroyed: t.destroyed, damaged: t.damaged })),
     stats: { hits: s.stats.hits, intercepts: s.stats.intercepts, launched: s.stats.launched },
   };
