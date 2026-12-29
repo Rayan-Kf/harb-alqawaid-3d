@@ -4,6 +4,7 @@
 import { GAME_RULES as R, TYPES } from './rules.js';
 import { other, slotPos, baseCenter, dist2D, BASE_Z, DIR } from './layout.js';
 import { makeRng } from './state.js';
+import { heatStage } from './heat.js';
 
 const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = TYPES.AIR_DEFENSE;
 
@@ -47,7 +48,7 @@ export class StrategicBotAI {
   // يفتح القمر الصناعي ويشوف القاعدة مثل ما هي الحين
   look() {
     const f = this.foe();
-    this.map = { slots: f.slots.map((s) => ({ index: s.index, type: s.type, status: s.status, hp: s.hp, uid: s.uid })), air: { status: f.air.status, uid: f.air.uid }, at: this.state.time };
+    this.map = { slots: f.slots.map((s) => ({ index: s.index, type: s.type, status: s.status, hp: s.hp, uid: s.uid, hot: heatStage(s) })), air: { status: f.air.status, uid: f.air.uid }, at: this.state.time };
   }
   // اللي يعرفه عن خصمه: ذاكرته، ومعها اللي انهدم لأن رسالته توصل للكل. والمعنويات والخيام المدمّرة ظاهرة للاعبين
   recall() {
@@ -122,7 +123,7 @@ export class StrategicBotAI {
     const info = S.radarInfo(this.side);
     const ready = S.activeOf(this.side, AD).reduce((n, b) => n + b.ready, 0);
     const blind = S.activeOf(this.side, RD).length === 0 ? 1.4 : 1; // بدون رادار يدوّر الهدف بعينه في السما
-    const open = [];
+    const open = [], hot = S.activeOf(this.side, AD).some((b) => heatStage(b) === 2);
     for (const p of threats) {
       let m = this.seen.get(p.id);
       if (!m) {
@@ -144,7 +145,7 @@ export class StrategicBotAI {
       if (eye && !this.aimAt(p, m)) return false; // للحين بعيد، أو فات وقته
       if (m.again) return ready > 0;
       if (m.guess === 'JET' && p.leaveAt) return this.difficulty !== 'training' && ready >= (this.difficulty === 'elite' ? 3 : 4); // يصيدها وهي راجعة إذا عنده فايض
-      return m.guess !== 'DRONE' || m.fooled || ready - heavy >= 2;
+      return m.guess !== 'DRONE' || m.fooled || ready - heavy >= (hot ? 4 : 2); // بطاريته حامية؟ يوفّر للثقيل
     }).sort((a, b) => fear(b) - fear(a));
     this.worried = want.length > 0 && ready > 0;
     if (!this.worried) return;
