@@ -48,7 +48,7 @@ export class StrategicBotAI {
   // يفتح القمر الصناعي ويشوف القاعدة مثل ما هي الحين
   look() {
     const f = this.foe();
-    this.map = { slots: f.slots.map((s) => ({ index: s.index, type: s.type, status: s.status, hp: s.hp, uid: s.uid, hot: heatStage(s) })), air: { status: f.air.status, uid: f.air.uid }, at: this.state.time };
+    this.map = { slots: f.slots.map((s) => ({ index: s.index, type: s.type, status: s.status, hp: s.hp, uid: s.uid })), air: { status: f.air.status, uid: f.air.uid }, at: this.state.time };
   }
   // اللي يعرفه عن خصمه: ذاكرته، ومعها اللي انهدم لأن رسالته توصل للكل. والمعنويات والخيام المدمّرة ظاهرة للاعبين
   recall() {
