@@ -34,7 +34,7 @@ function sheet(kind, { title, text, later, done, hasAccount }) {
   if (kind === 'inApp') { const copy = el('button', 'btn primary big', 'انسخ الرابط'); copy.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname); copy.textContent = 'انتسخ، الصقه في المتصفح'; } catch { copy.textContent = location.host + location.pathname; } }; foot.append(copy); }
   if (kind === 'android' && ask) { const go = el('button', 'btn primary big', 'ثبّتها الحين'); go.onclick = async () => { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => {}); close(); }; foot.append(go); }
   foot.append(no); const body = el('div', 'guide-text'); body.append(el('h3', '', title), el('p', '', text));
-  if (hasAccount && kind === 'ios') body.append(el('p', 'guide-warn', 'تأكد إن حسابك له رقم سري من «الإعدادات»، وادخل فيه أول ما تفتح الأيقونة الجديدة.'));
+  if (hasAccount && kind === 'ios') body.append(el('p', 'guide-warn', 'تأكد إن حسابك له رمز سري من «الإعدادات»، وادخل فيه أول ما تفتح الأيقونة الجديدة.'));
   body.append(foot); card.append(body, list); box.append(card); document.body.append(box);
 }
 const how = (account, done) => sheet(device.android ? 'android' : 'ios', { title: 'العب بشاشة كاملة', text: `أضف اللعبة لشاشة ${device.name}، وتفتح مثل أي تطبيق بدون شريط المتصفح.`, later: 'بعدين', done, hasAccount: !!account?.key });
