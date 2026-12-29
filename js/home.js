@@ -9,6 +9,7 @@ import { isLive, liveOn } from './base.js';
 import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
 import { Guide, showWin, showNow } from './guide.js';
+import { Notes, noteText, ago } from './notes.js';
 import { initJoin, showPin, botPlays, FREE_BOT } from './join.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
@@ -41,6 +42,7 @@ export class Home {
     for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
     $('play-duo').onclick = enterDuo;
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
+    this.notes = new Notes();
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
 
@@ -71,8 +73,8 @@ export class Home {
     $('win-text').oninput = () => { act.look().win = cleanLine($('win-text').value, MAX_WIN); this.lookChanged(); };
     document.fonts?.load("700 40px Changa", 'علم A').then(() => { this.render(); act.look().online.colorsChanged(); }).catch(() => {});
     $('room-ask').onclick = () => { this.asking = !this.asking; act.audio.click(); this.renderRoomFriends(); };
-    $('invite-yes').onclick = () => { const i = this.shown; account.answer(i.id, true); this.renderInvite(); act.join(i); };
-    $('invite-no').onclick = () => { account.answer(this.shown.id, false); this.renderInvite(); };
+    $('invite-yes').onclick = () => this.answer(this.shown, true);
+    $('invite-no').onclick = () => this.answer(this.shown, false);
     // العلم اللي كان في هالجهاز قبل ما يجي علم من جهاز ثاني: يتبادلون
     $('flag-old').onclick = () => {
       let old = null; try { old = JSON.parse(store.get('7rb.flagold')); } catch { /* ما فيه */ } if (!old) return;
@@ -94,7 +96,7 @@ export class Home {
   }
   clearLook(guest) {
     clearTimeout(this.lookTimer); this.lookTimer = null; this.seenLook = null;
-    for (const s of ['flag', 'flagold', 'lookwait', ...(guest ? [] : ['name', 'asked', 'askpin'])]) store.set(`7rb.${s}`, '');
+    for (const s of ['flag', 'flagold', 'lookwait', ...(guest ? [] : ['name', 'asked', 'askpin', 'notes'])]) store.set(`7rb.${s}`, '');
     const L = this.act.look(); L.color = L.savedColor(); if (!guest) L.name = $('setup-name').value = '';
     this.editor.history = []; this.editor.picked = null; L.setLook({ flag: null, win: '' }); $('win-text').value = '';
     L.saveLook(); L.render(); this.drawMe(); this.render();
@@ -183,6 +185,12 @@ export class Home {
     this.renderFriends();
   }
 
+  answer(i, yes) {
+    this.notes.answered(i, yes); const r = this.account.answer(i.id, yes); this.renderInvite();
+    if (yes) { this.alerts = false; this.act.join(i); }
+    return r;
+  }
+
   // زر في سطر لاعب: ينقفل لين يرد السيرفر
   button(id, label, run, cls = '') {
     const b = el('button', `btn small ${cls}`, label);
@@ -206,12 +214,16 @@ export class Home {
     return li;
   }
 
-  // الجرس: طلبات الصداقة، والدعوات تطلع بطاقتها فوق لحالها
+  // الجرس: دعوات اللعب وطلبات الصداقة ومعها أزرارها، وتحتها سجل اللي راح
   renderAlerts() {
     const box = $('alerts'), A = this.account; box.classList.toggle('hidden', !this.alerts); $('bell').setAttribute('aria-expanded', String(!!this.alerts));
     if (!this.alerts) return;
-    const ul = el('ul', 'people'); ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
-    box.replaceChildren(el('h3', '', 'الإشعارات'), A.requests.length ? ul : el('p', 'note', 'ما عندك إشعارات جديدة'));
+    const N = this.notes, ul = el('ul', 'people'), old = N.past(), can = this.act.canJoin();
+    ul.append(...A.invites.map((i) => this.row(i, 'يدعوك تلعب معه', ...(can ? [this.button(i.id, 'انضم', () => this.answer(i, true), 'primary')] : []), this.button(i.id, 'ارفض', () => this.answer(i, false)))));
+    ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
+    ul.append(...old.map((n) => { const li = this.row(n.p, noteText(n)); li.classList.add('past'); li.append(el('time', '', ago(n.at))); return li; }));
+    const at = box.querySelector('ul')?.scrollTop || 0;
+    box.replaceChildren(el('h3', '', 'الإشعارات'), ul.childElementCount ? ul : el('p', 'note', 'ما عندك إشعارات')); ul.scrollTop = at; N.read();
   }
 
   // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب
@@ -321,8 +333,8 @@ export class Home {
     const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
-    const count = A.requests.length + (this.shown ? 1 : 0);
-    this.renderAlerts();
+    this.notes.track(A); this.renderAlerts();
+    const count = s === 'ready' ? A.requests.length + A.invites.length + this.notes.unread : 0;
     $('nav-count').textContent = count || ''; $('nav-count').classList.toggle('hidden', !count);
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
