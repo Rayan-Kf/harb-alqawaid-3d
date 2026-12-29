@@ -2,7 +2,7 @@
 import { tr } from './i18n.js';
 import { navy } from './navy.js';
 import { cleanLook, robotLook } from './base.js';
-import { heatStage, heatChip, showHeat } from './heat.js';
+import { heatChip, pipTone, showHeat } from './heat.js';
 import { renderEarned } from './missions.js';
 import { MAPS, ANY, cleanMap, mapArt } from './maps.js';
 import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
@@ -410,7 +410,7 @@ export class HUD {
     // البطاريات
     const bats = S.sides.player.slots.filter((s) => s.type === TYPES.AIR_DEFENSE && s.status !== 'empty');
     const cap = S.batteryCapacity('player');
-    const bk = bats.map((b) => `${b.index}:${b.status}:${b.ready}:${heatStage(b)}`).join('|') + cap;
+    const bk = bats.map((b) => `${b.index}:${b.status}:${b.ready}:${Object.values(pipTone(b, cap))}`).join('|') + cap;
     const bEl = $('batteries');
     if (bEl.dataset.key !== bk) {
       bEl.dataset.key = bk;
@@ -421,7 +421,8 @@ export class HUD {
         row.appendChild(h('span', '', `بطارية خانة ${b.index + 1}`));
         if (b.status === 'active') {
           const pips = h('span', 'pips');
-          for (let i = 0; i < cap; i++) pips.appendChild(h('i', i < b.ready ? 'on' : ''));
+          const { n, tone } = pipTone(b, cap);
+          for (let i = 0; i < cap; i++) pips.appendChild(h('i', `${i < b.ready ? 'on' : ''} ${i < n ? tone : ''}`));
           row.append(heatChip(b), pips);
         } else row.appendChild(h('span', '', b.status === 'building' ? 'تنبني' : 'مدمّرة'));
         bEl.appendChild(row);
