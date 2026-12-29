@@ -6,7 +6,7 @@ import { PERSONAS } from './personas.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const SEARCH = 15000, ASK = 1500, MIN_SPIN = 2600, JOIN = 10000;
+const SEARCH = 10000, ASK = 1500, MIN_SPIN = 2600, JOIN = 10000;
 const T = (c, w, t, x = 150, y = 92) => ({ c, w, t, x, y });
 const L = (c, w, ...p) => ({ c, w, p });
 // علم بخطوط عريضة وفوقه كتابة أو شكل
@@ -43,8 +43,9 @@ export class Matchmaker {
     $('match').classList.remove('hidden', 'landed', 'voted');
     $('match-title').textContent = 'ندوّر لك على خصم'; $('match-rule').textContent = cfg.autoDefense ? 'جولة بدفاع آلي' : 'جولة بدون دفاع آلي';
     for (const s of ['mine', 'foe']) { this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
-    this.clock = setInterval(() => { if (!this.found) $('match-time').textContent = `${Math.floor((performance.now() - this.t0) / 1000)} ث`; }, 250);
-    $('match-time').textContent = '0 ث'; $('match-cancel').classList.remove('hidden');
+    // عد تنازلي: إذا وصل صفر يجيه روبوت
+    const left = () => { if (!this.found) $('match-time').textContent = `${Math.max(0, Math.ceil((SEARCH - (performance.now() - this.t0)) / 1000))} ث`; };
+    this.clock = setInterval(left, 200); left(); $('match-cancel').classList.remove('hidden');
     this.search(turn);
   }
 
@@ -54,13 +55,13 @@ export class Matchmaker {
     let fails = 0;
     while (this.live(turn)) {
       // آخر فرصة: لو انربطنا بلاعب في نفس لحظة الاستسلام ندخل معه
-      const last = performance.now() - this.t0 > SEARCH || fails > 2;
+      const last = performance.now() - this.t0 >= SEARCH || fails > 2;
       const r = await this.account.call(last ? 'match_leave' : 'match', last ? {} : { p_auto: this.cfg.autoDefense });
       if (!this.live(turn)) { if (r.waiting) this.account.call('match_leave', {}); return; }
       if (r.room) { this.join(turn, r); return; }
       if (last) { this.robot(turn); return; }
       if (r.error) fails++;
-      await wait(ASK);
+      await wait(Math.max(50, Math.min(ASK, SEARCH - (performance.now() - this.t0)))); // آخر سؤال مع الصفر بالضبط
     }
   }
 

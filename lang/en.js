@@ -127,7 +127,7 @@ export const EN = {
   "خصمك ما يعرف وينه": "Your opponent can't tell which",
   "الخصم": "Opponent",
   "الدفاع الآلي": "Auto defense",
-  "ندوّر لك على لاعب اختار نفس اختيارك. الجولة 8 دقايق، وإذا ما لقينا أحد خلال 15 ثانية تلعب ضد روبوت.": "We look for a player with the same choice. Matches last 8 minutes. If nobody is found in 15 seconds, you face a robot.",
+  "ندوّر لك على لاعب اختار نفس اختيارك. الجولة 8 دقايق، وإذا ما لقينا أحد خلال 10 ثواني تلعب ضد روبوت.": "We look for a player with the same choice. Matches last 8 minutes. If nobody is found in 10 seconds, you face a robot.",
   "الخريطة": "Map",
   "مدة الجولة": "Match length",
   "شغال للطرفين": "On for both sides",
