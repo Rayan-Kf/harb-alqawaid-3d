@@ -424,7 +424,7 @@ class Game {
   tryStartOnline() {
     if (!this.hostCfg || !this.guestSetup) return;
     const S = this.state;
-    S.autoDefense = this.setupScreen.autoValue();
+    S.autoDefense = this.setupScreen.autoValue(); S.heatOn = this.account.switches?.heat === true;
     S.setMinutes(this.setupScreen.playMinutes());
     let r = this.net.dispatch('player', { type: 'SETUP', platforms: this.hostCfg.platforms, general: this.hostCfg.general });
     if (r.ok) r = this.net.dispatch('enemy', { type: 'SETUP', platforms: this.guestSetup.platforms, general: this.guestSetup.general });
@@ -485,7 +485,7 @@ class Game {
     this.audio.unlock(); autoLab(this); warmCrew();
     this.applyQuality(cfg.quality); this.useMap(this.random ? this.voted || ANY : this.setupScreen.map);
     const S = this.state;
-    S.autoDefense = cfg.autoDefense;
+    S.autoDefense = cfg.autoDefense; S.heatOn = this.account.switches?.heat === true;
     S.setMinutes(cfg.minutes);
     this.difficulty = cfg.difficulty;
     const r = this.net.dispatch('player', { type: 'SETUP', platforms: cfg.platforms, general: cfg.general });

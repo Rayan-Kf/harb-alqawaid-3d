@@ -2,6 +2,7 @@
 import { GAME_RULES as R, TYPES, TYPE_INFO, SIDES } from './rules.js';
 import { toWorld, slotPos, tentPos, targetPos, baseCenter, dist2D, other, airPos, JET_PARK_X, BASE_Z, DIR } from './layout.js';
 import { topAt, droneY, hump } from './clear.js';
+import { heatUp, coolDown, slowBy } from './heat.js';
 
 export function makeRng(seed = 12345) {
   let a = seed >>> 0;
@@ -92,6 +93,7 @@ export class GameState {
     this.time = 0;
     this.phase = 'setup';
     this.autoDefense = autoDefense;
+    this.heatOn = false; // البطاريات تسخن؟ مفتاح الأدمن
     this.setMinutes(R.DEFAULT_MINUTES);
     this.sides = { player: newSide('player'), enemy: newSide('enemy') };
     this.projectiles = [];
@@ -471,7 +473,7 @@ export class GameState {
     const from = slotPos(side, bat.index); from.y = 3;
     const dur = Math.max(R.BATTERY.INTERCEPTOR_FLIGHT, dist2D(from, spot) / R.BATTERY.JET_CHASE_SPEED), near = this.closest(side, spot, dur);
     spot.y = near && near.off < 3 ? Math.max(4, near.at.y) : 30; // الارتفاع ينحسب لحاله
-    bat.ready--; this.sides[side].stats.interceptorsFired++;
+    bat.ready--; if (this.heatOn) heatUp(bat); this.sides[side].stats.interceptorsFired++;
     const itc = { id: this.nextId++, owner: side, targetId: null, spot, from, pos: { ...from }, prev: { ...from }, t: 0, dur, willHit: true, offset: { x: 0, y: 0, z: 0 }, batteryIndex: bat.index, done: false };
     itc.hump = hump(from, () => spot, bat.index, side);
     this.interceptors.push(itc);
@@ -513,7 +515,7 @@ export class GameState {
 
   fireInterceptor(side, p) {
     const bat = this.pickBattery(side, p.pos); if (!bat) return false;
-    bat.ready--;
+    bat.ready--; if (this.heatOn) heatUp(bat);
     const s = this.sides[side];
     s.stats.interceptorsFired++;
     const from = slotPos(side, bat.index); from.y = 3;
@@ -571,16 +573,16 @@ export class GameState {
         sl.buildLeft -= dt * (sl.rushed ? R.RUSH : 1);
         if (sl.buildLeft <= 0) {
           sl.status = 'active'; sl.buildLeft = 0;
-          if (sl.type === TYPES.AIR_DEFENSE) { sl.ready = this.batteryCapacity(side); sl.reloadT = 0; }
+          if (sl.type === TYPES.AIR_DEFENSE) { sl.ready = this.batteryCapacity(side); sl.reloadT = 0; sl.heat = 0; }
           this.emit('build_done', { side, slot: sl.index, ptype: sl.type });
         }
       } else if (sl.status === 'active') {
         if (sl.cooldown > 0) sl.cooldown = Math.max(0, sl.cooldown - dt);
         if (sl.type === TYPES.AIR_DEFENSE) {
-          const cap = this.batteryCapacity(side);
+          const cap = this.batteryCapacity(side); coolDown(sl, dt);
           if (sl.ready < cap) {
             sl.reloadT += dt;
-            const rt = this.batteryReloadTime(side);
+            const rt = this.batteryReloadTime(side) * slowBy(sl);
             if (sl.reloadT >= rt) { sl.reloadT -= rt; sl.ready++; }
           } else sl.reloadT = 0;
         }

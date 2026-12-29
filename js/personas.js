@@ -144,6 +144,7 @@ export class PersonaBot extends StrategicBotAI {
     if (this.who.late && S.autoDefense && at < S.doubleAt && this.rng() < 0.15) return false;
     if (!S.canLaunch(this.side, 'MISSILE').ok && !S.canLaunch(this.side, 'DRONE').ok) return false;
     this.look();
+    if (this.on && this.map.slots.some((s) => s.hot === 2)) this.turnAt = Math.max(this.turnAt, at + 8); // دفاعه حامي، ما هو وقت راحة
     const mM = me.mags.MISSILE.ammo, mD = me.mags.DRONE.ammo;
     const canM = S.canLaunch(this.side, 'MISSILE').ok, canD = S.canLaunch(this.side, 'DRONE').ok;
     const can = { drone: canD, missile: canM, double: canM && mM >= 2, swarm: canD && mD >= 3, combo: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0, feint: canD && mD >= 2 && mM >= 1 && S.activeOf(this.side, ML).length > 0 };
