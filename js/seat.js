@@ -1,6 +1,7 @@
 // حساب واحد يلعب من جهاز واحد في نفس الوقت، والسيرفر هو اللي يحكم. ومعه رسالة «اكتب اسمك» للي يلعب بدون حساب.
 import { store } from './ui.js';
 import { RANKS, epaulette } from './ranks.js';
+import { countBot } from './join.js';
 
 const $ = (id) => document.getElementById(id);
 const BEAT = 12000;
@@ -41,7 +42,10 @@ export function initSeat(game) {
   // ---------- لعب بدون حساب: نعرض عليه يكتب اسمه إذا رجع للرئيسية، مرة في اليوم ----------
   const today = () => new Date().toDateString(), box = $('ask-name');
   $('ask-ranks').append(...[0, 2, 5, RANKS.length - 1].map(epaulette));
+  let inBot = false;
   function ask() {
+    const bot = game.mode === 'bot' && !game.random && !game.training && !game.lab && game.state.phase === 'battle';
+    if (bot && !inBot && !A.key) countBot(); inBot = bot;
     // الجديد: التدريب والتعريف أول، وما نسأله إلا بعد أول جولة حقيقية
     if (store.get('7rb.fresh') === 'on' || game.training) { played = 0; return; }
     if (game.state.phase === 'battle') played++;

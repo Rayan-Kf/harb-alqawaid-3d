@@ -1,6 +1,7 @@
 // تكملة lang/en.js
 export const MORE = {
   "جولة حلوة! احفظ تقدمك": "Nice match! Save your progress", "اسم ورقم سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.": "Pick a name and a PIN to start earning points and ranks. No email or phone number.", "احفظ وكمّل": "Save and continue",
+  "عجبتك؟ سجّل وكمّل": "Enjoying it? Sign up to continue", "خلصت جولتينك التجريبية. اسم ورقم سري، وتلعب ضد البوت بلا حدود. بدون إيميل ولا رقم جوال.": "You've used your 2 free matches. Pick a name and a PIN for unlimited bot matches. No email or phone number.", "سجّل والعب": "Sign up and play",
   "سوّ حسابك": "Create account", "هلا فيك من جديد": "Welcome back", "اكتب اسمك ورقمك السري، وترجع لك نقاطك وقاعدتك.": "Enter your name and PIN to get your points and base back.", "ادخل": "Sign in",
   "ادخل برمز الاسترجاع": "Use your recovery code", "الرمز الطويل اللي حفظته من «حسابي». بعد ما تدخل حط رقم سري جديد.": "The long code you saved from My account. Set a new PIN after signing in.",
   "رقم سري من 4 أرقام": "4-digit PIN", "رمز الاسترجاع": "Recovery code", "تدخل فيه من أي جهاز. لا تعطيه أحد.": "Use it to sign in on any device. Keep it private.", "نسيت الرقم؟": "Forgot your PIN?",

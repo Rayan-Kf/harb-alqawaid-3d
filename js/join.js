@@ -6,7 +6,10 @@ import { errorText } from './account.js';
 const $ = (id) => document.getElementById(id);
 // الجوال العربي يكتب أرقام عربية، والسيرفر يبي إنجليزية
 export const digits = (s) => s.replace(/[٠-٩۰-۹]/g, (d) => d.charCodeAt(0) & 15).replace(/\D/g, '').slice(0, 4);
+// كم جولة لعب ضد البوت بدون حساب في هالجهاز
+export const FREE_BOT = 2, botPlays = () => +store.get('7rb.botplays') || 0, countBot = () => store.set('7rb.botplays', `${botPlays() + 1}`);
 const MODES = {
+  limit: ['عجبتك؟ سجّل وكمّل', 'خلصت جولتينك التجريبية. اسم ورقم سري، وتلعب ضد البوت بلا حدود. بدون إيميل ولا رقم جوال.', 'سجّل والعب'],
   won: ['جولة حلوة! احفظ تقدمك', 'اسم ورقم سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'احفظ وكمّل'],
   new: ['سوّ حسابك', 'اسم ورقم سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'سوّ حساب'],
   login: ['هلا فيك من جديد', 'اكتب اسمك ورقمك السري، وترجع لك نقاطك وقاعدتك.', 'ادخل'],
@@ -15,9 +18,9 @@ const MODES = {
 
 export function initJoin(home) {
   const { account, act } = home, box = $('ask-name'), form = $('ask-form'), name = $('ask-user'), pin = $('ask-pin'), code = $('ask-code'), err = form.querySelector('.error'), go = form.querySelector('.btn');
-  let mode = 'new', then = null, back = null;
+  const fresh = (m) => m === 'won' || m === 'new' || m === 'limit'; let mode = 'new', then = null, back = null;
   const show = (m) => {
-    mode = m; const isNew = m === 'won' || m === 'new'; [$('ask-title').textContent, $('ask-text').textContent, go.textContent] = MODES[m]; err.textContent = '';
+    mode = m; const isNew = fresh(m); [$('ask-title').textContent, $('ask-text').textContent, go.textContent] = MODES[m]; err.textContent = '';
     for (const e of form.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(isNew ? 'new' : m);
     $('ask-have').textContent = isNew ? 'عندي حساب' : 'حساب جديد'; $('ask-gift').hidden = !isNew; $('ask-done').hidden = true; $('ask-main').hidden = false;
   };
@@ -26,7 +29,7 @@ export function initJoin(home) {
   const open = (m = 'new', next = null) => { back = document.activeElement; then = next; name.value = store.get('7rb.name') || ''; show(m); box.classList.remove('hidden'); if (m !== 'won') focus(); };
 
   pin.oninput = () => { pin.value = digits(pin.value); err.textContent = ''; }; name.oninput = code.oninput = () => { err.textContent = ''; };
-  $('ask-have').onclick = () => { act.audio.click(); show(mode === 'won' || mode === 'new' ? 'login' : 'new'); focus(); };
+  $('ask-have').onclick = () => { act.audio.click(); show(fresh(mode) ? 'login' : 'new'); focus(); };
   $('ask-forgot').onclick = () => { act.audio.click(); show('code'); focus(); };
   $('ask-later').onclick = () => { store.set('7rb.asked', new Date().toDateString()); close(); act.audio.click(); };
   $('ask-ok').onclick = () => { act.audio.click(); close()?.(); };
@@ -35,9 +38,10 @@ export function initJoin(home) {
   form.onsubmit = async (e) => {
     e.preventDefault(); if (go.disabled) return;
     if (mode !== 'code' && pin.value.length !== 4) { err.textContent = errorText('pin_form'); pin.focus(); return; }
-    go.disabled = true; err.textContent = ''; const isNew = mode === 'won' || mode === 'new', color = store.get('7rb.flag') || 'blue';
+    go.disabled = true; err.textContent = ''; const isNew = fresh(mode), limit = mode === 'limit', color = store.get('7rb.flag') || 'blue';
     const r = isNew ? await account.register(name.value, color, pin.value) : mode === 'login' ? await account.login(name.value, pin.value) : await account.loginCode(code.value);
-    go.disabled = false; if (r.error) { err.textContent = errorText(r.error); return; }
+    go.disabled = false; if (r.error === 'down' && limit) { close()?.(); return; } // السيرفر طايح؟ ما نوقفه عن البوت
+    if (r.error) { err.textContent = errorText(r.error); return; }
     act.chime(); store.set('7rb.asked', '');
     if (isNew) { home.lookChanged(); $('ask-main').hidden = true; $('ask-done').hidden = false; $('ask-hi').textContent = account.me?.name || name.value.trim(); $('ask-won').textContent = `${r.gift || 0}`; $('ask-won').parentElement.hidden = !r.gift; $('ask-ok').focus({ preventScroll: true }); pin.value = ''; } else { const f = close(); home.keepLook(await account.look(), r.color || account.me?.color || color); f?.(); }
     home.render();

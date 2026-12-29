@@ -67,7 +67,7 @@ export class Guide {
     const box = this.box = el('div', 'guide tour'), ring = el('i', 'guide-ring'), card = el('div', 'gcard'), title = el('h2'), text = el('p'), foot = el('div', 'guide-foot'), dots = el('span', 'guide-dots'), next = el('button', 'btn primary'), skip = el('button', 'guide-skip', 'تخطَّ');
     L.forEach(() => dots.append(el('i'))); foot.append(next, dots, skip); card.append(title, text, foot); box.append(ring, card); this.ring = ring; this.card = card; this.dialog(box, 'جولة تعريف');
     let n = show; const draw = () => { const s = L[n]; this.spot = s.el; set(title, s.title); set(text, s.text); set(next, s.go || 'التالي'); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n)); set(skip, s.go ? 'بعدين' : 'تخطَّ'); this.place(); next.focus({ preventScroll: true }); };
-    next.onclick = () => { this.h.act.audio.click(); if (L[n].go) { this.finish(); store.get('7rb.difficulty') || this.easy(); this.h.act.play('bot'); return; } n++; if (n >= L.length) { this.finish(); return; } store.set('7rb.tour', `${STEPS.findIndex((x) => x.at === L[n].at)}`); draw(); };
+    next.onclick = () => { this.h.act.audio.click(); if (L[n].go) { this.finish(); store.get('7rb.difficulty') || this.easy(); this.h.start('bot'); return; } n++; if (n >= L.length) { this.finish(); return; } store.set('7rb.tour', `${STEPS.findIndex((x) => x.at === L[n].at)}`); draw(); };
     skip.onclick = () => this.finish(); draw();
   }
   // أول جولة حقيقية تبدأ على أسهل مستوى، ويقدر يغيّره

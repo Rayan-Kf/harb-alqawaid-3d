@@ -9,7 +9,7 @@ import { isLive, liveOn } from './base.js';
 import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
 import { Guide, showWin, showNow } from './guide.js';
-import { initJoin, showPin } from './join.js';
+import { initJoin, showPin, botPlays, FREE_BOT } from './join.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +33,11 @@ export class Home {
     this.flags = new Flags((...a) => account.call(...a), () => { this.render(); this.renderBoard(); });
     this.view = 'play'; this.found = null; this.busy = new Set();
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button, [data-go]')) b.onclick = () => this.go(b.dataset.view || b.dataset.go);
-    const start = (mode) => { if (mode === 'random' && account.state === 'none') this.join.open('new', () => act.play('random')); else act.play(mode); };
+    // بدون حساب: التدريب مفتوح، وأول جولتين ضد البوت. والباقي يبي حساب
+    const start = this.start = (mode) => {
+      const need = account.state !== 'none' ? null : mode === 'random' || mode === 'online' ? 'new' : mode === 'bot' && botPlays() >= FREE_BOT ? 'limit' : null;
+      if (need) this.join.open(need, () => act.play(mode)); else act.play(mode);
+    };
     for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
     $('play-duo').onclick = enterDuo;
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
