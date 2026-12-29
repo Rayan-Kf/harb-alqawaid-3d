@@ -50,8 +50,11 @@ export function initSeat(game) {
     if (store.get('7rb.fresh') === 'on' || game.training) { played = 0; return; }
     if (game.state.phase === 'battle') played++;
     if (!box.classList.contains('hidden')) return;
+    const free = () => !playing() && !document.querySelector('.guide') && !$('hello') && $('seat').classList.contains('hidden');
     const home = game.home.view === 'play' && !$('home').classList.contains('hidden');
-    if (!A.key && played > 10 && home && !playing() && !document.querySelector('.guide') && !$('hello') && $('seat').classList.contains('hidden') && store.get('7rb.asked') !== today()) { played = 0; game.home.join.open('won'); }
+    if (!A.key && played > 10 && home && free() && store.get('7rb.asked') !== today()) { played = 0; game.home.join.open('won'); }
+    // مسجل من قبل وما عنده رمز: نطلب منه يحط واحد، مرة في اليوم
+    if (A.key && A.me?.pin === false && home && free() && store.get('7rb.askpin') !== today()) game.home.join.open('set');
   }
   setInterval(() => { check(); ask(); }, 1000);
 }
