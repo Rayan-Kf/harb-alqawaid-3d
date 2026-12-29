@@ -22,3 +22,10 @@
 .help-list .play { justify-content: flex-start; padding-inline: 20px; min-height: 74px; } .help-list .play span { display: grid; text-align: start; } .help-list .play small { font-size: 14px; color: var(--muted); }
 .gcard.first { width: 470px; } .guide-colors { gap: 9px; } .guide-colors button { width: 40px; height: 40px; }
 @media (max-width: 700px) { .guide-colors { max-width: 230px; margin-inline: auto; } }
+/* التسجيل باسم ورقم سري */
+.pin-form { display: grid; gap: 8px; text-align: start; } .pin-form [hidden], #ask-main[hidden], #ask-done[hidden] { display: none; } .pin-form label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 15px; color: #e4eadd; } .pop-card .pin-form input { width: 100%; box-sizing: border-box; } .pin-form small { color: #b9c3b0; font-size: 14px; } .pin-form .btn { width: 100%; margin-top: 4px; font-size: 18px; } #ask-gift { text-align: center; color: #f0c453; font-weight: 600; }
+input.pin { font: 700 24px/1 ui-monospace, Menlo, monospace !important; letter-spacing: .5em; text-align: center; } #pin-form input.pin { max-width: 190px; flex: 0 1 190px; } .join-line .btn { min-height: 48px; padding: 0 24px; }
+.pin-foot { display: flex; justify-content: space-between; margin-top: 8px; } .pin-foot button, #ask-forgot { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #a9d98a; font: 600 16px var(--font); cursor: pointer; } #ask-later { color: #b9c3b0; } #ask-forgot { justify-self: start; min-height: 40px; font-size: 14.5px; }
+#ask-done .btn { width: 100%; font-size: 18px; } .pop-card p.ask-coins { padding: 14px; border-radius: 12px; background: #1b261b; color: #f0c453; font-weight: 600; } .ask-coins b { font-size: 28px; }
+#long-code { margin-top: 14px; } #long-code summary { cursor: pointer; padding-block: 8px; color: #a9d98a; }
+@media (max-height: 500px) { #ask-main .pin-form { grid-template-columns: 1fr 1fr; gap: 6px 12px; } .pin-form > :not([data-in="new login"]) { grid-column: 1 / -1; } .pin-foot { margin-top: 2px; } #ask-name h2 { margin: 0; } #ask-text { margin-bottom: 6px !important; } .pin-foot button { min-height: 40px; } }
