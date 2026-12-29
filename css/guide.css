@@ -38,3 +38,6 @@ input.pin { font: 700 24px/1 ui-monospace, Menlo, monospace !important; letter-s
 .heat { padding: 1px 8px; border-radius: 9px; background: #8f2415; color: #ffe1d8; font: 700 12px/1.5 var(--font); white-space: nowrap; } .battery .heat { margin-inline: auto 8px; }
 .pips i { box-sizing: border-box; transition: background .3s, box-shadow .3s; } .pips .t1 { --t: #ffd84a; } .pips .t2 { --t: #ff9a2e; } .pips .t3 { --t: #ff4530; }
 .pips :is(.t1, .t2, .t3) { border: 2px solid var(--t); } .pips .on:is(.t1, .t2, .t3) { background: var(--t); box-shadow: 0 0 5px var(--t); } .battery .pips { gap: 3px; } .battery .pips i { width: 10px; height: 10px; }
+
+/* قائمة الإشعارات */
+#alerts .people { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; } #alerts .past { min-height: 48px; } #alerts .past .flag-pic { opacity: .75; } #alerts time { font-size: 13px; color: #a4a9b3; white-space: nowrap; }
