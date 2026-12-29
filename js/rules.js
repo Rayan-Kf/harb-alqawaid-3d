@@ -136,6 +136,7 @@ export const GAME_RULES = {
     RADIUS: { MISSILE: 26, DRONE: 14, JET: 20 }, // كم تقدر تغلط، والأسرع له مساحة أكبر
     BEST: 0.95, EDGE: 0.5,      // نسبة الإصابة في وسط الدائرة وعلى طرفها
     JET: 0.5,                   // الطيارة تراوغ، فالنسبة تنزل للنص
+    EYE: { MISSILE: 215, DRONE: 125, JET: 130 }, // من كم كيلو يلمحه الروبوت في السما
     LOCK: 0.6,                  // بعد كم من رحلته يدوّر على هدف حوله
   },
 
@@ -152,11 +153,12 @@ export const GAME_RULES = {
   TENT_HP: [1, 2, 3],           // عادية، محصّنة 1، محصّنة 2
   PLATFORM_HP: 2,               // المسيّرة تضرّ المنصة، والصاروخ يدمّرها
 
+  // spot: كم مرة ينتبه للي جاي عليه وراداره طايح. miss: كم يغلط بالكيلو وهو يصيد بالعين
   // hand: كم ثانية تاخذ الضغطة. look: كم ياخذ يفتح القمر الصناعي ويختار الهدف. read: كم مرة يعرف السلاح من سرعته بدون رادار متطور. drop: كم مرة يترك هجمته عشان يدافع
   BOT: {
-    training: { name: 'تدريب', reaction: [2, 3], fooled: 0.5, salvo: 0, fakeFortify: 0, adapt: false, think: [3.5, 5.5], hand: [1, 1.7], look: [2.6, 4], read: 0.5, drop: 0.2 },
-    field: { name: 'ميداني', reaction: [1, 2], fooled: 0.25, salvo: 0.5, fakeFortify: 0.5, adapt: false, think: [2.5, 4.0], hand: [0.6, 1.1], look: [1.7, 2.6], read: 0.75, drop: 0.55 },
-    elite: { name: 'نخبة', reaction: [0.5, 1], fooled: 0.1, salvo: 1, fakeFortify: 1, adapt: true, think: [1.6, 2.8], hand: [0.4, 0.75], look: [1.1, 1.8], read: 0.9, drop: 0.85 },
+    training: { name: 'تدريب', reaction: [2, 3], fooled: 0.5, salvo: 0, fakeFortify: 0, adapt: false, think: [3.5, 5.5], hand: [1, 1.7], look: [2.6, 4], read: 0.5, drop: 0.2, spot: 0.5, miss: 34 },
+    field: { name: 'ميداني', reaction: [1, 2], fooled: 0.25, salvo: 0.5, fakeFortify: 0.5, adapt: false, think: [2.5, 4.0], hand: [0.6, 1.1], look: [1.7, 2.6], read: 0.75, drop: 0.55, spot: 0.75, miss: 32 },
+    elite: { name: 'نخبة', reaction: [0.5, 1], fooled: 0.1, salvo: 1, fakeFortify: 1, adapt: true, think: [1.6, 2.8], hand: [0.4, 0.75], look: [1.1, 1.8], read: 0.9, drop: 0.85, spot: 0.85, miss: 24 },
   },
 };
 

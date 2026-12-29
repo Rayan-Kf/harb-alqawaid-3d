@@ -216,6 +216,11 @@
       <section id="flag-page" class="view sheet" data-is="flag">
         <h2>علمي</h2>
         <p class="note">يرفرف على قاعدتك في كل جيم، ويشوفه خصمك.</p>
+        <div class="if-none locked">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7a4 4 0 0 1 8 0v3.500M12 14.500v2"/></svg>
+          <b>سجّل أول</b><p>العلم ينحفظ في حسابك. سوّ حساب باسم ورمز سري وصممه على كيفك.</p>
+          <div class="line join-line"><button class="btn primary" data-join="new" type="button">سوّ حساب</button><button class="btn" data-join="login" type="button">عندي حساب</button></div>
+        </div>
         <canvas class="flag-canvas" aria-label="لوحة رسم العلم"></canvas>
         <p class="full error hidden">العلم امتلى. تراجع عن خط أو امسح الكل</p>
         <div class="seg tool-row"><button data-tool="pen">قلم</button><button data-tool="text">كتابة</button><button data-tool="move">تعديل</button><button data-tool="erase">ممحاة</button></div>
@@ -243,6 +248,11 @@
       <section class="view sheet" data-is="win">
         <h2>رسالة الفوز</h2>
         <p class="note">إذا فزت على لاعب، تطلع له هالرسالة وتحتها اسمك وعلمك.</p>
+        <div class="if-none locked">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7a4 4 0 0 1 8 0v3.500M12 14.500v2"/></svg>
+          <b>سجّل أول</b><p>الرسالة تنحفظ في حسابك. سوّ حساب باسم ورمز سري واكتب اللي تبيه.</p>
+          <div class="line join-line"><button class="btn primary" data-join="new" type="button">سوّ حساب</button><button class="btn" data-join="login" type="button">عندي حساب</button></div>
+        </div>
         <label for="win-text" class="sr">رسالة الفوز</label>
         <input id="win-text" maxlength="80" autocomplete="off" placeholder="مثال: جولة حلوة، حظ أوفر المرة الجاية" />
         <p class="look-saved ok" role="status"></p>

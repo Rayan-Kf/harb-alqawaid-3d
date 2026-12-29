@@ -61,8 +61,8 @@ export class Home {
       try { await navigator.clipboard.writeText(account.code); $('code-copy').textContent = 'انتسخ'; } catch { this.codeOpen = true; this.render(); $('code-copy').textContent = 'انسخه بيدك'; }
       setTimeout(() => { $('code-copy').textContent = 'نسخ'; }, 2000);
     };
-    this.twice($('account-out'), 'متأكد؟ ترجع باسمك ورمزك السري', async () => { account.forget(); });
-    this.twice($('account-delete'), 'متأكد؟ ينحذف نهائياً', async () => { const r = await account.remove(); $('danger-error').textContent = r.error ? errorText(r.error) : ''; });
+    this.twice($('account-out'), 'متأكد؟ ترجع باسمك ورمزك السري', () => this.leaveAccount());
+    this.twice($('account-delete'), 'متأكد؟ ينحذف نهائياً', async () => { const r = await account.remove(); $('danger-error').textContent = r.error ? errorText(r.error) : ''; if (!r.error) this.clearLook(); });
 
     $('friend-search').oninput = () => { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.search(), 300); };
     $('search-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(this.searchTimer); this.search(); };
@@ -79,7 +79,25 @@ export class Home {
       const L = act.look(); store.set('7rb.flagold', JSON.stringify(L.flag)); L.setLook({ flag: old, win: L.win }); this.editor.history = []; this.editor.picked = null; this.editor.fonts(); this.lookChanged(); act.audio.click();
     };
     this.guide = new Guide(this);
+    // علم قديم باقي في جهاز ما فيه حساب
+    { const L = act.look(); if (!account.key && (L.flag.items.length || L.win || store.get('7rb.flag') || store.get('7rb.flagold'))) this.clearLook(true); }
     this.render(); this.renderBoard(); this.loadBoard();
+  }
+
+  // الخروج: العلم ورسالة الفوز والاسم حق الحساب، فما يبقون في الجهاز. ونتأكد أول إن الحساب عنده نسخة
+  async leaveAccount() {
+    const A = this.account, L = this.act.look(), bad = $('danger-error'); bad.textContent = '';
+    let k = await A.look();
+    if (!k.error && (this.lookTimer || store.get('7rb.lookwait') === A.key || (!k.flag && (L.flag.items.length || L.win)))) k = await A.saveLook(L.flag, L.win);
+    if (k.error === 'down') { bad.textContent = errorText('down'); return; }
+    A.forget(); this.clearLook();
+  }
+  clearLook(guest) {
+    clearTimeout(this.lookTimer); this.lookTimer = null; this.seenLook = null;
+    for (const s of ['flag', 'flagold', 'lookwait', ...(guest ? [] : ['name', 'asked', 'askpin'])]) store.set(`7rb.${s}`, '');
+    const L = this.act.look(); L.color = L.savedColor(); if (!guest) L.name = $('setup-name').value = '';
+    this.editor.history = []; this.editor.picked = null; L.setLook({ flag: null, win: '' }); $('win-text').value = '';
+    L.saveLook(); L.render(); this.drawMe(); this.render();
   }
 
   keepLook(k, color) {

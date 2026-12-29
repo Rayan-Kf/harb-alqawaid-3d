@@ -2,7 +2,7 @@
 // له يد وحدة: يسوي شي واحد في كل لحظة، والضغطة تاخذ وقت، وإذا فتح القمر الصناعي غفل عن الباقي.
 // وله عين وحدة: يعرف قاعدة خصمه من آخر مرة فتح فيها القمر الصناعي، والمباني اللي هدها توصله رسالتها.
 import { GAME_RULES as R, TYPES } from './rules.js';
-import { other } from './layout.js';
+import { other, slotPos, baseCenter, dist2D, BASE_Z, DIR } from './layout.js';
 import { makeRng } from './state.js';
 
 const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = TYPES.AIR_DEFENSE;
@@ -85,22 +85,40 @@ export class StrategicBotAI {
   update(dt) {
     const S = this.state;
     if (S.phase !== 'battle') return;
-    if (!S.autoDefense) this.defend();
+    const guard = !S.autoDefense || !S.hasRadar(this.side); // حتى مع الدفاع الآلي يساعد بعينه إذا راداره طاح
+    if (guard) this.defend();
     if (this.task) return this.finish();
     if (this.busy) return;
     this.runScheduled();
     if (this.busy || S.time < this.nextThink) return;
     // إذا فيه شي جاي عليه، يخلص دفاعه أول
-    if (!S.autoDefense && this.worried) { this.nextThink = S.time + this.rand(...this.p.hand); return; }
+    if (guard && this.worried) { this.nextThink = S.time + this.rand(...this.p.hand); return; }
     this.nextThink = S.time + this.rand(...this.p.think);
     this.think();
     if (this.rng() < 0.3) this.nextThink = Math.min(this.nextThink, S.time + this.rand(...this.p.hand) * 1.5); // أحياناً يسوي شيئين ورا بعض
   }
 
   // ---------- الدفاع اليدوي ----------
+  // بدون رادار: مثل اللاعب، يضغط على مكان قدّام الهدف. يحسبه بعينه فيغلط، والسريع يغلط فيه أكثر
+  aimAt(p, m) {
+    const S = this.state, bat = S.pickBattery(this.side, p.pos); if (!bat) return null;
+    const from = slotPos(this.side, bat.index); let dur = R.BATTERY.INTERCEPTOR_FLIGHT, at = p.pos;
+    for (let i = 0; i < 4; i++) { const t = p.t + dur / p.dur; if (t > 0.97) return null; at = S.projPosAt(p, t); dur = Math.max(R.BATTERY.INTERCEPTOR_FLIGHT, dist2D(from, at) / R.BATTERY.JET_CHASE_SPEED); }
+    const x = at.x, f = (at.z - BASE_Z[this.side]) * DIR[this.side];
+    if (Math.hypot(x, f) > R.AIM.REACH - 8) return null;
+    // أول ضغطة تقدير، والثانية يصحح فيها شوي
+    const off = this.p.miss * (p.kind === 'DRONE' ? 0.55 : 1) * (m.shots ? 0.8 : 1), g = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2 * off;
+    return { x: x + g() * 0.7, f: f + g(), dur };
+  }
+
+  eyeing() {
+    const S = this.state, base = baseCenter(this.side);
+    return S.projectiles.filter((p) => p.owner !== this.side && S.isThreat(p) && (p.kind !== 'JET' || S.jetOut(p)) && dist2D(p.pos, base) <= R.AIM.EYE[p.kind]);
+  }
+
   defend() {
-    const S = this.state;
-    const threats = S.threatsFor(this.side).filter((p) => p.kind !== 'JET' || p.inReach); // البعيدة يشوفها وما يقدر عليها
+    const S = this.state, eye = !S.hasRadar(this.side);
+    const threats = eye ? this.eyeing() : S.threatsFor(this.side).filter((p) => p.kind !== 'JET' || p.inReach); // البعيدة يشوفها وما يقدر عليها
     const info = S.radarInfo(this.side);
     const ready = S.activeOf(this.side, AD).reduce((n, b) => n + b.ready, 0);
     const blind = S.activeOf(this.side, RD).length === 0 ? 1.4 : 1; // بدون رادار يدوّر الهدف بعينه في السما
@@ -108,12 +126,14 @@ export class StrategicBotAI {
     for (const p of threats) {
       let m = this.seen.get(p.id);
       if (!m) {
+        // ولو لمحه في السما قبل ما يطلع في راداره، يكون مستعد له
         // الرادار الضعيف يطلّع علامة ؟ بس، فيخمّن السلاح من سرعته، وبعد ثواني يتأكد
         const real = info >= 1 || this.rng() < this.p.read;
-        m = { decideAt: S.time + this.rand(...this.p.reaction) * blind + (info >= 1 ? 0 : 0.6), fooled: this.rng() < this.p.fooled, sureAt: S.time + (real ? 0 : this.rand(2.5, 4)), guess: real ? p.kind : p.kind === 'DRONE' ? 'MISSILE' : 'DRONE', drop: this.rng() < this.p.drop };
+        m = { decideAt: S.time + this.rand(...this.p.reaction) * blind + (info >= 1 || (!eye && this.rng() < this.p.spot) ? 0 : 0.6), fooled: this.rng() < this.p.fooled, sureAt: S.time + (real ? 0 : this.rand(2.5, 4)), guess: real ? p.kind : p.kind === 'DRONE' ? 'MISSILE' : 'DRONE', drop: this.rng() < this.p.drop, missed: eye && this.rng() > this.p.spot };
         this.seen.set(p.id, m);
       }
       if (info >= 1 || S.time >= m.sureAt) m.guess = p.kind;
+      if (eye && m.missed) continue; // ما انتبه له، مثل أي لاعب
       if (p.engaged === 0 || m.again) open.push([p, m]);
     }
     const heavy = open.filter(([p, m]) => m.guess === 'MISSILE' && p.engaged === 0).length;
@@ -121,6 +141,7 @@ export class StrategicBotAI {
     const fear = ([p, m]) => (m.guess === 'DRONE' ? 0 : 4) + (info >= 2 && p.target?.kind === 'tent' && p.target.index === this.me().general ? 3 : 0) + (p.t || 0) * 2;
     const want = open.filter(([p, m]) => {
       if (S.time < m.decideAt) return false;
+      if (eye && !this.aimAt(p, m)) return false; // للحين بعيد، أو فات وقته
       if (m.again) return ready > 0;
       if (m.guess === 'JET' && p.leaveAt) return this.difficulty !== 'training' && ready >= (this.difficulty === 'elite' ? 3 : 4); // يصيدها وهي راجعة إذا عنده فايض
       return m.guess !== 'DRONE' || m.fooled || ready - heavy >= 2;
@@ -131,10 +152,12 @@ export class StrategicBotAI {
     if (this.task) { if (!want.some(([, m]) => m.drop && m.guess !== 'DRONE')) return; this.task = null; this.handAt = Math.max(this.handAt, S.time + this.rand(...this.p.hand) * 0.6); }
     if (S.time < this.handAt) return;
     const [p, m] = want[0];
-    this.act({ type: 'INTERCEPT', targetId: p.id });
+    const aim = eye && this.aimAt(p, m);
+    if (aim) this.act({ type: 'AIM', x: aim.x, f: aim.f }); else this.act({ type: 'INTERCEPT', targetId: p.id });
     // على الثقيل يضغط مرة ثانية إذا عنده فايض. ولو طاش الاعتراض يرجع يفكر بعد شوي
     m.again = !m.again && m.guess !== 'DRONE' && !p.leaveAt && this.difficulty !== 'training' && ready >= R.BATTERY.DOUBLE_TAP_MIN;
-    m.decideAt = S.time + (m.again ? 0 : this.rand(...this.p.reaction) * 0.8 + 0.4);
+    m.shots = (m.shots || 0) + 1;
+    m.decideAt = S.time + (m.again ? 0 : (aim ? aim.dur : 0) + this.rand(...this.p.reaction) * 0.8 + 0.4);
     if (this.seen.size > 200) this.seen.clear();
   }
 

@@ -7,44 +7,54 @@ import { makeBot as makeOldBot } from './personas-old.js';
 const ML = TYPES.MISSILE_LAUNCHER, DP = TYPES.DRONE_PAD, RD = TYPES.RADAR, AD = TYPES.AIR_DEFENSE;
 
 // opens: بدايات يختار منها. aim: وش يحب يضرب. moves: كيف يهجم. wave: كم ثانية يهدا وكم ثانية يهجم
+// rank: رتبته في العشوائي (0 ملازم، 9 فريق أول)، وقوته منها. موزعة على ترتيبهم الفعلي لما لعبوا ضد بعض
+// manual: بدايات ثانية إذا ما فيه دفاع آلي
 // air: كم ثانية بعد فتح المطار يفكر فيه (null = ما يهتم). mood: وش يسوي إذا بدا يخسر. maps: خرايطه المفضلة
 const P = (o) => ({ tempo: 1, focus: 0.5, fakes: 0.3, fortify: 2, reserve: 1, slip: 0.07, wave: [10, 16], air: 40, mood: 'calm', maps: [], ...o });
 export const PERSONAS = {
-  'صقر الصحراء': P({ says: 'يعشق الطائرة', opens: [[RD, AD, ML, DP], [RD, AD, AD, ML]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'MAG_DRONE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED', 'MAG_MISSILE'],
+  'صقر الصحراء': P({ rank: 5, says: 'يعشق الطائرة', opens: [[RD, AD, ML, DP], [RD, AD, AD, ML]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'MAG_DRONE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED', 'MAG_MISSILE'],
     aim: { ad: 3, radar: 1, guns: 1, air: 3, tent: 2 }, moves: { drone: 3, missile: 2, combo: 2 }, wave: [11, 15], air: 0, saves: true, maps: ['desert', 'sea'] }),
-  'الذيب': P({ says: 'يصبر ثم ينقض', opens: [[ML, DP, RD, AD], [RD, AD, DP, ML]], build: [DP, ML, AD, RD, AD], upgrades: ['MAG_DRONE', 'MAG_MISSILE', 'RADAR', 'LAUNCH_SPEED', 'BATTERY_CAPACITY'],
+  'الذيب': P({ rank: 0, says: 'يصبر ثم ينقض', opens: [[ML, DP, RD, AD], [RD, AD, DP, ML]], build: [DP, ML, AD, RD, AD], upgrades: ['MAG_DRONE', 'MAG_MISSILE', 'RADAR', 'LAUNCH_SPEED', 'BATTERY_CAPACITY'],
     aim: { ad: 2, radar: 1, guns: 1, air: 1, tent: 3 }, wounded: 4, moves: { combo: 6, missile: 2, double: 2 }, wave: [15, 26], focus: 0.85, maps: ['snow', 'city'] }),
-  'رعد': P({ says: 'صواريخ ورا صواريخ', opens: [[ML, ML, AD, RD]], build: [AD, DP, RD, DP], upgrades: ['LAUNCH_SPEED', 'MAG_MISSILE', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'RADAR'],
+  'رعد': P({ rank: 9, says: 'صواريخ ورا صواريخ', opens: [[ML, ML, AD, RD]], build: [AD, DP, RD, DP], upgrades: ['LAUNCH_SPEED', 'MAG_MISSILE', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'RADAR'],
     aim: { ad: 3, radar: 1, guns: 1, air: 1, tent: 3 }, moves: { missile: 5, double: 5, drone: 1 }, wave: [7, 26], tempo: 0.9, mood: 'rage', maps: ['city', 'desert'] }),
-  'عاصفة 9': P({ says: 'يغرقك مسيّرات', opens: [[DP, ML, RD, AD]], build: [DP, AD, RD, ML], upgrades: ['MAG_DRONE', 'LAUNCH_SPEED', 'MAG_DRONE', 'BATTERY_CAPACITY', 'RADAR'],
+  'عاصفة 9': P({ rank: 1, says: 'يغرقك مسيّرات', opens: [[DP, ML, RD, AD]], build: [DP, AD, RD, ML], upgrades: ['MAG_DRONE', 'LAUNCH_SPEED', 'MAG_DRONE', 'BATTERY_CAPACITY', 'RADAR'],
     aim: { ad: 4, radar: 1, guns: 0.7, air: 1, tent: 4 }, moves: { swarm: 6, drone: 1, combo: 6 }, wave: [11, 22], focus: 0.75, maps: ['sea', 'island'] }),
-  'النمر': P({ says: 'مندفع وما يوقف', opens: [[ML, ML, RD, AD], [ML, ML, DP, AD]], build: [AD, DP, AD, RD], upgrades: ['LAUNCH_SPEED', 'MAG_MISSILE', 'MAG_DRONE', 'BATTERY_CAPACITY'],
+  'النمر': P({ rank: 8, says: 'مندفع وما يوقف', opens: [[ML, ML, RD, AD], [ML, ML, DP, AD]], build: [AD, DP, AD, RD], upgrades: ['LAUNCH_SPEED', 'MAG_MISSILE', 'MAG_DRONE', 'BATTERY_CAPACITY'],
     aim: { ad: 1, radar: 0, guns: 1, air: 1, tent: 7 }, moves: { missile: 5, combo: 3, double: 2, drone: 1 }, wave: [3, 40], tempo: 0.7, focus: 0.3, fakes: 0.05, reserve: 0.4, air: 90, mood: 'rage', maps: ['island', 'desert'] }),
-  'سهيل': P({ says: 'هادي ويقرا لعبك', opens: [[ML, DP, RD, AD], [RD, AD, ML, DP]], build: [AD, ML, DP, RD, AD], upgrades: ['RADAR', 'BATTERY_CAPACITY', 'MAG_MISSILE', 'LAUNCH_SPEED', 'MAG_DRONE', 'BATTERY_RELOAD'],
+  'سهيل': P({ rank: 7, says: 'هادي ويقرا لعبك', opens: [[ML, DP, RD, AD], [RD, AD, ML, DP]], build: [AD, ML, DP, RD, AD], upgrades: ['RADAR', 'BATTERY_CAPACITY', 'MAG_MISSILE', 'LAUNCH_SPEED', 'MAG_DRONE', 'BATTERY_RELOAD'],
     aim: { ad: 3, radar: 1, guns: 1, air: 1, tent: 4 }, reads: true, moves: { combo: 4, missile: 2, drone: 2, feint: 1 }, wave: [9, 18], slip: 0.03, maps: ['desert', 'snow'] }),
-  'البرق': P({ says: 'سريع وما تعرف وش يضرب', opens: [[ML, DP, RD, AD], [ML, DP, RD, AD], [ML, ML, DP, AD]], build: [ML, AD, DP, RD], upgrades: ['LAUNCH_SPEED', 'MAG_DRONE', 'MAG_MISSILE', 'RADAR'],
+  'البرق': P({ rank: 2, says: 'سريع وما تعرف وش يضرب', opens: [[ML, DP, RD, AD], [ML, DP, RD, AD], [ML, ML, DP, AD]], build: [ML, AD, DP, RD], upgrades: ['LAUNCH_SPEED', 'MAG_DRONE', 'MAG_MISSILE', 'RADAR'],
     aim: { ad: 2, radar: 2, guns: 2, air: 2, tent: 2 }, moves: { drone: 5, missile: 5, feint: 2 }, wave: [5, 14], tempo: 0.6, focus: 0.05, reserve: 0.5, slip: 0.12, mood: 'rage', maps: ['sea', 'city'] }),
-  'الدرع': P({ says: 'يتحصّن ثم يهجم في الآخر', opens: [[RD, AD, AD, ML], [RD, AD, AD, DP]], build: [ML, DP, RD, DP], upgrades: ['BATTERY_CAPACITY', 'RADAR', 'BATTERY_RELOAD', 'MAG_MISSILE', 'RADAR', 'MAG_DRONE'],
+  'الدرع': P({ rank: 3, says: 'يتحصّن ثم يهجم في الآخر', opens: [[RD, AD, AD, ML], [RD, AD, AD, DP]], manual: [[RD, AD, ML, DP], [RD, AD, ML, ML]], build: [ML, DP, RD, DP], upgrades: ['BATTERY_CAPACITY', 'RADAR', 'BATTERY_RELOAD', 'MAG_MISSILE', 'RADAR', 'MAG_DRONE'],
     aim: { ad: 3, radar: 1, guns: 1.5, air: 2, tent: 4 }, moves: { combo: 5, missile: 2, drone: 2 }, wave: [11, 20], late: true, tempo: 1, reserve: 1.3, mood: 'turtle', maps: ['snow', 'sea'] }),
-  'ظل الجبل': P({ says: 'مخادع يشغلك بمكان ويضرب بمكان', opens: [[ML, DP, RD, AD]], build: [AD, ML, DP, RD], upgrades: ['MAG_DRONE', 'RADAR', 'LAUNCH_SPEED', 'BATTERY_CAPACITY', 'MAG_MISSILE'],
+  'ظل الجبل': P({ rank: 4, says: 'مخادع يشغلك بمكان ويضرب بمكان', opens: [[ML, DP, RD, AD]], build: [AD, ML, DP, RD], upgrades: ['MAG_DRONE', 'RADAR', 'LAUNCH_SPEED', 'BATTERY_CAPACITY', 'MAG_MISSILE'],
     aim: { ad: 2, radar: 1, guns: 1, air: 1, tent: 4 }, moves: { feint: 8, combo: 2, drone: 1 }, wave: [12, 18], fakes: 1, focus: 0.25, maps: ['city', 'snow'] }),
-  'المدار': P({ says: 'يعميك أول ثم يضرب', opens: [[RD, ML, DP, AD], [RD, RD, ML, AD]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'RADAR', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED'],
+  'المدار': P({ rank: 6, says: 'يعميك أول ثم يضرب', opens: [[RD, ML, DP, AD], [RD, RD, ML, AD]], build: [AD, DP, ML, RD], upgrades: ['RADAR', 'RADAR', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'LAUNCH_SPEED'],
     aim: { ad: 1.5, radar: 9, guns: 0.5, air: 1, tent: 3 }, moves: { missile: 3, combo: 4, double: 1, drone: 1 }, wave: [11, 18], focus: 0.7, air: 20, maps: ['island', 'sea'] }),
 };
 
 const SKILL = { training: { trick: 0.3, slip: 3, know: 0.2, rest: 1.2 }, field: { trick: 1, slip: 1, know: 0.5, rest: 1 }, elite: { trick: 1.5, slip: 0.4, know: 0.75, rest: 0.6 } };
+// قوة الروبوت من رتبته: ملازم يخطي ويتأخر، وفريق أول نخبة كاملة، واللي بينهم درجة درجة
+const mix = (a, b, k) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : typeof a === 'number' ? a + (b - a) * k : a);
+const between = (set, x) => { const [a, b, k] = x < 0.5 ? [set.training, set.field, x * 2] : [set.field, set.elite, x * 2 - 1]; return Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])); };
+const powerOf = (rank) => 0.1 + 0.1 * rank;
 const TRICKS = ['combo', 'swarm', 'feint', 'double'];
 
 export class PersonaBot extends StrategicBotAI {
-  constructor(state, net, { persona, ...opts }) {
+  constructor(state, net, { persona, rank, ...opts }) {
+    const x = rank == null ? null : powerOf(rank);
+    if (x != null) opts.difficulty = x < 0.35 ? 'training' : x < 0.85 ? 'field' : 'elite';
     super(state, net, opts);
+    if (x != null) this.p = between(R.BOT, x);
     const c = this.who = PERSONAS[persona], j = () => this.rand(0.85, 1.18);
-    this.skill = SKILL[this.difficulty];
+    this.skill = x == null ? SKILL[this.difficulty] : between(SKILL, x);
     // نفس الطبع، بس كل جولة تفرق شوي
     this.tempo = c.tempo * j();
     this.p = { ...this.p, think: this.p.think.map((v) => v * this.tempo), reaction: this.p.reaction.map((v) => v * j()), fakeFortify: c.fakes, adapt: false };
     this.wave = [c.wave[0] * j() * this.skill.rest * (state.autoDefense ? 0.75 : 0.5), c.wave[1] * j()];
-    this.open = c.opens[Math.floor(this.rng() * c.opens.length)];
+    const opens = (!state.autoDefense && c.manual) || c.opens;
+    this.open = opens[Math.floor(this.rng() * opens.length)];
     this.on = false; this.turnAt = 6 + this.wave[0] * this.rand(0.1, 0.5);
     this.hurtAt = -99; this.pain = 0; this.mark = null; this.seenKinds = { MISSILE: 0, DRONE: 0, JET: 0 }; this.known = new Set();
   }
@@ -170,6 +180,7 @@ export function makeBot(state, net, difficulty, name, human) {
   if (!human) return makeOldBot(state, net, difficulty, name);
   const opts = { side: 'enemy', difficulty, seed: Math.floor(Math.random() * 1e9) };
   // كل الروبوتات لها شخصية، وتتغير كل جولة. بس التدريب يبقى هادي للاعب الجديد
+  const rank = PERSONAS[name]?.rank; // العشوائي بس يحدد الاسم، فالرتبة له. وضع البوت العادي قوته من مستواه
   if (!PERSONAS[name] && difficulty !== 'training') { const all = Object.keys(PERSONAS); name = all[Math.floor(Math.random() * all.length)]; }
-  return PERSONAS[name] ? new PersonaBot(state, net, { ...opts, persona: name }) : new StrategicBotAI(state, net, opts);
+  return PERSONAS[name] ? new PersonaBot(state, net, { ...opts, persona: name, rank }) : new StrategicBotAI(state, net, opts);
 }

@@ -1,6 +1,6 @@
 // اللعب العشوائي: ندوّر على لاعب حقيقي والأعلام تدور في مربعين، وإذا ما لقينا خلال مدة قصيرة يوقف على روبوت.
 import { flagPicture, cleanFlag } from './flag.js';
-import { rankName, insignia } from './ranks.js';
+import { RANKS, rankIndex, rankName, insignia } from './ranks.js';
 import { MapVote } from './vote.js';
 import { PERSONAS } from './personas.js';
 
@@ -22,6 +22,13 @@ const ROBOTS = [
   { name: 'ظل الجبل', bg: 'red', items: [L('black', 26, 20, 150, 100, 60, 150, 115, 205, 40, 285, 150)], win: 'ما شفتني إلا متأخر' },
   { name: 'المدار', bg: 'black', items: [L('yellow', 40, 150, 89, 151, 89), L('blue', 9, 45, 120, 60, 60, 150, 25, 240, 60, 255, 120), L('blue', 9, 45, 120, 150, 155, 255, 120)], win: 'قمري كان فوقك طول الوقت' },
 ].map((r) => ({ ...r, color: r.bg, flag: cleanFlag(r), robot: true }));
+// كل روبوت له رتبة، ويطلع لك اللي قريب من رتبتك: نفسها أكثر شي، وأبعد شي ثلاث رتب
+const NEAR = [5, 4, 2, 0.7];
+export function pickRobot(points, last, rnd = Math.random) {
+  const mine = rankIndex(points), list = ROBOTS.filter((r) => r.name !== last).map((r) => [NEAR[Math.abs(PERSONAS[r.name].rank - mine)] || 0, r]);
+  let n = rnd() * list.reduce((s, [w]) => s + w, 0);
+  return (list.find(([w]) => (n -= w) < 0) || list[0])[1];
+}
 
 export class Matchmaker {
   // game: { open(room, host), drop(), startOnline(map), startRobot(robot, cfg, map), send(vote), me() , cancel(), tick(), chime() }
@@ -94,8 +101,10 @@ export class Matchmaker {
   }
 
   async robot(turn) {
-    const pool = ROBOTS.filter((r) => r.name !== this.lastRobot);
-    const r = pool[Math.floor(Math.random() * pool.length)];
+    // الروبوت القديم ما له رتب، كله نخبة
+    const ranked = this.account.switches?.mind === true, pool = ROBOTS.filter((r) => r.name !== this.lastRobot);
+    let r = ranked ? pickRobot(this.game.me().points || 0, this.lastRobot) : pool[Math.floor(Math.random() * pool.length)];
+    if (ranked) r = { ...r, rank: PERSONAS[r.name].rank };
     this.lastRobot = r.name;
     if (!await this.reveal(turn, r)) return;
     const map = await this.vote.run('robot', PERSONAS[r.name]);
@@ -154,6 +163,6 @@ export class Matchmaker {
 
   label(side, who) {
     $(`${side}-name`).textContent = who.name;
-    $(`${side}-rank`).replaceChildren(...(who.robot ? ['روبوت'] : who.points == null ? [] : [insignia(who.points), rankName(who.points)]));
+    $(`${side}-rank`).replaceChildren(...(who.robot ? (who.rank == null ? ['روبوت'] : [insignia(RANKS[who.rank].at), RANKS[who.rank].name, ' · ', 'روبوت']) : who.points == null ? [] : [insignia(who.points), rankName(who.points)]));
   }
 }
