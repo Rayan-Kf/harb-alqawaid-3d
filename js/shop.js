@@ -110,7 +110,7 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
   async submit() {
     const id = this.chosen; if (this.busy) return;
     if (mode.live) { mode.wear({ ...this.worn, [this.kind]: id }); this.pick = null; this.act.wore(); this.act.audio.buildDone(); this.render(); this.celebrate(id); return; } // استعارة، والحساب ما ينلمس
-    if (!this.me) { this.act.go('account'); return; }
+    if (!this.me) { this.act.join(); return; }
     if (!this.owns(id) && !this.sure) { this.sure = true; this.render(); return; }
     this.busy = true; this.sure = false; this.render();
     const buy = !this.owns(id), r = await (buy ? this.account.buy(id) : this.account.equip(id));

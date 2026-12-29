@@ -85,6 +85,7 @@ export class Guide {
     if (this.tipped || $('guide-tip')) return; const L = this.h.act.look(), me = this.h.account.me, seen = (k) => store.get(`7rb.tip-${k}`), plain = !L.flag.items.length;
     const mine = (me?.items || []).length, cheap = Math.min(...ITEMS.filter((i) => i.price > 0 && !i.old).map((i) => i.price));
     const list = [
+      ['pin', me && me.pin === false, 'حط رقم سري لحسابك', 'تدخل فيه من أي جهاز، وما يضيع حسابك', 'حطه الحين', 'account'],
       ['flag', plain && store.get('7rb.sawflag') === 'on', 'عجبك علم خصمك؟', 'ارسم علمك وخله يرفرف على قاعدتك', 'صمم علمك', 'flag'],
       ['shop', isLive('store') && me && !mine && me.coins >= cheap, 'عملاتك تكفي لأول قطعة', 'غيّر شكل قاعدتك، ويشوفها خصمك', 'المتجر', 'base'],
       ['win', me?.wins > 0 && !L.win, 'فزت؟ خل خصمك يتذكرك', 'اكتب رسالة تطلع له إذا خسر منك', 'اكتبها', 'win'],
