@@ -640,3 +640,78 @@ language sql stable security definer set search_path = '' as $$
     'top', coalesce((select jsonb_agg(o order by place) from j where place <= 100), '[]'::jsonb),
     'mine', (select o from j where mine), 'above', (select o from j where above));
 $$;
+
+-- حماية الفوز المزوّر: السيرفر يسجّل بداية كل جولة، والنتيجة ما تنحسب إلا لجولة بدأت فعلاً، ومرة وحدة.
+-- ضد لاعب: لازم خصمه بعد يكون بدأ نفس الجولة. واللي يتكرر معه «أنا اللي فزت» ضد كلام خصومه ما ينحسب له فوز إلا إذا خصمه قال إنه خسر.
+insert into app.switches (name, live) values ('guard', false); -- مقفلة لين يشغّلها الأدمن
+create table app.rounds (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references app.players(id) on delete cascade,
+  mode text not null, room text, at timestamptz not null default now(),
+  ended timestamptz, outcome text, foe uuid, paid boolean not null default false, clash boolean not null default false
+);
+alter table app.rounds enable row level security;
+revoke all on app.rounds from public, anon, authenticated;
+create index rounds_player on app.rounds (player_id, at desc);
+create index rounds_room on app.rounds (room, at desc) where room is not null;
+
+create function public.game_round(p_key text, p_mode text, p_room text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.me(p_key); r uuid;
+begin
+  if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  if p_mode is null or p_mode not in ('human', 'elite', 'field', 'robot') then return jsonb_build_object('error', 'bad_mode'); end if;
+  if p_mode = 'human' and coalesce(char_length(p_room), 0) not between 4 and 60 then return jsonb_build_object('error', 'bad_room'); end if;
+  perform 1 from app.players where id = me for update;
+  delete from app.rounds where player_id = me and at < now() - interval '8 days';
+  update app.rounds set ended = now(), outcome = 'left' where player_id = me and ended is null; -- جولة وحدة مفتوحة لكل لاعب
+  insert into app.rounds (player_id, mode, room) values (me, p_mode, case when p_mode = 'human' then p_room end) returning id into r;
+  return jsonb_build_object('round', r);
+end $$;
+revoke all on function public.game_round(text, text, text) from public, authenticated;
+grant execute on function public.game_round(text, text, text) to anon;
+
+-- ترجع null إذا الجولة سليمة، أو سبب إنها ما تنحسب
+create function app.check_round(me uuid, p_mode text, p_outcome text, p_round text) returns text
+language plpgsql set search_path = '' as $$
+declare r app.rounds%rowtype; f app.rounds%rowtype; bad int; why text;
+begin
+  if p_round is null or p_round !~ '^[0-9a-f-]{36}$' then return 'no_round'; end if;
+  select * into r from app.rounds where id = p_round::uuid and player_id = me;
+  if not found or r.ended is not null or r.mode <> p_mode then return 'no_round'; end if;
+  if r.room is not null then
+    perform pg_advisory_xact_lock(7204, hashtext(r.room));
+    select * into f from app.rounds x where x.room = r.room and x.player_id <> me and abs(extract(epoch from x.at - r.at)) <= 90 order by abs(extract(epoch from x.at - r.at)) limit 1;
+  end if;
+  if r.at > now() - (case when p_outcome <> 'win' then interval '30 seconds' when r.room is null then interval '15 seconds' else interval '5 seconds' end) then why := 'too_fast';
+  elsif r.at < now() - interval '40 minutes' then why := 'too_old';
+  elsif r.room is not null and f.id is null then why := 'no_foe';
+  elsif r.room is null and (select count(*) from app.rounds where player_id = me and paid and room is null and ended > now() - interval '24 hours') >= 60 then why := 'day_limit';
+  elsif r.room is not null and (select count(*) from app.rounds where player_id = me and paid and foe = f.player_id and ended > now() - interval '24 hours') >= 60 then why := 'day_limit';
+  elsif p_outcome = 'win' and r.room is not null then
+    if f.outcome = 'win' then update app.rounds set clash = true where id in (r.id, f.id); end if;
+    -- خلاف مع خصمين مختلفين أو أكثر في الأسبوع: نستنى كلام خصمه
+    select count(distinct foe) into bad from app.rounds where player_id = me and clash and foe is distinct from f.player_id and ended > now() - interval '7 days';
+    if bad >= 2 and f.outcome is distinct from 'loss' and f.outcome is distinct from 'left' then why := 'clash'; end if;
+  end if;
+  update app.rounds set ended = now(), outcome = p_outcome, foe = f.player_id, paid = why is null where id = r.id;
+  return why;
+end $$;
+revoke all on function app.check_round(uuid, text, text, text) from public, anon, authenticated;
+
+do $$
+declare d text := pg_get_functiondef('public.game_result(text,text,text,int,jsonb)'::regprocedure); was text;
+begin
+  was := 'run int; prize int := 0;'; if position(was in d) = 0 then raise exception 'result 1'; end if;
+  d := replace(d, was, was || ' why text;');
+  was := '  if gain > 0 then
+    cash := gain * 10;'; if position(was in d) = 0 then raise exception 'result 2'; end if;
+  d := replace(d, was, '  -- نفحص الجولة دايم، بس ما نمنع النقاط إلا والحماية شغالة
+  if p_mode in (''human'', ''elite'', ''field'', ''robot'') then
+    why := app.check_round(p.id, p_mode, p_outcome, p_stats ->> ''round'');
+    if why is not null and coalesce((app.live() ->> ''guard'')::boolean, false) then gain := 0; else why := null; end if;
+  end if;
+' || was);
+  was := '''prize'', prize);'; if position(was in d) = 0 then raise exception 'result 3'; end if;
+  execute replace(d, was, '''prize'', prize, ''why'', why);');
+end $$;
