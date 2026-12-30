@@ -1,4 +1,5 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
+import { duelText } from './duel.js';
 import { errorText } from './account.js';
 import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
@@ -289,7 +290,8 @@ export class Home {
     const friends = [...A.friends].sort((a, b) => RANK[a.status] - RANK[b.status]);
     section(list, A.requests.length ? 'أصدقائي' : '', friends.map((f) => {
       if (this.editing) return this.row(f, STATUS[f.status], this.button(f.id, 'حذف', () => A.removeFriend(f.id), 'danger'));
-      return this.row(f, `${STATUS[f.status]}، ${rankName(f.points)}`, ...(f.status === 'home' || f.status === 'room' ? [this.inviteButton(f)] : []));
+      const li = this.row(f, `${STATUS[f.status]}، ${rankName(f.points)}`, ...(f.status === 'home' || f.status === 'room' ? [this.inviteButton(f)] : [])), d = duelText(f);
+      if (d) li.children[1].append(el('span', 'duel', d)); return li;
     }));
     if (friends.length) {
       const b = el('button', 'link', this.editing ? 'تم' : 'حذف صديق');

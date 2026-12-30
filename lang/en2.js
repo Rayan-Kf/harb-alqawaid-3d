@@ -19,4 +19,5 @@ export const MORE = {
   "الرمز من 4 إلى 8 خانات، أرقام وحروف إنجليزية بس": "Use 4 to 8 English letters or numbers", "هالرمز سهل ينحزر. اختر غيره": "That passcode is easy to guess. Pick another", "الاسم أو الرمز السري غلط": "Wrong name or passcode", "محاولات كثيرة غلط. انتظر ربع ساعة وجرّب": "Too many wrong tries. Wait 15 minutes and try again",
   "متأكد؟ ترجع باسمك ورمزك السري": "Sure? You return with your name and passcode", "حط رمز سري لحسابك": "Set a passcode for your account", "تدخل فيه من أي جهاز، وما يضيع حسابك": "Sign in on any device and never lose it", "حطه الحين": "Set it now",
   "تأكد إن حسابك له رمز سري من «الإعدادات»، وادخل فيه أول ما تفتح الأيقونة الجديدة.": "Make sure your account has a passcode in Settings, then sign in with it when you open the new icon.",
+  "فزت عليه {}، وفاز عليك {}": "You won {}, they won {}", "سجلكم": "Head to head",
 };
