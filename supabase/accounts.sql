@@ -715,3 +715,83 @@ begin
   was := '''prize'', prize);'; if position(was in d) = 0 then raise exception 'result 3'; end if;
   execute replace(d, was, '''prize'', prize, ''why'', why);');
 end $$;
+
+-- بطولة الأركان: خمسة قادة روبوت بالترتيب. خسارة وحدة تطلّعك وترجع من البداية بعد 3 أيام، والعملات اللي جمعتها لك.
+-- السيرفر هو اللي يعرف مستواك ويعطي الجوائز، ومقفلة لين يشغّلها الأدمن. الأدمن يقدر يجربها وهي مقفلة.
+insert into app.switches (name, live) values ('cup', false);
+alter table app.players add column rukn int not null default 0; -- كم مرة فاز بالبطولة. واحد أو أكثر: لقب ركن
+create table app.cups (
+  player_id uuid primary key references app.players(id) on delete cascade,
+  level int not null default 0,          -- كم قائد هزم في هالمحاولة
+  best int not null default 0,
+  run_at timestamptz,                    -- متى بدأت المحاولة
+  back_at timestamptz,                   -- متى يقدر يرجع بعد الخسارة أو الفوز باللقب
+  round uuid, round_at timestamptz,      -- المواجهة الشغالة
+  slipped boolean not null default false -- طلع من نص مواجهة مرة، والثانية خسارة
+);
+alter table app.cups enable row level security;
+revoke all on app.cups from public, anon, authenticated;
+
+create function app.cup_state(me uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('level', coalesce(c.level, 0), 'best', coalesce(c.best, 0), 'rukn', p.rukn, 'slipped', coalesce(c.slipped, false),
+    'wait', greatest(0, ceil(extract(epoch from c.back_at - now())))::int)
+  from app.players p left join app.cups c on c.player_id = p.id where p.id = me;
+$$;
+revoke all on function app.cup_state(uuid) from public, anon, authenticated;
+
+create function public.game_cup(p_key text, p_do text default 'state', p_round text default null, p_outcome text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p app.players%rowtype; c app.cups%rowtype; r uuid; prize int; was int;
+begin
+  select * into p from app.players where id = app.me(p_key) for update;
+  if not found then return jsonb_build_object('error', 'no_account'); end if;
+  if p_do = 'state' then return app.cup_state(p.id); end if;
+  insert into app.cups (player_id) values (p.id) on conflict do nothing;
+  select * into c from app.cups where player_id = p.id for update;
+  if p_do = 'start' then
+    if not coalesce((app.live() ->> 'cup')::boolean, false) and not p.admin then return jsonb_build_object('error', 'closed'); end if;
+    if c.back_at > now() then return jsonb_build_object('error', 'cup_wait') || app.cup_state(p.id); end if;
+    if c.round is not null then
+      if c.slipped then
+        update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + interval '3 days' where player_id = p.id;
+        return jsonb_build_object('error', 'cup_left') || app.cup_state(p.id);
+      end if;
+      update app.cups set slipped = true where player_id = p.id;
+    end if;
+    r := gen_random_uuid();
+    update app.cups set round = r, round_at = now(), back_at = null, run_at = case when level = 0 or run_at is null then now() else run_at end where player_id = p.id;
+    return app.cup_state(p.id) || jsonb_build_object('round', r);
+  end if;
+  if p_do is distinct from 'end' or c.round is null or c.round::text is distinct from p_round then return jsonb_build_object('error', 'no_round') || app.cup_state(p.id); end if;
+  if p_outcome = 'draw' then
+    update app.cups set round = null, round_at = null where player_id = p.id;
+    return app.cup_state(p.id) || jsonb_build_object('was', c.level, 'prize', 0);
+  elsif p_outcome = 'loss' then
+    update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + interval '3 days' where player_id = p.id;
+    return app.cup_state(p.id) || jsonb_build_object('was', c.level, 'prize', 0);
+  elsif p_outcome is distinct from 'win' then return jsonb_build_object('error', 'no_round'); end if;
+  -- فوز أسرع من المعقول ما ينحسب
+  if c.round_at > now() - interval '30 seconds' or c.round_at < now() - interval '60 minutes' or (c.level = 4 and c.run_at > now() - interval '5 minutes') then
+    return jsonb_build_object('error', 'too_fast') || app.cup_state(p.id);
+  end if;
+  was := c.level; prize := (array[500, 1000, 2000, 3000, 17000])[was + 1];
+  update app.players set coins = coins + prize, points = points + case when was = 4 then 700 else 0 end, rukn = rukn + case when was = 4 then 1 else 0 end where id = p.id;
+  update app.cups set level = case when was = 4 then 0 else was + 1 end, best = greatest(best, was + 1), round = null, round_at = null, slipped = false,
+    run_at = case when was = 4 then null else run_at end, back_at = case when was = 4 then now() + interval '3 days' end where player_id = p.id;
+  return app.cup_state(p.id) || jsonb_build_object('was', was, 'prize', prize, 'champion', was = 4);
+end $$;
+revoke all on function public.game_cup(text, text, text, text) from public, authenticated;
+grant execute on function public.game_cup(text, text, text, text) to anon;
+
+-- لقب ركن يوصل مع حسابي ومع الترتيب
+do $$
+declare d text; f regprocedure; was text := '''streak'', p.streak,';
+begin
+  foreach f in array array['app.purse(app.players)', 'public.game_sync(text,text)']::regprocedure[] loop
+    d := pg_get_functiondef(f); if position(was in d) = 0 then raise exception 'rukn %', f; end if;
+    execute replace(d, was, was || ' ''rukn'', p.rukn,');
+  end loop;
+  d := pg_get_functiondef('public.game_top(text)'::regprocedure);
+  if position('p.streak, p.items,' in d) = 0 or position('''streak'', r.streak,' in d) = 0 then raise exception 'rukn top'; end if;
+  execute replace(replace(d, 'p.streak, p.items,', 'p.streak, p.rukn, p.items,'), '''streak'', r.streak,', '''streak'', r.streak, ''rukn'', r.rukn,');
+end $$;

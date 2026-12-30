@@ -16,6 +16,9 @@ export function marks(p) {
   return out;
 }
 
+// بطل بطولة الأركان: «عميد» تصير «عميد ركن»
+export const ruknTag = (p) => (p?.rukn > 0 ? [el('u', 'rk', 'ركن')] : []);
+
 // ---------- المجموعات ----------
 const TITLES = { jet: 'سيد الجو', tent: 'سيد الخيام', wall: 'سيد الأسوار', ad: 'درع السماء', ml: 'سيد الصواريخ', dp: 'سيد المسيّرات', rd: 'عين الصقر', air: 'سيد المطارات', mark: 'سيد المرافق', floor: 'سيد الساحة', paint: 'سيد التمويه' };
 const have = (kind, items) => { const all = ITEMS.filter((i) => i.kind === kind && !i.old); return [all.filter((i) => !i.price || items.includes(i.id)).length, all.length]; };
