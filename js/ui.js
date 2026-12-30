@@ -763,7 +763,7 @@ export class SetupScreen {
 
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
-    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points), base: cleanLook(m.base) };
+    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points), rukn: m.rukn > 0 ? 1 : 0, base: cleanLook(m.base) };
     this.online.colorsChanged();
     this.render();
   }
