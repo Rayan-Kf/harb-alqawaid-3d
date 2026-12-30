@@ -716,7 +716,7 @@ begin
   execute replace(d, was, '''prize'', prize, ''why'', why);');
 end $$;
 
--- بطولة الأركان: خمسة قادة روبوت بالترتيب. خسارة وحدة تطلّعك وترجع من البداية بعد 3 أيام، والعملات اللي جمعتها لك.
+-- بطولة الأركان: سبعة قادة روبوت بالترتيب. خسارة وحدة تطلّعك وترجع من البداية بعد 3 أيام، والعملات اللي جمعتها لك.
 -- السيرفر هو اللي يعرف مستواك ويعطي الجوائز، ومقفلة لين يشغّلها الأدمن. الأدمن يقدر يجربها وهي مقفلة.
 insert into app.switches (name, live) values ('cup', false);
 alter table app.players add column rukn int not null default 0; -- كم مرة فاز بالبطولة. واحد أو أكثر: لقب ركن
@@ -771,14 +771,14 @@ begin
     return app.cup_state(p.id) || jsonb_build_object('was', c.level, 'prize', 0);
   elsif p_outcome is distinct from 'win' then return jsonb_build_object('error', 'no_round'); end if;
   -- فوز أسرع من المعقول ما ينحسب
-  if c.round_at > now() - interval '30 seconds' or c.round_at < now() - interval '60 minutes' or (c.level = 4 and c.run_at > now() - interval '5 minutes') then
+  if c.round_at > now() - interval '30 seconds' or c.round_at < now() - interval '60 minutes' or (c.level = 6 and c.run_at > now() - interval '5 minutes') then
     return jsonb_build_object('error', 'too_fast') || app.cup_state(p.id);
   end if;
-  was := c.level; prize := (array[500, 1000, 2000, 3000, 17000])[was + 1];
-  update app.players set coins = coins + prize, points = points + case when was = 4 then 700 else 0 end, rukn = rukn + case when was = 4 then 1 else 0 end where id = p.id;
-  update app.cups set level = case when was = 4 then 0 else was + 1 end, best = greatest(best, was + 1), round = null, round_at = null, slipped = false,
-    run_at = case when was = 4 then null else run_at end, back_at = case when was = 4 then now() + interval '3 days' end where player_id = p.id;
-  return app.cup_state(p.id) || jsonb_build_object('was', was, 'prize', prize, 'champion', was = 4);
+  was := c.level; prize := (array[500, 750, 1000, 1500, 2000, 3000, 17000])[was + 1];
+  update app.players set coins = coins + prize, points = points + case when was = 6 then 700 else 0 end, rukn = rukn + case when was = 6 then 1 else 0 end where id = p.id;
+  update app.cups set level = case when was = 6 then 0 else was + 1 end, best = greatest(best, was + 1), round = null, round_at = null, slipped = false,
+    run_at = case when was = 6 then null else run_at end, back_at = case when was = 6 then now() + interval '3 days' end where player_id = p.id;
+  return app.cup_state(p.id) || jsonb_build_object('was', was, 'prize', prize, 'champion', was = 6);
 end $$;
 revoke all on function public.game_cup(text, text, text, text) from public, authenticated;
 grant execute on function public.game_cup(text, text, text, text) to anon;

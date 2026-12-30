@@ -1,9 +1,9 @@
-// بطولة الأركان: خمسة قادة روبوت، من نقيب إلى فريق أول. خسارة وحدة تطلّعك، واللي يهزمهم كلهم ياخذ لقب «ركن».
+// بطولة الأركان: سبعة قادة روبوت، من نقيب إلى فريق أول. خسارة وحدة تطلّعك، واللي يهزمهم كلهم ياخذ لقب «ركن».
 // السيرفر يعرف مستواك ويعطي الجوائز (game_cup)، وهنا الصفحة والمواجهة وشاشات النهاية.
 import { officer } from './officer.js';
 import { RANKS, rankIndex, rankName, epaulette } from './ranks.js';
 import { ROBOTS } from './match.js';
-import { PERSONAS } from './personas.js';
+import { PERSONAS, CHIEF } from './personas.js';
 import { cupMine } from './admin.js';
 import { ruknTag } from './hooks.js';
 import { store } from './ui.js';
@@ -14,14 +14,17 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 const btn = (cls, text, run) => { const b = el('button', cls, text); b.onclick = run; return b; };
 const num = (n) => n.toLocaleString('en-US');
 
-// rank: رتبته اللي تطلع. power: قوته في التفكير، وكلهم فوق المتوسط. dare: وش يقول لك في الرئيسية
+// rank: رتبته اللي تطلع. dare: وش يقول لك في الرئيسية. وخطته وقوته في CHIEF (personas.js)
 export const CHIEFS = [
-  { name: 'البرق', rank: 2, power: 6, prize: 500, says: 'سريع وما تعرف وش يضرب', dare: 'تلحق علي؟', me: 'أنا البرق. أضرب من كل مكان وما أعطيك وقت.' },
-  { name: 'ظل الجبل', rank: 4, power: 6.8, prize: 1000, says: 'يشغلك بمكان ويضرب بمكان', dare: 'وين بضربك؟', me: 'أنا ظل الجبل. تصد هنا، وأنا أضربك هناك.' },
-  { name: 'المدار', rank: 6, power: 7.6, prize: 2000, says: 'يعميك أول ثم يضرب', dare: 'تقدر علي؟', me: 'أنا المدار. أعميك أول، وبعدها أضرب.' },
-  { name: 'النمر', rank: 8, power: 8.3, prize: 3000, says: 'مندفع وما يوقف', dare: 'لا تطوّل علي', me: 'أنا النمر. ما أوقف لين تطيح خيمتك.' },
-  { name: 'رعد', rank: 9, power: 9, prize: 17000, says: 'صواريخ ورا صواريخ', dare: 'وصلت لآخر واحد', me: 'أنا رعد. اهزمني وخذ لقب ركن.' },
+  { name: 'البرق', rank: 2, prize: 500, says: 'سريع وما تعرف وش يضرب', dare: 'تلحق علي؟', me: 'أنا البرق. أضرب من كل مكان وما أعطيك وقت.' },
+  { name: 'ظل الجبل', rank: 3, prize: 750, says: 'يشغلك بمكان ويضرب بمكان', dare: 'وين بضربك؟', me: 'أنا ظل الجبل. تصد هنا، وأنا أضربك هناك.' },
+  { name: 'الدرع', rank: 4, prize: 1000, says: 'دفاعه صعب ينكسر', dare: 'تقدر تكسرني؟', me: 'أنا الدرع. اضرب مثل ما تبي، وبعدها دوري.' },
+  { name: 'المدار', rank: 5, prize: 1500, says: 'يعميك أول ثم يضرب', dare: 'تقدر علي؟', me: 'أنا المدار. أعميك أول، وبعدها أضرب.' },
+  { name: 'صقر الصحراء', rank: 6, prize: 2000, says: 'يعشق الطائرة', dare: 'ارفع راسك فوق', me: 'أنا صقر الصحراء. طيارتي تعرف طريق خيمتك.' },
+  { name: 'النمر', rank: 8, prize: 3000, says: 'مندفع وما يوقف', dare: 'لا تطوّل علي', me: 'أنا النمر. ما أوقف لين تطيح خيمتك.' },
+  { name: 'رعد', rank: 9, prize: 17000, says: 'صواريخ ورا صواريخ', dare: 'وصلت لآخر واحد', me: 'أنا رعد. اهزمني وخذ لقب ركن.' },
 ];
+const LAST = CHIEFS.length - 1;
 const coin = () => { const s = el('span'); s.innerHTML = '<svg class="coin gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="8.500"/><path d="m12 6.500 1.700 3.500 3.800.5-2.800 2.700.7 3.800-3.400-1.800-3.400 1.800.7-3.800-2.800-2.700 3.800-.5z"/></svg>'; return s.firstChild; };
 const CUP = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v2h3v3c0 2.800-1.900 4.700-4.300 5A5.500 5.500 0 0 1 13 15.900V18h3.500v3h-9v-3H11v-2.100A5.500 5.500 0 0 1 7.300 13C4.900 12.700 3 10.800 3 8V5h3zM5 7v1c0 1.300.6 2.300 1.500 2.800A10 10 0 0 1 6 7zm14 0h-1c0 1.500-.2 2.800-.5 3.800C18.400 10.300 19 9.300 19 8z"/></svg>';
 
@@ -74,11 +77,11 @@ export class Cup {
 
   drawPage(back) {
     const lv = back ? -1 : this.state?.level || 0, slip = this.state?.slipped && !back;
-    const head = el('div', 'cup-head', el('div', '', el('h2', '', 'بطولة الأركان'), el('p', '', 'خمسة قادة روبوت، كل واحد أصعب من اللي قبله. خسارة وحدة تطلّعك، وترجع من البداية بعد 3 أيام.')),
+    const head = el('div', 'cup-head', el('div', '', el('h2', '', 'بطولة الأركان'), el('p', '', 'سبعة قادة روبوت، كل واحد أصعب من اللي قبله. خسارة وحدة تطلّعك، وترجع من البداية بعد 3 أيام.')),
       back ? el('div', 'cup-back', el('b', '', 'ترجع لها بعد'), clock(back)) : el('div', 'cup-go', btn('cup-btn', `واجه ${this.chief.name}`, () => this.enter()), el('small', '', slip ? 'انتبه: طلعت من نص مواجهة، والمرة الثانية خسارة' : 'تقدمك محفوظ، كمّل متى ما تبي')));
     this.error = el('p', 'error'); this.error.setAttribute('role', 'alert');
     const stairs = el('ol', 'stairs'); CHIEFS.forEach((c, i) => {
-      const cls = i < lv ? 'done' : i === lv ? 'now' : 'lock', li = el('li', `step ${cls}`, officer(c.name, c.rank), el('span', 'tag', i < lv ? 'هزمته' : i === lv ? 'دورك الحين' : 'مقفول'), el('small', '', RANKS[c.rank].name), el('b', '', c.name), el('p', '', c.says), el('span', 'coins', coin(), el('span', '', i === 4 ? `${num(c.prize)} + 700 نقطة` : num(c.prize))));
+      const cls = i < lv ? 'done' : i === lv ? 'now' : 'lock', li = el('li', `step ${cls}`, officer(c.name, c.rank), el('span', 'tag', i < lv ? 'هزمته' : i === lv ? 'دورك الحين' : 'مقفول'), el('small', '', RANKS[c.rank].name), el('b', '', c.name), el('p', '', c.says), el('span', 'coins', coin(), el('span', '', i === LAST ? `${num(c.prize)} + 700 نقطة` : num(c.prize))));
       li.style.setProperty('--i', i); stairs.append(li); });
     this.page.replaceChildren(head, this.error, stairs);
   }
@@ -102,14 +105,14 @@ export class Cup {
     U.hide(); $('hud').classList.add('hidden');
     const mine = el('div', 'half mine', officer(me.face, rankIndex(me.points || 0), { look: -0.8 * side, rukn: me.rukn > 0 }), el('div', 'plate', el('b', '', U.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag(me)))); mine.querySelector('b').dataset.name = '';
     const foe = el('div', 'half foe', officer(c.name, c.rank, { look: 0.8 * side }), el('div', 'plate', el('b', '', c.name), el('span', '', RANKS[c.rank].name, el('i', 'bot', 'روبوت'))));
-    const box = this.screen('cup-vs', el('h2', '', `بطولة الأركان، المستوى ${CHIEFS.indexOf(c) + 1} من 5`), el('div', 'halves', mine, foe), el('strong', '', 'VS'), el('div', 'fact him', el('b', '', 'طبعه'), c.says), el('div', 'fact same', el('b', '', 'نفس اللي عندك'), 'نفس الذخيرة والوقت، وما يشوف من قاعدتك إلا اللي تشوفه أنت من قاعدته.'));
+    const box = this.screen('cup-vs', el('h2', '', `بطولة الأركان، المستوى ${CHIEFS.indexOf(c) + 1} من ${CHIEFS.length}`), el('div', 'halves', mine, foe), el('strong', '', 'VS'), el('div', 'fact him', el('b', '', 'طبعه'), c.says), el('div', 'fact same', el('b', '', 'نفس اللي عندك'), 'نفس الذخيرة والوقت، وما يشوف من قاعدتك إلا اللي تشوفه أنت من قاعدته.'));
     const [r] = await Promise.all([A.call('cup', { p_do: 'start' }), wait(3600)]); this.take(r);
     if (!r.round) { box.remove(); g.goHome(); this.home.go('cup'); this.draw(true); if (this.error) this.error.textContent = r.error === 'cup_left' ? 'طلعت من نص المواجهة مرتين، فانحسبت خسارة.' : r.error === 'closed' ? 'البطولة مقفلة الحين' : r.error === 'cup_wait' ? '' : 'ما وصلنا للسيرفر. تأكد من النت وجرّب مرة ثانية'; return; }
     this.round = r.round; this.level = r.level; this.on = true;
     g.leaveRoom(); g.newMatch(); g.randomCfg = cfg; U.setRoom({ state: 'idle' }); U.random = true; g.voted = PERSONAS[c.name].maps[0];
     // تفكير إنسان دايم، وبقوة مستواه في البطولة مو رتبته في العشوائي
-    const P = PERSONAS[c.name], was = P.rank, sw = A.switches; P.rank = c.power; A.switches = { ...sw, mind: true };
-    try { g.beginRobot({ ...ROBOTS.find((x) => x.name === c.name), rank: c.rank }, cfg); } finally { P.rank = was; A.switches = sw; }
+    const P = PERSONAS[c.name], was = P.rank, sw = A.switches; P.chief = CHIEF[c.name]; P.rank = P.chief.power; A.switches = { ...sw, mind: true };
+    try { g.beginRobot({ ...ROBOTS.find((x) => x.name === c.name), rank: c.rank }, cfg); } finally { P.rank = was; delete P.chief; A.switches = sw; }
     box.classList.add('out'); setTimeout(() => box.remove(), 400);
   }
 
@@ -133,15 +136,15 @@ export class Cup {
       if (r.error) { text.append(el('h2', '', 'ما انحسبت المواجهة'), el('p', '', 'فيه شي ما ضبط مع السيرفر. مستواك مثل ما هو، وعيد المواجهة.'), row); row.append(btn('cup-btn', 'رجوع للبطولة', ladder)); put('lose', officer(c.name, c.rank, { box: BOX })); return; }
       const prize = el('div', 'prize', coin(), el('bdi', '', `+${num(r.prize)}`));
       if (r.champion) {
-        text.append(el('h2', 'gold', 'بطل الأركان'), el('p', '', 'هزمت القادة الخمسة بدون ولا خسارة.'), el('div', 'now-rank', epaulette(rank), el('div', '', el('b', '', me.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag({ rukn: 1 })))), el('p', '', 'اللقب يبقى لك، ويطلع جنب رتبتك عند خصمك وفي ترتيب اللاعبين.'), prize, row);
+        text.append(el('h2', 'gold', 'بطل الأركان'), el('p', '', 'هزمت القادة السبعة بدون ولا خسارة.'), el('div', 'now-rank', epaulette(rank), el('div', '', el('b', '', me.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag({ rukn: 1 })))), el('p', '', 'اللقب يبقى لك، ويطلع جنب رتبتك عند خصمك وفي ترتيب اللاعبين.'), prize, row);
         text.querySelector('.now-rank b').dataset.name = ''; prize.append(el('small', '', 'و 700 نقطة')); row.append(btn('cup-btn', 'الرئيسية', () => this.back())); put('champ', officer(me.face, rank, { salute: true, smile: 1, rukn: true, box: BOX }));
       } else if (r.outcome === 'win') {
-        const n = 4 - level; text.append(el('h2', '', `هزمت ${c.name}`), el('p', '', `وقف لك التحية. باقي بينك وبين اللقب ${n === 1 ? 'قائد واحد' : n === 2 ? 'قائدين' : `${n} قادة`}.`), prize, pips(level + 1, level + 1), row);
+        const n = LAST - level; text.append(el('h2', '', `هزمت ${c.name}`), el('p', '', `وقف لك التحية. باقي بينك وبين اللقب ${n === 1 ? 'قائد واحد' : n === 2 ? 'قائدين' : `${n} قادة`}.`), prize, pips(level + 1, level + 1), row);
         row.append(btn('cup-btn', `واجه ${CHIEFS[level + 1].name}`, () => { this.back(); this.enter(); }), btn('cup-ghost', 'أكمّل بعدين', ladder)); put('win', officer(c.name, c.rank, { salute: true, look: 0.4, box: BOX }));
       } else if (r.outcome === 'draw') {
         text.append(el('h2', '', `تعادلت مع ${c.name}`), el('p', '', 'ما خسرت وما فزت. مستواك مثل ما هو، وعيد المواجهة.'), pips(level, level), row); row.append(btn('cup-btn', 'عيد المواجهة', () => { this.back(); this.enter(); }), btn('cup-ghost', 'أكمّل بعدين', ladder)); put('win', officer(c.name, c.rank, { box: BOX }));
       } else {
-        const got = CHIEFS.slice(0, level).reduce((s, x) => s + x.prize, 0); text.append(el('h2', '', `${c.name} طلّعك من البطولة`), el('p', '', `وصلت للمستوى ${level + 1} من 5.${got ? ` والعملات اللي جمعتها لك: ${num(got)}.` : ''}`), pips(level, level, true), el('p', '', 'ترجع تبدأ من النقيب بعد'), clock(r.wait), row);
+        const got = CHIEFS.slice(0, level).reduce((s, x) => s + x.prize, 0); text.append(el('h2', '', `${c.name} طلّعك من البطولة`), el('p', '', `وصلت للمستوى ${level + 1} من ${CHIEFS.length}.${got ? ` والعملات اللي جمعتها لك: ${num(got)}.` : ''}`), pips(level, level, true), el('p', '', 'ترجع تبدأ من النقيب بعد'), clock(r.wait), row);
         row.append(btn('cup-btn', 'شف وين كان قائده', () => box.remove()), btn('cup-ghost', 'الرئيسية', () => this.back())); put('lose', officer(c.name, c.rank, { look: 0.6, box: BOX }));
       }
       if (r.outcome === 'win') this.game.audio.victory();
