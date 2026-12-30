@@ -3,6 +3,7 @@ import { flagPicture, cleanFlag } from './flag.js';
 import { RANKS, rankIndex, rankName, insignia } from './ranks.js';
 import { MapVote } from './vote.js';
 import { PERSONAS } from './personas.js';
+import { ruknTag } from './hooks.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -10,7 +11,7 @@ const SEARCH = 10000, ASK = 1500, MIN_SPIN = 2600, JOIN = 10000;
 const T = (c, w, t, x = 150, y = 92) => ({ c, w, t, x, y });
 const L = (c, w, ...p) => ({ c, w, p });
 // علم بخطوط عريضة وفوقه كتابة أو شكل
-const ROBOTS = [
+export const ROBOTS = [
   { name: 'صقر الصحراء', bg: 'yellow', items: [L('black', 30, 30, 125, 150, 60, 270, 125), L('black', 14, 150, 60, 150, 140)], win: 'الصقر ما يخطي هدفه' },
   { name: 'الذيب', bg: 'black', items: [T('white', 64, 'الذيب'), L('red', 14, 20, 160, 280, 160)], win: 'لا تنام وعين الذيب صاحية' },
   { name: 'رعد', bg: 'purple', items: [L('yellow', 20, 185, 15, 120, 95, 175, 88, 110, 165)], win: 'سمعت الصوت متأخر' },
@@ -164,6 +165,6 @@ export class Matchmaker {
 
   label(side, who) {
     $(`${side}-name`).textContent = who.name;
-    $(`${side}-rank`).replaceChildren(...(who.robot ? (who.rank == null ? ['روبوت'] : [insignia(RANKS[who.rank].at), RANKS[who.rank].name, ' · ', 'روبوت']) : who.points == null ? [] : [insignia(who.points), rankName(who.points)]));
+    $(`${side}-rank`).replaceChildren(...(who.robot ? (who.rank == null ? ['روبوت'] : [insignia(RANKS[who.rank].at), RANKS[who.rank].name, ' · ', 'روبوت']) : who.points == null ? [] : [insignia(who.points), rankName(who.points), ...ruknTag(who)]));
   }
 }
