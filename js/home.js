@@ -1,5 +1,6 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
 import { duelText } from './duel.js';
+import { drawNext, marks, titleOf } from './hooks.js';
 import { errorText } from './account.js';
 import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
@@ -208,7 +209,7 @@ export class Home {
 
   row(p, status, ...buttons) {
     const li = el('li'), flag = this.flags.badge(p), who = el('div'), name = el('b', '', p.name);
-    if (p.points != null) name.append(insignia(p.points));
+    if (p.points != null) name.append(insignia(p.points)); name.append(...marks(p));
     who.append(name);
     if (status) who.append(el('span', p.status && p.status !== 'offline' ? 'on' : '', status));
     li.append(flag, who, ...buttons);
@@ -230,11 +231,12 @@ export class Home {
   // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب
   boardRow(p) {
     const li = el('li', p.me ? 'me' : ''), who = el('span', 'who'); li.dataset.place = p.place;
-    who.append(el('small', '', rankName(p.points)), el('b', '', p.name));
+    who.append(el('small', '', rankName(p.points)), el('b', '', p.name), ...marks(p));
     li.append(el('i', 'place', p.place), this.flags.badge(p), epaulette(rankIndex(p.points)), who, el('span', 'pts', p.points.toLocaleString('en-US')));
     return li;
   }
   renderBoard() {
+    drawNext(this);
     const B = this.board, none = this.account.state === 'none';
     $('board-total').textContent = B?.total ? `${B.total.toLocaleString('en-US')} لاعب` : '';
     $('board-note').textContent = !B ? (this.boardDown ? errorText('down') : 'نجيب الترتيب…') : !B.top.length ? 'ما فيه لاعبين للحين. كن الأول!' : none ? 'سوّ حساب عشان يطلع اسمك هنا' : B.mine ? `ترتيبك ${B.mine.place.toLocaleString('en-US')}` : '';
@@ -341,11 +343,11 @@ export class Home {
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
     $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
-    this.drawMe();
+    this.drawMe(); if (s === 'ready') $('me-name').append(...marks(A.me)); drawNext(this);
     const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
     $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
       : `رتبتك ${rankName(pts)} ومعك ${pts.toLocaleString('en-US')} نقطة${next ? `، باقي ${(next.at - pts).toLocaleString('en-US')} على ${next.name}` : ''}`;
-    $('me-rank').textContent = s === 'ready' ? rankName(pts) : 'عشان تحفظ رتبتك';
+    $('me-rank').textContent = s === 'ready' ? [rankName(pts), titleOf(A.me.items)].filter(Boolean).join('، ') : 'عشان تحفظ رتبتك';
     $('tile-badge').replaceChildren(epaulette(rankIndex(pts))); $('tile-rank').textContent = rankName(pts);
     $('tile-bar').style.width = `${rankProgress(pts) * 100}%`; $('tile-points').textContent = next ? `${pts.toLocaleString('en-US')} / ${next.at.toLocaleString('en-US')} نقطة` : `${pts.toLocaleString('en-US')} نقطة`;
     const w = A.me?.wins || 0, l = A.me?.losses || 0;
