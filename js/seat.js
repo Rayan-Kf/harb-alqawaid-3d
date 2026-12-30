@@ -56,7 +56,7 @@ export function initSeat(game) {
     if (game.state.phase === 'battle') played++;
     if (game.state.phase === 'battle') { askPin = true; if (A.me?.pin === false && game.state.time > 25 && !remind.done) remind(); } else { remind.done = false; remind.box?.remove(); }
     if (!box.classList.contains('hidden')) return;
-    const free = () => !playing() && !document.querySelector('.guide') && !$('hello') && $('seat').classList.contains('hidden');
+    const free = () => !playing() && !document.querySelector('.guide, .news') && !$('hello') && $('seat').classList.contains('hidden');
     const home = game.home.view === 'play' && !$('home').classList.contains('hidden');
     if (!A.key && played > 10 && home && free() && store.get('7rb.asked') !== today()) { played = 0; game.home.join.open('won'); }
     // مسجل من قبل وما عنده رمز: نطلب منه كل ما فتح اللعبة وبعد كل جولة، لين يحطه

@@ -13,6 +13,7 @@ import { Flags } from './flags.js';
 import { Guide, showWin, showNow } from './guide.js';
 import { Notes, noteText, ago } from './notes.js';
 import { Hero } from './hero.js';
+import { News } from './news.js';
 import { initJoin, showPin, botPlays, FREE_BOT } from './join.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
@@ -49,7 +50,7 @@ export class Home {
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
 
-    this.join = initJoin(this); this.hero = new Hero(this);
+    this.join = initJoin(this); this.hero = new Hero(this); this.news = new News(this);
 
     $('set-shake').checked = store.get('7rb.shake') !== 'off'; act.shake($('set-shake').checked);
     $('set-shake').onchange = () => { const on = $('set-shake').checked; store.set('7rb.shake', on ? 'on' : 'off'); act.shake(on); };
@@ -226,7 +227,7 @@ export class Home {
     ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
     ul.append(...old.map((n) => { const li = this.row(n.p, noteText(n)); li.classList.add('past'); li.append(el('time', '', ago(n.at))); return li; }));
     const at = box.querySelector('ul')?.scrollTop || 0;
-    box.replaceChildren(el('h3', '', 'الإشعارات'), ul.childElementCount ? ul : el('p', 'note', 'ما عندك إشعارات')); ul.scrollTop = at; N.read();
+    box.replaceChildren(el('h3', '', 'الإشعارات'), this.news.row(), ul.childElementCount ? ul : el('p', 'note', 'ما عندك إشعارات')); ul.scrollTop = at; N.read();
   }
 
   // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب
@@ -343,7 +344,7 @@ export class Home {
     $('nav-count').textContent = count || ''; $('nav-count').classList.toggle('hidden', !count);
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
-    this.hero?.draw(); $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
+    this.hero?.draw(); this.news?.draw(); $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
     this.drawMe(); if (s === 'ready') $('me-name').append(...marks(A.me)); drawNext(this);
     const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
     $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
