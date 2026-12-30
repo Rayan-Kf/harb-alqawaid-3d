@@ -123,7 +123,7 @@ class Game {
     });
     this.rematch = new Rematch(this);
     this.match = new Matchmaker(this.account, {
-      me: () => { const U = this.setupScreen; return { name: U.name || 'أنت', flag: U.flag, color: U.color, points: this.account.me?.points }; },
+      me: () => { const U = this.setupScreen; return { name: U.name || 'أنت', flag: U.flag, color: U.color, points: this.account.me?.points, rukn: this.account.me?.rukn }; },
       open: (room, host) => this.openRandomRoom(room, host),
       drop: () => { this.leaveRoom(); this.newMatch(); this.setupScreen.setRoom({ state: 'idle' }); },
       startOnline: (map) => { this.voted = map; this.setupScreen.waiting = false; this.setupScreen.ready(); },
@@ -326,7 +326,7 @@ class Game {
   sendRoom() { if (this.session?.peer) this.session.send('room', { autoDefense: this.setupScreen.autoValue(), minutes: this.setupScreen.playMinutes(), map: this.setupScreen.map }); }
 
   // اسمي ولون علمي للي معي في الغرفة
-  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points, base: this.myLook() }); } }
+  sendMe() { if (this.session?.peer) { const U = this.setupScreen; this.session.send('me', { name: U.name, color: U.color, flag: U.flag, win: U.win, points: this.account.me?.points, rukn: this.account.me?.rukn, base: this.myLook() }); } }
 
   // شكل قاعدتي اللي مركّبه من المتجر
   myLook() { return this.lab?.look || cleanLook((mode.live && this.mode === 'bot' && mode.look) || this.account?.me?.base); }
