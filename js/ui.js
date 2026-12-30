@@ -6,6 +6,7 @@ import { heatChip, pipTone, showHeat } from './heat.js';
 import { renderEarned } from './missions.js';
 import { MAPS, ANY, cleanMap, mapArt } from './maps.js';
 import { RANKS, insignia, cleanPoints, epaulette, rankIndex, rankProgress } from './ranks.js';
+import { cleanFace } from './gear.js';
 import { cleanFlag, cleanLine, isCustom, flagPicture, MAX_WIN } from './flag.js';
 import { GAME_RULES as R, TYPES, TYPE_INFO, FLAG_COLORS, fmtTime } from './rules.js';
 import { ICONS } from './rules.js';
@@ -763,7 +764,7 @@ export class SetupScreen {
 
   setPeer(m) {
     if (!FLAG_COLORS.some((f) => f.id === m.color)) return;
-    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points), rukn: m.rukn > 0 ? 1 : 0, base: cleanLook(m.base) };
+    this.peer = { name: cleanName(m.name), color: m.color, flag: cleanFlag(m.flag), win: cleanLine(m.win, MAX_WIN), points: m.points == null ? null : cleanPoints(m.points), rukn: m.rukn > 0 ? 1 : 0, face: cleanFace(m.face), base: cleanLook(m.base) };
     this.online.colorsChanged();
     this.render();
   }

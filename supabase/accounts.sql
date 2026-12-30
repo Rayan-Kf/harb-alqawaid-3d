@@ -795,3 +795,23 @@ begin
   if position('p.streak, p.items,' in d) = 0 or position('''streak'', r.streak,' in d) = 0 then raise exception 'rukn top'; end if;
   execute replace(replace(d, 'p.streak, p.items,', 'p.streak, p.rukn, p.items,'), '''streak'', r.streak,', '''streak'', r.streak, ''rukn'', r.rukn,');
 end $$;
+
+-- «شخصيتك»: شكل اللاعب سبع أرقام (بشرة، قبعة، لونها، لحية، لون الشعر، نظارة، زي). شكل بس ومجاني
+alter table app.players add column face text;
+create function public.game_save_face(p_key text, p_face text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_face is null or p_face !~ '^[0-4][0-5][0-4][0-4][0-4][0-2][0-5]$' then return jsonb_build_object('error', 'bad_face'); end if;
+  update app.players set face = p_face where id = app.me(p_key);
+  return case when found then jsonb_build_object('ok', true) else jsonb_build_object('error', 'no_account') end;
+end $$;
+revoke all on function public.game_save_face(text, text) from public, authenticated;
+grant execute on function public.game_save_face(text, text) to anon;
+do $$
+declare d text; f regprocedure; was text := '''rukn'', p.rukn,';
+begin
+  foreach f in array array['app.purse(app.players)', 'public.game_sync(text,text)']::regprocedure[] loop
+    d := pg_get_functiondef(f); if position(was in d) = 0 then raise exception 'face %', f; end if;
+    execute replace(d, was, was || ' ''face'', p.face,');
+  end loop;
+end $$;

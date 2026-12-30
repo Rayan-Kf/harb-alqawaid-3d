@@ -43,4 +43,9 @@ export const MORE = {
   "أكمّل بعدين": "Continue later", "تعادلت مع {}": "You drew with {}", "ما خسرت وما فزت. مستواك مثل ما هو، وعيد المواجهة.": "No win, no loss. Your level is unchanged, play it again.", "عيد المواجهة": "Rematch",
   "{} طلّعك من البطولة": "{} knocked you out", "وصلت للمستوى {} من 5.": "You reached level {} of 5.", "وصلت للمستوى {} من 5. والعملات اللي جمعتها لك: {}.": "You reached level {} of 5. The coins you earned are yours: {}.", "ترجع تبدأ من النقيب بعد": "You can start again from the Captain in",
   "شف وين كان قائده": "See where his commander was",
+  "صمم شخصيتك": "Design your character", "شخصيتك": "Your character", "كذا يشوفك خصمك قبل الجولة. شكل بس، وما يعطيك أفضلية.": "This is how your opponent sees you before a match. Looks only, no advantage.", "الوجه": "Face", "القبعة": "Headwear", "اللحية": "Beard", "النظارة": "Glasses", "الزي": "Uniform",
+  "لون البشرة": "Skin tone", "لون البشرة {}": "Skin tone {}", "اللون {}": "Color {}", "لون الشعر": "Hair color", "لون الشعر {}": "Hair color {}", "بيريه": "Beret", "كاب ضابط": "Officer cap", "كاب ميداني": "Field cap",
+  "خوذة": "Helmet", "شماغ": "Shemagh", "بدون قبعة": "No hat", "خفيفة": "Stubble", "شنب": "Mustache", "لحية": "Beard", "لحية وشنب": "Full beard", "شمسية": "Sunglasses",
+  "نظر": "Glasses", "رملي": "Sand", "زيتي": "Olive", "كحلي": "Navy", "ثلجي": "Snow", "بني": "Brown", "اللون": "Color", "احفظ شخصيتك": "Save character",
+  "محفوظة": "Saved", "شكل عشوائي": "Random look",
 };

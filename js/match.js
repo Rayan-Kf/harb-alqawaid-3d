@@ -4,6 +4,7 @@ import { RANKS, rankIndex, rankName, insignia } from './ranks.js';
 import { MapVote } from './vote.js';
 import { PERSONAS } from './personas.js';
 import { ruknTag } from './hooks.js';
+import { bust } from './officer.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,7 +44,7 @@ export class Matchmaker {
     this.vote.reset(); this.cfg = cfg; this.on = true; this.found = false; this.t0 = performance.now();
     $('match').classList.remove('hidden', 'landed', 'voted');
     $('match-title').textContent = 'ندوّر لك على خصم'; $('match-rule').textContent = cfg.autoDefense ? 'جولة بدفاع آلي' : 'جولة بدون دفاع آلي';
-    for (const s of ['mine', 'foe']) { this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
+    for (const s of ['mine', 'foe']) { $(`${s}-reel`).parentElement.querySelector('.off')?.remove(); this.spin(s); $(`${s}-name`).textContent = ''; $(`${s}-rank`).textContent = ''; }
     // عد تنازلي: إذا وصل صفر يجيه روبوت
     const left = () => { if (!this.found) $('match-time').textContent = `${Math.max(0, Math.ceil((SEARCH - (performance.now() - this.t0)) / 1000))} ث`; };
     this.clock = setInterval(left, 200); left(); $('match-cancel').classList.remove('hidden');
@@ -165,6 +166,8 @@ export class Matchmaker {
 
   label(side, who) {
     $(`${side}-name`).textContent = who.name;
+    // شخصيته تطلع جنب علمه
+    $(`${side}-reel`).parentElement.querySelector('.off')?.remove(); $(`${side}-reel`).after(bust(who.robot ? who.name : who.face, who.robot ? who.rank ?? 0 : rankIndex(who.points || 0), { rukn: who.rukn > 0, look: side === 'mine' ? -0.7 : 0.7 }));
     $(`${side}-rank`).replaceChildren(...(who.robot ? (who.rank == null ? ['روبوت'] : [insignia(RANKS[who.rank].at), RANKS[who.rank].name, ' · ', 'روبوت']) : who.points == null ? [] : [insignia(who.points), rankName(who.points), ...ruknTag(who)]));
   }
 }

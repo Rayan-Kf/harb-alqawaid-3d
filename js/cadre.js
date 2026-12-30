@@ -1,5 +1,6 @@
 // تقليد الرتبة: ثلاث شخصيات كرتون. ضابطين برتب أعلى يشيلون كتّافاتك القديمة ويركبون الجديدة، وأنت تدق التحية.
 import { RANKS, epaulette } from './ranks.js';
+import { gear, drape, wear as dress } from './gear.js';
 
 export const MARCH = { grab: 2.35, off: 2.85, fetch: 3.55, on: 4.75, back: 5.5, salute: 6.5 };
 const NS = 'http://www.w3.org/2000/svg';
@@ -7,7 +8,7 @@ const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (a, b, t) => { const k 
 const snap = (a, b, t) => { const k = clamp((t - a) / (b - a)); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; };
 const mix = (a, b, k) => a + (b - a) * k, mix2 = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)];
 export const S = (tag, a = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
-const P = (d, fill, more = {}) => S('path', { d, fill, ...more });
+export const P = (d, fill, more = {}) => S('path', { d, fill, ...more });
 export const INK = '#2a2417', BROW = [-95, -386]; // مكان الرسغ وقت التحية
 
 // ذراع بمفصل كوع: نعطيها الكتف واليد وهي تحسب الكوع
@@ -45,9 +46,11 @@ export function person({ skin, shade, cloth, dark, pants, hat, face, look = 0, t
   head.append(...eyes, ...lids, ...brows, S('ellipse', { cx: fx * 1.7, cy: -353, rx: 11, ry: 8.5, fill: shade, stroke: INK, 'stroke-width': 2.8 }), mouth);
   if (face.cheeks) head.append(...[-1, 1].map((s) => S('ellipse', { cx: s * 38 + fx, cy: -350, rx: 9, ry: 6, fill: '#e2744d', opacity: 0.38 })));
   if (face.mustache) head.append(P(`M${fx * 1.5}-345c-9-6-26-5-34 7 10 2 24 3 34-3 10 6 24 5 34 3-8-12-25-13-34-7Z`, face.hair, { ...line, 'stroke-width': 2.8 }));
-  if (hat === 'cap') head.append(P('M-62-404C-58-420-40-424 0-424S58-420 62-404L60-392C30-402-30-402-60-392Z', '#5c1f1a', line), P('M-60-412C-84-436-72-462-34-468-12-474 12-474 34-468 72-462 84-436 60-412 30-424-30-424-60-412Z', '#8d8152', line), P('M20-471C72-466 84-436 60-412L44-417C62-436 52-458 20-471Z', 'rgba(35,28,10,.25)'), P(`M-56-396C-34-404 34-404 56-396 48-376 ${24 + fx}-374 ${fx}-374S-48-376-56-396Z`, '#17150f', line), P('M-40-391C-20-396 10-396 24-394', 'none', { stroke: '#fff', 'stroke-width': 3, opacity: 0.35, 'stroke-linecap': 'round' }), S('circle', { cx: fx * 0.6, cy: -432, r: 12, fill: '#f0c453', stroke: INK, 'stroke-width': 3 }), P(`m${fx * 0.6}-440 2.300 4.900 5.300.7-3.900 3.700 1 5.300-4.700-2.600-4.700 2.600 1-5.300-3.900-3.700 5.300-.7Z`, '#7d5a14'));
+  if (!gear({ head, defs, hat, face, fx, id, line })) { if (hat === 'cap') head.append(P('M-62-404C-58-420-40-424 0-424S58-420 62-404L60-392C30-402-30-402-60-392Z', '#5c1f1a', line), P('M-60-412C-84-436-72-462-34-468-12-474 12-474 34-468 72-462 84-436 60-412 30-424-30-424-60-412Z', '#8d8152', line), P('M20-471C72-466 84-436 60-412L44-417C62-436 52-458 20-471Z', 'rgba(35,28,10,.25)'), P(`M-56-396C-34-404 34-404 56-396 48-376 ${24 + fx}-374 ${fx}-374S-48-376-56-396Z`, '#17150f', line), P('M-40-391C-20-396 10-396 24-394', 'none', { stroke: '#fff', 'stroke-width': 3, opacity: 0.35, 'stroke-linecap': 'round' }), S('circle', { cx: fx * 0.6, cy: -432, r: 12, fill: '#f0c453', stroke: INK, 'stroke-width': 3 }), P(`m${fx * 0.6}-440 2.300 4.900 5.300.7-3.900 3.700 1 5.300-4.700-2.600-4.700 2.600 1-5.300-3.900-3.700 5.300-.7Z`, '#7d5a14'));
   else head.append(P(`M-61-398C-66-430-52-466-8-468 40-472 88-456 86-432 85-416 68-412 58-404 30-414-30-412-61-398Z`, hat, line), P('M30-468C70-464 88-450 86-432 85-416 68-412 58-404L40-409C70-420 66-450 30-468Z', 'rgba(0,0,0,.2)'), P('M-62-402C-34-414 34-414 60-406L60-394C32-402-32-402-61-390Z', '#1c1a12', line), S('circle', { cx: -26, cy: -430, r: 11, fill: '#f0c453', stroke: INK, 'stroke-width': 3 }), P('m-26-437 2 4.300 4.700.6-3.500 3.300.9 4.700-4.100-2.300-4.100 2.300.9-4.700-3.500-3.300 4.700-.6Z', '#7d5a14'));
+  }
   const R = arm(cloth, dark, skin), L = arm(cloth, dark, skin), up = S('g', {}, torso, head);
+  if (hat === 'shemagh') up.prepend(drape(id, line)); // طرف الشماغ ورا الكتوف
   g.append(defs, legs[0].g, legs[1].g, up);
   return { g, up, head, arms: [R, L], step(phase, amount) {
     legs.forEach((o, i) => { const s = i ? 1 : -1, sw = Math.sin(phase + i * Math.PI) * amount, x = s * 27 + sw * 34, y = -Math.max(0, Math.cos(phase + i * Math.PI)) * amount * 20, d = `M${s * 28}-158Q${s * 29 + sw * 10}-90 ${x} ${y - 26}`; o.l.setAttribute('d', d); o.b.setAttribute('d', d); o.boot.setAttribute('transform', `translate(${x} ${y - 8}) scale(${look < 0 || (!look && s < 0) ? -1 : 1} 1)`); });
@@ -61,10 +64,10 @@ export function person({ skin, shade, cloth, dark, pants, hat, face, look = 0, t
 // كتّافة تنحط بأي مكان وزاوية
 export function board(i) { const e = epaulette(i), g = S('g'); e.setAttribute('width', 34); e.setAttribute('height', 74.8); e.setAttribute('x', -17); e.setAttribute('y', -37.4); g.append(e); return { g, set([x, y], a, s = 1, o = 1) { g.setAttribute('transform', `translate(${x} ${y}) rotate(${a}) scale(${s})`); g.style.opacity = o; } }; }
 
-export function makeCadre({ from, to, name }) {
+export function makeCadre({ from, to, name, face }) {
   const svg = S('svg', { viewBox: '0 0 900 640', class: 'px-cadre', 'aria-hidden': 'true' }), FLOOR = 622, X = 450, top = RANKS.length - 1;
   const wear = { cloth: '#b9a572', dark: '#8a7a4c', pants: '#a08d5c' };
-  const me = person({ ...wear, skin: '#dba475', shade: '#bd8256', hat: '#2f5a2b', face: { hair: '#2b1c12', cheeks: true }, tape: name || '' });
+  const me = person({ ...dress(face), tape: name || '' });
   const men = [person({ ...wear, cloth: '#a3966a', dark: '#766b43', pants: '#8c8057', skin: '#c98f62', shade: '#a97049', hat: 'cap', face: { hair: '#6f6a62', mustache: true, brow: 8 }, look: 1 }), person({ ...wear, cloth: '#a3966a', dark: '#766b43', pants: '#8c8057', skin: '#e0ad80', shade: '#bf8a5e', hat: '#7c2520', face: { hair: '#3a2a1e', beard: true, brow: 8 }, look: -1 })];
   const shades = [0, 1, 2].map(() => S('ellipse', { rx: 86, ry: 13, fill: '#000', opacity: 0.38 }));
   const olds = [board(from), board(from)], news = [board(to), board(to)], ranks = men.map((_, i) => [board(Math.min(top, to + 1 + i)), board(Math.min(top, to + 1 + i))]);
