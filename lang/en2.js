@@ -48,4 +48,5 @@ export const MORE = {
   "خوذة": "Helmet", "شماغ": "Shemagh", "بدون قبعة": "No hat", "خفيفة": "Stubble", "شنب": "Mustache", "لحية": "Beard", "لحية وشنب": "Full beard", "شمسية": "Sunglasses",
   "نظر": "Glasses", "رملي": "Sand", "زيتي": "Olive", "كحلي": "Navy", "ثلجي": "Snow", "بني": "Brown", "اللون": "Color", "احفظ شخصيتك": "Save character",
   "محفوظة": "Saved", "شكل عشوائي": "Random look",
+  "حسابك بدون رمز سري، وممكن تضيع نقاطك. حطه بعد الجولة.": "Your account has no passcode and you could lose your points. Set one after the match.", "بدون رمز ممكن يضيع حسابك ونقاطك إذا غيّرت جهازك أو تغيّر رابط اللعبة. ياخذ 10 ثواني.": "Without a passcode you could lose your account and points if you change device or the game link changes. It takes 10 seconds.",
 };

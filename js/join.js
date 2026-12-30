@@ -15,7 +15,7 @@ const MODES = {
   limit: ['عجبتك؟ سجّل وكمّل', 'خلصت جولتينك التجريبية. اسم ورمز سري، وتلعب ضد البوت بلا حدود. بدون إيميل ولا رقم جوال.', 'سجّل والعب'],
   won: ['جولة حلوة! احفظ تقدمك', 'اسم ورمز سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'احفظ وكمّل'],
   new: ['سوّ حسابك', 'اسم ورمز سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'سوّ حساب'],
-  set: ['حط رمز لحسابك', 'صار الدخول باسمك ورمز سري. اختر رمزك عشان تدخل حسابك من أي جهاز وما يضيع عليك.', 'احفظ الرمز'],
+  set: ['حط رمز لحسابك', 'بدون رمز ممكن يضيع حسابك ونقاطك إذا غيّرت جهازك أو تغيّر رابط اللعبة. ياخذ 10 ثواني.', 'احفظ الرمز'],
   login: ['هلا فيك من جديد', 'اكتب اسمك ورمزك السري، وترجع لك نقاطك وقاعدتك.', 'ادخل'],
   code: ['ادخل برمز الاسترجاع', 'الرمز الطويل اللي حفظته من «حسابي». بعد ما تدخل حط رمز سري جديد.', 'ادخل'],
 };
@@ -35,7 +35,7 @@ export function initJoin(home) {
   typed(pin, err); name.oninput = code.oninput = () => { err.textContent = ''; };
   $('ask-have').onclick = () => { act.audio.click(); show(fresh(mode) ? 'login' : 'new'); focus(); };
   $('ask-forgot').onclick = () => { act.audio.click(); show('code'); focus(); };
-  $('ask-later').onclick = () => { store.set(mode === 'set' ? '7rb.askpin' : '7rb.asked', new Date().toDateString()); close(); act.audio.click(); };
+  $('ask-later').onclick = () => { if (mode !== 'set') store.set('7rb.asked', new Date().toDateString()); close(); act.audio.click(); };
   $('ask-ok').onclick = () => { act.audio.click(); close()?.(); };
   box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') $('ask-later').click(); });
 
