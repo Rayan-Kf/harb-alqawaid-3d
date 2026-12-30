@@ -5,6 +5,7 @@ import { errorText } from './account.js';
 import { mode } from './admin.js';
 import { spotOf } from './cover.js';
 import { canParade } from './parade.js';
+import { drawSet } from './hooks.js';
 
 const $ = (id) => document.getElementById(id);
 const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -45,11 +46,12 @@ const tab = (label, kinds) => { const b = document.createElement('button'); b.ty
     $('shop-name').textContent = it.name; $('shop-kind').textContent = KINDS.find(([k]) => k === this.kind)[1];
     go.disabled = this.busy || on || (!!this.me && !own && short > 0); go.classList.toggle('primary', !go.disabled);
     go.innerHTML = this.busy ? 'لحظة…' : on ? 'مركّبة على قاعدتك' : !this.me ? 'سوّ حساب واجمع عملات' : own ? 'ركّبها' : short > 0 ? `باقي لك ${money(short)} ${COIN}` : this.sure ? `متأكد؟ تدفع ${money(it.price)} ${COIN}` : `اشترها بـ ${money(it.price)} ${COIN}`;
+    drawSet(this.kind, this.me?.items);
     const list = ITEMS.filter((i) => this.listed(i)), sign = `${seen}|${this.kind}|${id}|${this.worn[this.kind]}|${coins}|${this.me?.items}`;
     if (this.sign !== sign) {
       this.sign = sign; this.act.audio.ready(['ad', 'rd', 'dp', 'ml', 'jet'].includes(this.kind) ? list.flatMap((i) => [soundOf(i), i.id]) : list.map(soundOf).filter(Boolean));
       $('shop-list').replaceChildren(...list.map((i) => {
-        const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; b.dataset.id = i.id; b.className = 'item'; b.setAttribute('aria-pressed', i.id === id); pic.width = 320; pic.height = 200;
+        const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; b.dataset.id = i.id; b.className = this.owns(i.id) ? 'item' : 'item unowned'; b.setAttribute('aria-pressed', i.id === id); pic.width = 320; pic.height = 200;
         const tag = document.createElement('span'), w = this.worn[this.kind] === i.id; tag.innerHTML = w ? 'مركّبة' : this.bought(i.id) ? 'عندك' : mode.live ? 'مفتوحة' : `${COIN}${money(i.price)}`; tag.className = w ? 'on' : this.owns(i.id) ? 'own' : 'cost';
         const n = document.createElement('b'); n.textContent = i.name; b.append(pic, n, tag); const t = this.thumbs.get(i.id); if (t) pic.getContext('2d').drawImage(t, 0, 0, 320, 200);
         b.onclick = () => { this.pick = i.id; this.sure = false; $('shop-error').textContent = ''; if (canParade(i.kind)) this.toggle(i.id); else { this.act.audio.hush(); if (soundOf(i)) this.act.audio.preview(soundOf(i)); else this.act.audio.click(); } this.render(); $('shop-view').parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; return b;

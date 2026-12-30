@@ -182,6 +182,7 @@ export function mirrorEvent(e) {
   if ('side' in e) out.side = swap(e.side);
   if ('winner' in e) out.winner = swap(e.winner);
   if ('surrendered' in e) out.surrendered = swap(e.surrendered);
+  if (e.spots) out.spots = [e.spots[1], e.spots[0]];
   if (e.proj) out.proj = mirrorProj(e.proj);
   if (e.itc) out.itc = mirrorItc(e.itc);
   return out;
