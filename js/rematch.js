@@ -1,9 +1,10 @@
 // جيم جديد مع نفس الخصم بعد اللعب العشوائي: لازم الاثنين يضغطون، وإذا واحد طلع خلاص. الروبوت يوافق دايم.
 import { Duel } from './duel.js';
+import { Hooks } from './hooks.js';
 const $ = (id) => document.getElementById(id);
 
 export class Rematch {
-  constructor(game) { this.game = game; this.duel = new Duel(game); this.reset(); $('result-rematch').onclick = () => this.ask(); }
+  constructor(game) { this.game = game; this.duel = new Duel(game); this.hooks = new Hooks(game); this.reset(); $('result-rematch').onclick = () => this.ask(); }
 
   // جولة جديدة أو طلعت من الغرفة: ننسى اللي قبل
   reset() { clearTimeout(this.timer); this.mine = this.foe = this.gone = this.on = false; }
@@ -13,7 +14,7 @@ export class Rematch {
 
   // شاشة النتيجة طلعت
   show() {
-    this.duel.show();
+    this.duel.show(); this.hooks.show();
     this.on = !!this.game.random;
     this.gone = this.gone || (this.on && !this.robot() && !this.game.session?.peer);
     this.draw();
@@ -36,8 +37,8 @@ export class Rematch {
     b.classList.toggle('hidden', !show);
     $('result-again').classList.toggle('primary', !show);
     if (!this.on) return;
-    b.disabled = this.mine;
-    b.textContent = this.mine ? `ننتظر ${this.name()}` : 'جيم جديد مع نفس الخصم';
+    b.disabled = this.mine; b.classList.toggle('rev', this.hooks.lost && !this.mine);
+    b.textContent = this.mine ? `ننتظر ${this.name()}` : this.hooks.lost ? `خذ ثارك من ${this.name()}` : 'جيم جديد مع نفس الخصم';
     const text = this.gone ? `${this.name()} طلع` : this.mine ? 'إذا وافق خصمك تبدأون على طول' : this.foe ? `${this.name()} يبي جيم جديد معك` : '';
     note.textContent = text; note.classList.toggle('hidden', !text);
   }

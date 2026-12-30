@@ -596,3 +596,47 @@ declare old text := pg_get_functiondef('public.game_sync(text,text)'::regprocedu
   if position(was in old) = 0 then raise exception 'game_sync changed'; end if;
   execute replace(old, was, 'then p.status else ''offline'' end) || app.duel(me, p.id) order by p.name)');
 end $$;
+
+-- سلسلة الفوز في العشوائي: 3 ورا بعض 1,000 عملة، و5 ورا بعض 3,000 وشارة نار، وبعد الخمسة تبدأ دورة جديدة. الخسارة ترجعها صفر
+alter table app.players add column streak int not null default 0;
+-- كم مجموعة كاملة عنده من المتجر. القطع القديمة اللي ما تنباع ما تنحسب
+create function app.sets(have text[]) returns int language sql stable set search_path = '' as $$
+  select count(*)::int from (select kind from app.items where price > 0 and kind <> 'arms' and not (id = any (array['ad1', 'rd1', 'rd2', 'rd3', 'ml1', 'ml2', 'ml3']))
+    group by kind having bool_and(id = any (have))) s $$;
+revoke all on function app.sets(text[]) from public, anon, authenticated;
+do $$
+declare d text; was text; now_ text;
+begin
+  -- نتيجة الجولة
+  d := pg_get_functiondef('public.game_result(text,text,text,int,jsonb)'::regprocedure);
+  was := 'k text; add int; cap int;'; if position(was in d) = 0 then raise exception 'result 1'; end if;
+  d := replace(d, was, 'k text; add int; cap int; run int; prize int := 0;');
+  was := '  update app.players set points = points + gain, coins = coins + cash,'; if position(was in d) = 0 then raise exception 'result 2'; end if;
+  d := replace(d, was, '  run := p.streak;
+  if p_stats ->> ''random'' = ''1'' and p_mode in (''human'', ''robot'', ''field'', ''elite'') then
+    if p_outcome = ''loss'' then run := 0;
+    elsif p_outcome = ''win'' and gain > 0 then run := run + 1; prize := case (run - 1) % 5 when 2 then 1000 when 4 then 3000 else 0 end; end if;
+  end if;
+  cash := cash + prize;
+  update app.players set streak = run, points = points + gain, coins = coins + cash,');
+  was := '''done'', done);'; if position(was in d) = 0 then raise exception 'result 3'; end if;
+  execute replace(d, was, '''done'', done, ''streak'', run, ''was'', p.streak, ''prize'', prize);');
+  -- المحفظة: لك أنت
+  d := pg_get_functiondef('app.purse(app.players)'::regprocedure); was := '''base'', p.base,'; if position(was in d) = 0 then raise exception 'purse'; end if;
+  execute replace(d, was, '''base'', p.base, ''streak'', p.streak, ''sets'', app.sets(p.items),');
+  -- الأصدقاء
+  d := pg_get_functiondef('public.game_sync(text,text)'::regprocedure); was := '''flag'', p.fid, ''points'', p.points,'; if position(was in d) = 0 then raise exception 'sync'; end if;
+  execute replace(d, was, was || ' ''streak'', p.streak, ''sets'', app.sets(p.items),');
+end $$;
+-- الترتيب: ومعه اللي فوقك مباشرة إذا أنت برا أول 100
+create or replace function public.game_top(p_key text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with me as (select app.me(p_key) as id),
+  r as (select p.id, p.name, p.points, p.color, p.fid, p.streak, p.items, row_number() over (order by p.points desc, p.wins desc, p.created_at, p.id) as place from app.players p),
+  j as (select r.place, r.id is not distinct from me.id as mine, r.place = (select m.place - 1 from r m where m.id = me.id) as above,
+    jsonb_build_object('place', r.place, 'name', r.name, 'points', r.points, 'color', r.color, 'flag', r.fid, 'streak', r.streak, 'sets', app.sets(r.items), 'me', r.id is not distinct from me.id) as o
+    from r, me where r.place <= 100 or r.id = me.id or r.place = (select m.place - 1 from r m where m.id = me.id))
+  select jsonb_build_object('total', (select count(*) from r),
+    'top', coalesce((select jsonb_agg(o order by place) from j where place <= 100), '[]'::jsonb),
+    'mine', (select o from j where mine), 'above', (select o from j where above));
+$$;
