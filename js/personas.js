@@ -34,6 +34,19 @@ export const PERSONAS = {
     aim: { ad: 1.5, radar: 9, guns: 0.5, air: 1, tent: 3 }, moves: { missile: 3, combo: 4, double: 1, drone: 1 }, wave: [11, 18], focus: 0.7, air: 20, maps: ['island', 'sea'] }),
 };
 
+// قادة بطولة الأركان: نفس طبع الروبوت، وفوقه خطة أقوى تشتغل في البطولة بس. مجرّبة بمحاكاة ضد كل الروبوتات.
+// power: قوة التفكير. الكبار يبدون بدفاعين جويين، وهذا أكثر شي فرق
+const C = (power, open, o) => ({ power, opens: [open], build: [AD, ML, DP, RD, AD], upgrades: ['RADAR', 'LAUNCH_SPEED', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'BATTERY_RELOAD', 'MAG_DRONE'], fakes: 0, fortify: 2, reserve: 0.3, press: true, focus: 0.95, tempo: 0.9, ...o });
+export const CHIEF = {
+  'البرق': C(6.5, [ML, DP, AD, RD], { focus: 0.6, tempo: 0.7 }),
+  'ظل الجبل': C(6, [AD, DP, AD, RD], { manual: [[RD, AD, AD, ML]], fakes: 1, focus: 0.3 }),
+  'الدرع': C(8, [RD, AD, AD, ML], { focus: 0.8 }),
+  'المدار': C(7, [AD, ML, AD, RD], { aim: { ad: 3, radar: 14, guns: 0.5, air: 1, tent: 4 } }),
+  'صقر الصحراء': C(8, [RD, AD, AD, ML]),
+  'النمر': C(9, [AD, ML, AD, RD], { tempo: 0.7, wave: [3, 40], aim: { ad: 5, radar: 0, guns: 0.7, air: 1, tent: 6 } }),
+  'رعد': C(9, [AD, ML, AD, RD], { tempo: 0.7, aim: { ad: 6.9, radar: 1, guns: 0.7, air: 1, tent: 4 } }),
+};
+
 const SKILL = { training: { trick: 0.3, slip: 3, know: 0.2, rest: 1.2 }, field: { trick: 1, slip: 1, know: 0.5, rest: 1 }, elite: { trick: 1.5, slip: 0.4, know: 0.75, rest: 0.6 } };
 // قوة الروبوت من رتبته: ملازم يخطي ويتأخر، وفريق أول نخبة كاملة، واللي بينهم درجة درجة
 const mix = (a, b, k) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : typeof a === 'number' ? a + (b - a) * k : a);
@@ -47,11 +60,13 @@ export class PersonaBot extends StrategicBotAI {
     if (x != null) opts.difficulty = x < 0.35 ? 'training' : x < 0.85 ? 'field' : 'elite';
     super(state, net, opts);
     if (x != null) this.p = between(R.BOT, x);
-    const c = this.who = PERSONAS[persona], j = () => this.rand(0.85, 1.18);
+    const own = PERSONAS[persona], c = this.who = own.chief ? { ...own, manual: null, ...own.chief } : own, j = () => this.rand(0.85, 1.18);
     this.skill = x == null ? SKILL[this.difficulty] : between(SKILL, x);
+    // قادة البطولة: خططهم أقوى (chief)، وما يسرحون ويرتاحون أقل. بس سرعة يدهم وعينهم، وذخيرتهم وفلوسهم، مثل أي لاعب
+    this.chief = !!own.chief; if (this.chief) this.skill = { trick: 2.2, slip: 0, know: 1, rest: 0.3 };
     // نفس الطبع، بس كل جولة تفرق شوي
     this.tempo = c.tempo * j();
-    this.p = { ...this.p, think: this.p.think.map((v) => v * this.tempo), reaction: this.p.reaction.map((v) => v * j()), fakeFortify: c.fakes, adapt: false };
+    this.p = { ...this.p, think: this.p.think.map((v) => v * this.tempo * (this.chief ? 0.7 : 1)), reaction: this.p.reaction.map((v) => v * j()), fakeFortify: c.fakes, adapt: false };
     this.wave = [c.wave[0] * j() * this.skill.rest * (state.autoDefense ? 0.75 : 0.5), c.wave[1] * j()];
     const opens = (!state.autoDefense && c.manual) || c.opens;
     this.open = opens[Math.floor(this.rng() * opens.length)];
@@ -80,7 +95,7 @@ export class PersonaBot extends StrategicBotAI {
   }
   get angry() { return this.who.mood === 'rage' && this.state.time - this.hurtAt < 25; }
   get hiding() { return this.who.mood === 'turtle' && this.state.time - this.hurtAt < 12; }
-  get push() { return this.state.time >= this.state.doubleAt || (this.behind && !this.hiding); }
+  get push() { return (this.who.press && this.state.time > 60) || this.state.time >= this.state.doubleAt || (this.behind && !this.hiding); }
 
   reserve() { return super.reserve() * (this.angry ? 0.2 : this.who.reserve); }
 
@@ -117,6 +132,8 @@ export class PersonaBot extends StrategicBotAI {
     // دفاعه طايح؟ أي لاعب يشوفها فرصة على الخيام
     if (noAD && this.difficulty !== 'training') w.tent = (w.tent + 2) * 3;
     if (this.behind || S.time >= S.doubleAt) w.tent *= 1.6; w.ad *= 1.8;
+    // القائد يكسر الدفاع الجوي أول، وإذا طاح كله على الخيام
+    if (this.chief) { if (noAD) { w.ad = w.radar = w.guns = 0.2; w.tent *= 2; } else { w.ad *= 2; w.radar *= 0.4; w.guns *= 0.4; w.tent *= 0.5; } }
     if (this.who.reads) { const k = this.seenKinds; if (k.JET >= 2) w.air += 4; w.missile = k.MISSILE > k.DRONE ? 1 : 0; w.drone = k.DRONE > k.MISSILE ? 1 : 0; }
     const list = [];
     for (const s of slots) {
