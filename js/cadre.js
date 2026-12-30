@@ -6,9 +6,9 @@ const NS = 'http://www.w3.org/2000/svg';
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (a, b, t) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 const snap = (a, b, t) => { const k = clamp((t - a) / (b - a)); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; };
 const mix = (a, b, k) => a + (b - a) * k, mix2 = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)];
-const S = (tag, a = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+export const S = (tag, a = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
 const P = (d, fill, more = {}) => S('path', { d, fill, ...more });
-const INK = '#2a2417', BROW = [-95, -386]; // مكان الرسغ وقت التحية
+export const INK = '#2a2417', BROW = [-95, -386]; // مكان الرسغ وقت التحية
 
 // ذراع بمفصل كوع: نعطيها الكتف واليد وهي تحسب الكوع
 function arm(cloth, dark, skin) {
@@ -24,7 +24,7 @@ function arm(cloth, dark, skin) {
 }
 
 // شخصية واقفة، وأصلها بين القدمين. look: لوين يناظر (-1 يسار، 1 يمين)
-function person({ skin, shade, cloth, dark, pants, hat, face, look = 0, tape = '' }) {
+export function person({ skin, shade, cloth, dark, pants, hat, face, look = 0, tape = '' }) {
   const g = S('g'), id = Math.random().toString(36).slice(2, 7), line = { stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round' };
   const defs = S('defs', {}, S('pattern', { id: `c${id}`, width: 74, height: 62, patternUnits: 'userSpaceOnUse' }, S('rect', { width: 74, height: 62, fill: cloth }), P('M4 10c10-9 24-4 30 1s-6 12-16 10S-2 17 4 10ZM44 34c9-6 24-3 26 5s-12 9-20 8-14-7-6-13ZM12 44c8-3 16 1 15 7s-12 8-18 4-4-9 3-11Z', dark, { opacity: 0.5 }), P('M44 6c8-3 15 1 14 6s-13 5-17 2-2-6 3-8ZM30 26c5-2 9 1 8 4s-9 4-11 1 0-4 3-5Z', '#d9c896', { opacity: 0.45 })));
   const legs = [-1, 1].map(() => { const l = S('path', { fill: 'none', stroke: INK, 'stroke-width': 45, 'stroke-linecap': 'butt' }), b = S('path', { fill: 'none', stroke: pants, 'stroke-width': 38 }), boot = S('g', {}, P('M-24-34H21V-14C31-12 40-7 40 0V7H-25Z', '#3a2f22', line), P('M-25 1H40V8H-25Z', '#1d1710'), P('M-20-27H18M-20-20H18', 'none', { stroke: '#6a583f', 'stroke-width': 3 })); return { l, b, boot, g: S('g', {}, l, b, boot) }; });
@@ -59,7 +59,7 @@ function person({ skin, shade, cloth, dark, pants, hat, face, look = 0, tape = '
 }
 
 // كتّافة تنحط بأي مكان وزاوية
-function board(i) { const e = epaulette(i), g = S('g'); e.setAttribute('width', 34); e.setAttribute('height', 74.8); e.setAttribute('x', -17); e.setAttribute('y', -37.4); g.append(e); return { g, set([x, y], a, s = 1, o = 1) { g.setAttribute('transform', `translate(${x} ${y}) rotate(${a}) scale(${s})`); g.style.opacity = o; } }; }
+export function board(i) { const e = epaulette(i), g = S('g'); e.setAttribute('width', 34); e.setAttribute('height', 74.8); e.setAttribute('x', -17); e.setAttribute('y', -37.4); g.append(e); return { g, set([x, y], a, s = 1, o = 1) { g.setAttribute('transform', `translate(${x} ${y}) rotate(${a}) scale(${s})`); g.style.opacity = o; } }; }
 
 export function makeCadre({ from, to, name }) {
   const svg = S('svg', { viewBox: '0 0 900 640', class: 'px-cadre', 'aria-hidden': 'true' }), FLOOR = 622, X = 450, top = RANKS.length - 1;

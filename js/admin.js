@@ -15,6 +15,9 @@ export const mode = {
 // 2 ضد 2: «أنا بس» محفوظة في هالجهاز، وما تشتغل إلا لحساب الأدمن
 export const duoMine = { get on() { return mode.boss && box.get('7rb.duome') === 'on'; }, set(on) { box.set('7rb.duome', on ? 'on' : null); } };
 
+// البطولة: «أنا بس» محفوظة في هالجهاز
+export const cupMine = { get on() { return mode.boss && box.get('7rb.cupme') === 'on'; }, set(on) { box.set('7rb.cupme', on ? 'on' : null); } };
+
 const $ = (id) => document.getElementById(id);
 const SWITCHES = [
   ['store', 'المتجر', 'يختفي المتجر وصفحة القاعدة والعملات. وكل لاعب يبقى على شكله اللي مركّبه.'],
@@ -40,7 +43,7 @@ export class Admin {
       row.className = 'admin-row'; label.className = 'toggle'; box.type = 'checkbox'; box.id = `admin-${key}`; title.textContent = name; state.className = 'admin-state'; note.className = 'note'; note.textContent = about;
       label.append(box, knob, title, state); row.append(label, note); this.boxes[key] = { box, state };
       box.onchange = () => this.flip(key, box.checked); return row;
-    }), this.duoRow(), this.directRow());
+    }), this.duoRow(), this.cupRow(), this.directRow());
   }
 
   // 2 ضد 2: مقفل، أو الأدمن يجربه لحاله، أو للكل
@@ -56,6 +59,22 @@ export class Admin {
     if (this.busy || to === this.duoNow) return; this.busy = 'duo'; this.want = to; $('admin-error').textContent = ''; this.render();
     const live = this.account.switches?.duo === true, r = live === (to === 'all') ? {} : await this.account.setSwitch('duo', to === 'all'); this.busy = null;
     if (r.error) { $('admin-error').textContent = errorText(r.error); this.audio.deny(); } else { duoMine.set(to === 'me'); this.audio.click(); }
+    this.render(); this.act.modeChanged();
+  }
+
+  // بطولة الأركان: نفس الثلاث حالات
+  cupRow() {
+    const row = document.createElement('div'), title = document.createElement('b'), note = document.createElement('p'), line = document.createElement('div');
+    row.className = 'admin-row'; title.textContent = 'بطولة الأركان'; note.className = 'note'; line.className = 'line direct-pick'; line.setAttribute('role', 'radiogroup'); line.setAttribute('aria-label', title.textContent);
+    note.textContent = 'مقفل: يختفي زر البطولة والقائد اللي يتحداك من الرئيسية. أنا بس: تطلع لك في هالجهاز بس، وجوائزها ولقبها تنحسب لك. الكل: تطلع لكل اللاعبين. ولقب «ركن» يبقى للي أخذه حتى لو قفلتها.';
+    this.cups = [['off', 'مقفل'], ['me', 'أنا بس'], ['all', 'الكل']].map(([to, name]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = name; b.dataset.to = to; b.id = `cup-${to}`; b.setAttribute('role', 'radio'); b.onclick = () => this.cup(to); return b; });
+    line.append(...this.cups); row.append(title, line, note); return row;
+  }
+  get cupNow() { return this.account.switches?.cup === true ? 'all' : cupMine.on ? 'me' : 'off'; }
+  async cup(to) {
+    if (this.busy || to === this.cupNow) return; this.busy = 'cup'; this.want = to; $('admin-error').textContent = ''; this.render();
+    const live = this.account.switches?.cup === true, r = live === (to === 'all') ? {} : await this.account.setSwitch('cup', to === 'all'); this.busy = null;
+    if (r.error) { $('admin-error').textContent = errorText(r.error); this.audio.deny(); } else { cupMine.set(to === 'me'); this.audio.click(); }
     this.render(); this.act.modeChanged();
   }
 
@@ -98,6 +117,8 @@ export class Admin {
     for (const b of this.picks) { const on = b.dataset.to === link; b.classList.toggle('primary', on); b.setAttribute('aria-checked', on); b.disabled = !!this.busy; }
     const duo = this.busy === 'duo' ? this.want : this.duoNow;
     for (const b of this.duos) { const on = b.dataset.to === duo; b.classList.toggle('primary', on); b.setAttribute('aria-checked', on); b.disabled = !!this.busy; }
+    const cup = this.busy === 'cup' ? this.want : this.cupNow;
+    for (const b of this.cups) { const on = b.dataset.to === cup; b.classList.toggle('primary', on); b.setAttribute('aria-checked', on); b.disabled = !!this.busy; }
     for (const [key, { box, state }] of Object.entries(this.boxes)) {
       const mine = this.busy === key, on = mine ? this.want : this.account.switches?.[key] !== false;
       box.checked = on; box.disabled = !!this.busy; state.textContent = mine ? 'لحظة…' : on ? 'شغّالة عند الكل' : 'مقفلة عند الكل'; state.classList.toggle('on', on && !mine);
