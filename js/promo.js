@@ -50,10 +50,10 @@ function crate() {
 
 let live = null;
 // from وto أرقام الرتب، وname اسم اللاعب
-export function celebrate({ from, to, name, audio, done }) {
+export function celebrate({ from, to, name, face, audio, done }) {
   live?.();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const root = el('div'), rays = el('div', 'px-rays'), halo = el('div', 'px-halo'), stage = el('div', 'px-stage'), shade = el('div', 'px-shade'), badge = el('div', 'px-badge'), text = el('div', 'px-text'), cv = el('canvas'), flash = el('div', 'px-flash'), field = el('div', 'px-field'), cadre = makeCadre({ from, to, name }), { box, lid, glow } = crate();
+  const root = el('div'), rays = el('div', 'px-rays'), halo = el('div', 'px-halo'), stage = el('div', 'px-stage'), shade = el('div', 'px-shade'), badge = el('div', 'px-badge'), text = el('div', 'px-text'), cv = el('canvas'), flash = el('div', 'px-flash'), field = el('div', 'px-field'), cadre = makeCadre({ from, to, name, face }), { box, lid, glow } = crate();
   root.id = 'promo'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', `ترقيت إلى ${RANKS[to].name}`);
   badge.append(epaulette(to)); const ok = el('button', 'btn primary big', 'دق التحية');
   text.append(el('p', '', `مبروك ${name || ''}`.trim()), el('h2', '', RANKS[to].name), el('p', 'px-from', `ترقيت من ${RANKS[from].name}`), ok);
