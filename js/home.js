@@ -1,6 +1,6 @@
 // الصفحة الرئيسية: اللعب، الأصدقاء، حسابي، الإعدادات. وبطاقة الدعوة اللي تطلع فوق أي قائمة.
 import { duelText } from './duel.js';
-import { drawNext, marks, titleOf } from './hooks.js';
+import { drawNext, marks, titleOf, ruknTag } from './hooks.js';
 import { errorText } from './account.js';
 import { store } from './ui.js';
 import { RANKS, epaulette, insignia, rankIndex, rankName, rankProgress, renderTrack } from './ranks.js';
@@ -231,7 +231,7 @@ export class Home {
   // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب
   boardRow(p) {
     const li = el('li', p.me ? 'me' : ''), who = el('span', 'who'); li.dataset.place = p.place;
-    who.append(el('small', '', rankName(p.points)), el('b', '', p.name), ...marks(p));
+    const name = el('span', 'nm'), rank = el('small', '', rankName(p.points)); name.append(el('b', '', p.name), ...marks(p)); rank.append(...ruknTag(p)); who.append(name, rank); li.classList.toggle('rukn', p.rukn > 0);
     li.append(el('i', 'place', p.place), this.flags.badge(p), epaulette(rankIndex(p.points)), who, el('span', 'pts', p.points.toLocaleString('en-US')));
     return li;
   }
@@ -334,7 +334,7 @@ export class Home {
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view; $('play-duo').hidden = !liveOn('duo') && !duoMine.on;
     $('home').dataset.account = s; if (s === 'ready') this.pullLook();
-    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes'].includes(this.view) ? 'play' : this.view;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes', 'cup'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
     this.notes.track(A); this.renderAlerts();
@@ -347,8 +347,8 @@ export class Home {
     const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
     $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
       : `رتبتك ${rankName(pts)} ومعك ${pts.toLocaleString('en-US')} نقطة${next ? `، باقي ${(next.at - pts).toLocaleString('en-US')} على ${next.name}` : ''}`;
-    $('me-rank').textContent = s === 'ready' ? [rankName(pts), titleOf(A.me.items)].filter(Boolean).join('، ') : 'عشان تحفظ رتبتك';
-    $('tile-badge').replaceChildren(epaulette(rankIndex(pts))); $('tile-rank').textContent = rankName(pts);
+    $('me-rank').textContent = s === 'ready' ? [rankName(pts), !A.me.rukn && titleOf(A.me.items)].filter(Boolean).join('، ') : 'عشان تحفظ رتبتك'; if (s === 'ready') $('me-rank').append(...ruknTag(A.me));
+    $('tile-badge').replaceChildren(epaulette(rankIndex(pts))); $('tile-rank').textContent = rankName(pts); if (A.me) $('tile-rank').append(...ruknTag(A.me)); $('tile-badge').classList.toggle('rukn', A.me?.rukn > 0); this.cup?.draw();
     $('tile-bar').style.width = `${rankProgress(pts) * 100}%`; $('tile-points').textContent = next ? `${pts.toLocaleString('en-US')} / ${next.at.toLocaleString('en-US')} نقطة` : `${pts.toLocaleString('en-US')} نقطة`;
     const w = A.me?.wins || 0, l = A.me?.losses || 0;
     $('st-points').textContent = pts.toLocaleString('en-US'); $('st-wins').textContent = w; $('st-losses').textContent = l; $('st-rate').textContent = `${w + l ? Math.round((w / (w + l)) * 100) : 0}%`;
