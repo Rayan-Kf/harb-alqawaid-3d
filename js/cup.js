@@ -87,7 +87,7 @@ export class Cup {
   challenge() {
     const day = new Date().toDateString(), hero = document.querySelector('.hero-text'), view = hero?.closest('.view');
     if (this.dare) { if (this.dareFor !== this.state?.level || this.left) { this.dare.remove(); this.dare = null; } return; }
-    if (!this.state || this.left || store.get('7rb.dare') === day || document.querySelector('.pop-card:not(.hidden), #hello:not(.hidden), #promo')) return;
+    if (!this.state || this.left || store.get('7rb.dare') === day || document.querySelector('.pop-card:not(.hidden), #hello:not(.hidden), #promo, .news')) return;
     const w = hero.getBoundingClientRect().left - view.getBoundingClientRect().left, h = view.querySelector('.tiles').getBoundingClientRect().top - view.getBoundingClientRect().top; if (w < 560 || h < 250) return;
     const c = this.chief, close = btn('x', '✕', () => { this.dare?.remove(); this.dare = null; }); close.setAttribute('aria-label', 'إغلاق'); this.dareFor = this.state.level; store.set('7rb.dare', day);
     const talk = el('div', 'talk', close, el('b', '', c.dare), el('p', '', c.me), el('p', '', `اهزمني وخذ ${num(c.prize)}.`), btn('cup-btn gold', 'واجهه', () => { this.dare?.remove(); this.dare = null; this.home.go('cup'); }));
