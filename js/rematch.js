@@ -1,8 +1,9 @@
 // جيم جديد مع نفس الخصم بعد اللعب العشوائي: لازم الاثنين يضغطون، وإذا واحد طلع خلاص. الروبوت يوافق دايم.
+import { Duel } from './duel.js';
 const $ = (id) => document.getElementById(id);
 
 export class Rematch {
-  constructor(game) { this.game = game; this.reset(); $('result-rematch').onclick = () => this.ask(); }
+  constructor(game) { this.game = game; this.duel = new Duel(game); this.reset(); $('result-rematch').onclick = () => this.ask(); }
 
   // جولة جديدة أو طلعت من الغرفة: ننسى اللي قبل
   reset() { clearTimeout(this.timer); this.mine = this.foe = this.gone = this.on = false; }
@@ -12,6 +13,7 @@ export class Rematch {
 
   // شاشة النتيجة طلعت
   show() {
+    this.duel.show();
     this.on = !!this.game.random;
     this.gone = this.gone || (this.on && !this.robot() && !this.game.session?.peer);
     this.draw();

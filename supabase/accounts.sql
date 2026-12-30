@@ -553,3 +553,46 @@ do $$ declare f regprocedure; begin
     execute format('grant execute on function %s to anon', f);
   end loop;
 end $$;
+
+-- سجل المواجهات بين صديقين: كم فاز كل واحد على الثاني. ما له دخل بالنقاط.
+-- الجولة توصل نتيجتها من الجهازين، فأول واحد ينحسب، والثاني (نفس مدة الجولة ومن الطرف الثاني) ما ينحسب مرة ثانية
+create table app.duels (
+  a uuid not null references app.players(id) on delete cascade, b uuid not null references app.players(id) on delete cascade,
+  a_wins int not null default 0, b_wins int not null default 0,
+  told uuid, secs int, at timestamptz not null default now(), -- مين بلّغ عن آخر جولة، وكم مدتها. فاضي إذا الاثنين بلّغوا
+  primary key (a, b), check (a < b)
+);
+create index duels_b on app.duels (b);
+alter table app.duels enable row level security;
+
+create function app.duel(x uuid, y uuid) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce((select case when a = x then jsonb_build_object('won', a_wins, 'lost', b_wins) else jsonb_build_object('won', b_wins, 'lost', a_wins) end
+    from app.duels where a = least(x, y) and b = greatest(x, y)), '{"won": 0, "lost": 0}'::jsonb) $$;
+
+create function public.game_duel(p_key text, p_id uuid, p_outcome text, p_seconds int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.me(p_key); d app.duels%rowtype; first uuid; took int := greatest(0, coalesce(p_seconds, 0));
+begin
+  if me is null then return jsonb_build_object('error', 'no_account'); end if;
+  if p_id is null or not app.are_friends(me, p_id) then return jsonb_build_object('error', 'not_friends'); end if;
+  if p_outcome is null or p_outcome not in ('win', 'loss') then return app.duel(me, p_id); end if;
+  insert into app.duels (a, b, at) values (least(me, p_id), greatest(me, p_id), '-infinity') on conflict do nothing;
+  select * into d from app.duels where a = least(me, p_id) and b = greatest(me, p_id) for update;
+  if d.told = p_id and abs(d.secs - took) <= 10 and d.at > now() - interval '15 minutes' then
+    update app.duels set told = null where a = d.a and b = d.b; -- نفس الجولة من الطرف الثاني
+  elsif d.at < now() - make_interval(secs => least(60, greatest(10, took))) then -- جولة جديدة ما تخلص قبل مدتها، فاللي أسرع من كذا بلاغ مكرر
+    first := case when p_outcome = 'win' then me else p_id end;
+    update app.duels set a_wins = a_wins + (first = d.a)::int, b_wins = b_wins + (first = d.b)::int, told = me, secs = took, at = now() where a = d.a and b = d.b;
+  end if;
+  return app.duel(me, p_id);
+end $$;
+revoke all on function app.duel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.game_duel(text, uuid, text, int) from public, authenticated;
+grant execute on function public.game_duel(text, uuid, text, int) to anon;
+
+-- المزامنة ترجع السجل مع كل صديق
+do $$
+declare old text := pg_get_functiondef('public.game_sync(text,text)'::regprocedure); was text := 'then p.status else ''offline'' end) order by p.name)'; begin
+  if position(was in old) = 0 then raise exception 'game_sync changed'; end if;
+  execute replace(old, was, 'then p.status else ''offline'' end) || app.duel(me, p.id) order by p.name)');
+end $$;
