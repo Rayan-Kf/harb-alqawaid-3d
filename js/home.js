@@ -12,6 +12,7 @@ import { enterDuo } from './layout.js';
 import { Flags } from './flags.js';
 import { Guide, showWin, showNow } from './guide.js';
 import { Notes, noteText, ago } from './notes.js';
+import { Hero } from './hero.js';
 import { initJoin, showPin, botPlays, FREE_BOT } from './join.js';
 import { FlagEditor, drawFlag, cleanLine, MAX_WIN } from './flag.js';
 
@@ -48,7 +49,7 @@ export class Home {
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
     document.addEventListener('pointerdown', (e) => { if (this.alerts && !e.target.closest('#alerts, #bell')) { this.alerts = false; this.render(); } });
 
-    this.join = initJoin(this);
+    this.join = initJoin(this); this.hero = new Hero(this);
 
     $('set-shake').checked = store.get('7rb.shake') !== 'off'; act.shake($('set-shake').checked);
     $('set-shake').onchange = () => { const on = $('set-shake').checked; store.set('7rb.shake', on ? 'on' : 'off'); act.shake(on); };
@@ -165,7 +166,7 @@ export class Home {
     const me = this.account.me; if (!me || $('home').classList.contains('hidden')) return;
     const now = rankIndex(me.points ?? 0); let id, seen;
     try { const was = localStorage.getItem('7rb.rank') || '', next = `${me.id}:${now}`; if (was === next) return; [id, seen] = was.split(':'); localStorage.setItem('7rb.rank', next); } catch { return; }
-    if (String(me.id) === id && now > Number(seen)) celebrate({ from: Number(seen), to: now, name: me.name, audio: this.act.audio });
+    if (String(me.id) === id && now > Number(seen)) celebrate({ from: Number(seen), to: now, name: me.name, face: me.face, audio: this.act.audio });
   }
   hide() { $('home').classList.add('hidden'); }
   go(view) {
@@ -334,7 +335,7 @@ export class Home {
     for (const b of document.querySelectorAll('#home-nav button, [data-go]')) { const v = b.dataset.view || b.dataset.go; if (GATE[v] && !b.classList.contains('rank-tile')) b.hidden = shut(v); } document.querySelector('.tile.missions').hidden = !isLive('missions');
     $('home').dataset.view = this.view; $('play-duo').hidden = !liveOn('duo') && !duoMine.on;
     $('home').dataset.account = s; if (s === 'ready') this.pullLook();
-    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes', 'cup'].includes(this.view) ? 'play' : this.view;
+    const inSet = SETTINGS.includes(this.view), tab = inSet ? 'settings' : ['board', 'modes', 'cup', 'hero'].includes(this.view) ? 'play' : this.view;
     $('home').classList.toggle('in-settings', inSet);
     for (const b of document.querySelectorAll('#home-nav button, #set-nav button')) b.setAttribute('aria-current', b.dataset.view === (b.closest('#set-nav') ? this.view : tab) ? 'page' : 'false');
     this.notes.track(A); this.renderAlerts();
@@ -342,7 +343,7 @@ export class Home {
     $('nav-count').textContent = count || ''; $('nav-count').classList.toggle('hidden', !count);
     const online = A.friends.filter((f) => f.status !== 'offline').length;
     $('friends-online').textContent = s === 'ready' && A.friends.length ? `${online} من ${A.friends.length} متصلين` : '';
-    $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
+    this.hero?.draw(); $('me-name').textContent = s === 'ready' ? A.me.name : s === 'none' ? 'سوّ حسابك' : 'حسابي';
     this.drawMe(); if (s === 'ready') $('me-name').append(...marks(A.me)); drawNext(this);
     const pts = A.me?.points || 0, next = RANKS[rankIndex(pts) + 1];
     $('career-text').textContent = s === 'none' ? 'سوّ حساب وابدأ مشوارك من ملازم إلى فريق أول'
