@@ -48,4 +48,9 @@ export const MORE = {
   "خوذة": "Helmet", "شماغ": "Shemagh", "بدون قبعة": "No hat", "خفيفة": "Stubble", "شنب": "Mustache", "لحية": "Beard", "لحية وشنب": "Full beard", "شمسية": "Sunglasses",
   "نظر": "Glasses", "رملي": "Sand", "زيتي": "Olive", "كحلي": "Navy", "ثلجي": "Snow", "بني": "Brown", "اللون": "Color", "احفظ شخصيتك": "Save character",
   "محفوظة": "Saved", "شكل عشوائي": "Random look",
+  "حسابك بدون رمز سري، وممكن تضيع نقاطك. حطه بعد الجولة.": "Your account has no passcode and you could lose your points. Set one after the match.", "بدون رمز ممكن يضيع حسابك ونقاطك إذا غيّرت جهازك أو تغيّر رابط اللعبة. ياخذ 10 ثواني.": "Without a passcode you could lose your account and points if you change device or the game link changes. It takes 10 seconds.",
+  "الجديد في اللعبة": "New in the game", "وش الجديد؟": "What's new?", "شفها": "See it", "تلقاها في أي وقت من الجرس فوق": "Find it any time under the bell",
+  "ادخل البطولة": "Enter the cup", "صممها الحين": "Design it now", "خمسة قادة من نقيب إلى فريق أول. اهزمهم كلهم وخذ لقب «ركن» و17,000 عملة.": "Five commanders from Captain to General. Beat them all for the Staff title and 17,000 coins.", "شماغ وخوذة ولحية ونظارة. كلها مجانية، ويشوفك خصمك فيها قبل الجولة.": "Shemagh, helmet, beard and glasses. All free, and your opponent sees it before the match.",
+  "سلسلة الفوز": "Win streak", "3 ورا بعض بألف عملة، و5 بثلاثة آلاف وشارة نار.": "3 in a row pays 1,000 coins, 5 pays 3,000 and a fire badge.", "وين كان القائد؟": "Where was the commander?", "إذا خسرت، تشوف أي خيمة كان فيها قائد خصمك.": "When you lose, you see which tent held your opponent's commander.",
+  "مجموعات المتجر": "Store sets", "كمّل مجموعة وخذ لقب وتاج ذهبي جنب اسمك.": "Complete a set for a title and a gold crown next to your name.", "بطولة الأركان، صمم شخصيتك": "Chiefs of Staff Cup, Design your character", "صمم شخصيتك، سلسلة الفوز": "Design your character, Win streak",
 };
