@@ -100,7 +100,7 @@ export class Cup {
   async fight(cfg) {
     const side = lang === 'en' ? -1 : 1, g = this.game, U = g.setupScreen, c = this.chief, A = this.account, me = A.me || {}; this.want = false;
     U.hide(); $('hud').classList.add('hidden');
-    const mine = el('div', 'half mine', officer('me', rankIndex(me.points || 0), { look: -0.8 * side, rukn: me.rukn > 0 }), el('div', 'plate', el('b', '', U.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag(me)))); mine.querySelector('b').dataset.name = '';
+    const mine = el('div', 'half mine', officer(me.face, rankIndex(me.points || 0), { look: -0.8 * side, rukn: me.rukn > 0 }), el('div', 'plate', el('b', '', U.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag(me)))); mine.querySelector('b').dataset.name = '';
     const foe = el('div', 'half foe', officer(c.name, c.rank, { look: 0.8 * side }), el('div', 'plate', el('b', '', c.name), el('span', '', RANKS[c.rank].name, el('i', 'bot', 'روبوت'))));
     const box = this.screen('cup-vs', el('h2', '', `بطولة الأركان، المستوى ${CHIEFS.indexOf(c) + 1} من 5`), el('div', 'halves', mine, foe), el('strong', '', 'VS'), el('div', 'fact him', el('b', '', 'طبعه'), c.says), el('div', 'fact same', el('b', '', 'نفس اللي عندك'), 'نفس الذخيرة والوقت، وما يشوف من قاعدتك إلا اللي تشوفه أنت من قاعدته.'));
     const [r] = await Promise.all([A.call('cup', { p_do: 'start' }), wait(3600)]); this.take(r);
@@ -134,7 +134,7 @@ export class Cup {
       const prize = el('div', 'prize', coin(), el('bdi', '', `+${num(r.prize)}`));
       if (r.champion) {
         text.append(el('h2', 'gold', 'بطل الأركان'), el('p', '', 'هزمت القادة الخمسة بدون ولا خسارة.'), el('div', 'now-rank', epaulette(rank), el('div', '', el('b', '', me.name || 'أنت'), el('span', '', rankName(me.points || 0), ...ruknTag({ rukn: 1 })))), el('p', '', 'اللقب يبقى لك، ويطلع جنب رتبتك عند خصمك وفي ترتيب اللاعبين.'), prize, row);
-        text.querySelector('.now-rank b').dataset.name = ''; prize.append(el('small', '', 'و 700 نقطة')); row.append(btn('cup-btn', 'الرئيسية', () => this.back())); put('champ', officer('me', rank, { salute: true, smile: 1, rukn: true, box: BOX }));
+        text.querySelector('.now-rank b').dataset.name = ''; prize.append(el('small', '', 'و 700 نقطة')); row.append(btn('cup-btn', 'الرئيسية', () => this.back())); put('champ', officer(me.face, rank, { salute: true, smile: 1, rukn: true, box: BOX }));
       } else if (r.outcome === 'win') {
         const n = 4 - level; text.append(el('h2', '', `هزمت ${c.name}`), el('p', '', `وقف لك التحية. باقي بينك وبين اللقب ${n === 1 ? 'قائد واحد' : n === 2 ? 'قائدين' : `${n} قادة`}.`), prize, pips(level + 1, level + 1), row);
         row.append(btn('cup-btn', `واجه ${CHIEFS[level + 1].name}`, () => { this.back(); this.enter(); }), btn('cup-ghost', 'أكمّل بعدين', ladder)); put('win', officer(c.name, c.rank, { salute: true, look: 0.4, box: BOX }));
