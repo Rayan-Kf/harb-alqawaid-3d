@@ -864,7 +864,7 @@ export class GameState {
     this.phase = 'over';
     this.winner = winner;
     this.endReason = reason;
-    this.emit('game_over', { winner, reason, ...extra });
+    this.emit('game_over', { winner, reason, spots: [this.sides.player.general, this.sides.enemy.general], ...extra }); // الجولة خلصت، فمكان القائدين ما عاد سر
   }
 
   threatsFor(side) {
