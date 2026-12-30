@@ -43,9 +43,8 @@ function nextLine(home, a, points, before) {
   if (a) box.push(home.flags.badge(a.p)); box.push(text); return box;
 }
 export function drawNext(home) {
-  const box = $('next-up'), B = home.board, me = home.account.me, on = !!(B?.mine && me && isLive('board') && B.total > 1); box.hidden = !on; if (!on) { box.dataset.key = ''; return; }
-  const a = above(B, me.points), key = `${a?.p.name}|${a?.p.flag}|${a?.need}|${me.points}`; if (box.dataset.key === key) return; box.dataset.key = key;
-  box.replaceChildren(...nextLine(home, a, me.points));
+  const box = $('next-up'), B = home.board, me = home.account.me, on = !!(B?.mine && me && isLive('board') && B.total > 1); box.hidden = !on; if (!on) return;
+  box.replaceChildren(...nextLine(home, above(B, me.points), me.points)); // كل مرة من جديد: رسمة العلم توصل بعد الاسم بشوي
 }
 
 // ---------- السلسلة ----------
