@@ -98,7 +98,8 @@ export class Cup {
   }
 
   // ---------- المواجهة ----------
-  enter() { if (this.left) return; this.game.openSetup('random'); this.want = true; this.game.setupScreen.render(); }
+  enter() { if (!this.left) this.home.pinned(() => this.setup()); }
+  setup() { this.game.openSetup('random'); this.want = true; this.game.setupScreen.render(); }
 
   async fight(cfg) {
     const side = lang === 'en' ? -1 : 1, g = this.game, U = g.setupScreen, c = this.chief, A = this.account, me = A.me || {}; this.want = false;
