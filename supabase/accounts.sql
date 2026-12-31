@@ -774,7 +774,7 @@ begin
   if c.round_at > now() - interval '30 seconds' or c.round_at < now() - interval '60 minutes' or (c.level = 6 and c.run_at > now() - interval '5 minutes') then
     return jsonb_build_object('error', 'too_fast') || app.cup_state(p.id);
   end if;
-  was := c.level; prize := (array[500, 750, 1000, 1500, 2000, 3000, 17000])[was + 1];
+  was := c.level; prize := (array[250, 500, 750, 1000, 1500, 2000, 12000])[was + 1];
   update app.players set coins = coins + prize, points = points + case when was = 6 then 700 else 0 end, rukn = rukn + case when was = 6 then 1 else 0 end where id = p.id;
   update app.cups set level = case when was = 6 then 0 else was + 1 end, best = greatest(best, was + 1), round = null, round_at = null, slipped = false,
     run_at = case when was = 6 then null else run_at end, back_at = case when was = 6 then now() + interval '3 days' end where player_id = p.id;
