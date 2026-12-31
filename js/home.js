@@ -41,10 +41,10 @@ export class Home {
     // بدون حساب: التدريب مفتوح، وأول جولتين ضد البوت. والباقي يبي حساب
     const start = this.start = (mode) => {
       const need = account.state !== 'none' ? null : mode === 'random' || mode === 'online' ? 'new' : mode === 'bot' && botPlays() >= FREE_BOT ? 'limit' : null;
-      if (need) this.join.open(need, () => act.play(mode)); else act.play(mode);
+      if (need) this.join.open(need, () => act.play(mode)); else if (mode === 'train') act.play(mode); else this.pinned(() => act.play(mode));
     };
     for (const [id, mode] of [['play-random', 'random'], ['play-friend', 'online']]) $(id).onclick = () => start(mode);
-    $('play-duo').onclick = enterDuo;
+    $('play-duo').onclick = () => this.pinned(enterDuo);
     for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => start(b.dataset.mode);
     this.notes = new Notes();
     $('bell').onclick = () => { this.alerts = !this.alerts; this.render(); };
@@ -189,7 +189,11 @@ export class Home {
     this.renderFriends();
   }
 
+  // حساب بدون رمز ما يدخل أي جولة: نطلب الرمز، وأول ما ينحفظ يكمّل للي كان يبيه
+  pinned(go) { if (this.account.key && this.account.me?.pin === false) this.join.open('must', go); else return go(); }
+
   answer(i, yes) {
+    if (yes && this.account.me?.pin === false) { this.pinned(() => this.answer(i, true)); return null; }
     this.notes.answered(i, yes); const r = this.account.answer(i.id, yes); this.renderInvite();
     if (yes) { this.alerts = false; this.act.join(i); }
     return r;
@@ -270,7 +274,7 @@ export class Home {
     const room = this.act.room();
     const sent = room && this.account.invited.find((i) => i.id === f.id && i.room === room);
     if (sent && !sent.declined) return el('span', 'sent', 'انرسلت الدعوة');
-    return this.button(f.id, sent ? 'اعتذر، ادعُه ثاني' : 'ادعُ', () => this.act.invite(f), 'primary');
+    return this.button(f.id, sent ? 'اعتذر، ادعُه ثاني' : 'ادعُ', () => this.pinned(() => this.act.invite(f)), 'primary');
   }
 
   renderFriends() {

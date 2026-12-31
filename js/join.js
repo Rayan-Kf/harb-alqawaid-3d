@@ -16,15 +16,17 @@ const MODES = {
   won: ['جولة حلوة! احفظ تقدمك', 'اسم ورمز سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'احفظ وكمّل'],
   new: ['سوّ حسابك', 'اسم ورمز سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'سوّ حساب'],
   set: ['حط رمز لحسابك', 'بدون رمز ممكن يضيع حسابك ونقاطك إذا غيّرت جهازك أو تغيّر رابط اللعبة. ياخذ 10 ثواني.', 'احفظ الرمز'],
+  must: ['لازم تحط رمز أول', 'ما تقدر تلعب لين تحط رمز سري لحسابك. ياخذ 10 ثواني، وبعدها تدخل الجولة على طول.', 'احفظ والعب'],
   login: ['هلا فيك من جديد', 'اكتب اسمك ورمزك السري، وترجع لك نقاطك وقاعدتك.', 'ادخل'],
   code: ['ادخل برمز الاسترجاع', 'الرمز الطويل اللي حفظته من «حسابي». بعد ما تدخل حط رمز سري جديد.', 'ادخل'],
 };
 
 export function initJoin(home) {
   const { account, act } = home, box = $('ask-name'), form = $('ask-form'), name = $('ask-user'), pin = $('ask-pin'), code = $('ask-code'), err = form.querySelector('.error'), go = form.querySelector('.btn');
-  const fresh = (m) => m === 'won' || m === 'new' || m === 'limit'; let mode = 'new', then = null, back = null;
+  const fresh = (m) => m === 'won' || m === 'new' || m === 'limit'; let mode = 'new', then = null, back = null, must = false;
   const show = (m) => {
-    mode = m; const isNew = fresh(m); [$('ask-title').textContent, $('ask-text').textContent, go.textContent] = MODES[m]; err.textContent = '';
+    const words = MODES[m]; must = m === 'must'; if (must) m = 'set';
+    mode = m; const isNew = fresh(m); [$('ask-title').textContent, $('ask-text').textContent, go.textContent] = words; err.textContent = '';
     for (const e of form.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(isNew ? 'new' : m);
     $('ask-have').style.visibility = m === 'set' ? 'hidden' : ''; $('ask-have').textContent = isNew ? 'عندي حساب' : 'حساب جديد'; $('ask-gift').hidden = !isNew; $('ask-done').hidden = true; $('ask-main').hidden = false;
   };
@@ -44,7 +46,7 @@ export function initJoin(home) {
     if (mode !== 'code' && pin.value.length < 4) { err.textContent = errorText('pin_form'); pin.focus(); return; }
     go.disabled = true; err.textContent = ''; const isNew = fresh(mode), limit = mode === 'limit', color = store.get('7rb.flag') || 'blue';
     const r = isNew ? await account.register(name.value, color, pin.value) : mode === 'set' ? await account.setPin(pin.value) : mode === 'login' ? await account.login(name.value, pin.value) : await account.loginCode(code.value);
-    go.disabled = false; if (r.error === 'down' && limit) { close()?.(); return; } // السيرفر طايح؟ ما نوقفه عن البوت
+    go.disabled = false; if (r.error === 'down' && (limit || must)) { close()?.(); return; } // السيرفر طايح؟ ما نوقفه عن البوت
     if (r.error) { err.textContent = errorText(r.error); return; }
     act.chime(); store.set('7rb.asked', '');
     if (mode === 'set') { close()?.(); home.render(); return; }
