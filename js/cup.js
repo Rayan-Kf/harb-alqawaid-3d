@@ -77,7 +77,7 @@ export class Cup {
 
   drawPage(back) {
     const lv = back ? -1 : this.state?.level || 0, slip = this.state?.slipped && !back;
-    const head = el('div', 'cup-head', el('div', '', el('h2', '', 'بطولة الأركان'), el('p', '', 'سبعة قادة روبوت، كل واحد أصعب من اللي قبله. خسارة وحدة تطلّعك، وترجع من البداية بعد 3 أيام.')),
+    const head = el('div', 'cup-head', el('div', '', el('h2', '', 'بطولة الأركان'), el('p', '', 'سبعة قادة روبوت، كل واحد أصعب من اللي قبله. خسارة وحدة تطلّعك، وترجع من البداية بعد 3 أيام (أول قائد: ساعة).')),
       back ? el('div', 'cup-back', el('b', '', 'ترجع لها بعد'), clock(back)) : el('div', 'cup-go', btn('cup-btn', `واجه ${this.chief.name}`, () => this.enter()), el('small', '', slip ? 'انتبه: طلعت من نص مواجهة، والمرة الثانية خسارة' : 'تقدمك محفوظ، كمّل متى ما تبي')));
     this.error = el('p', 'error'); this.error.setAttribute('role', 'alert');
     const stairs = el('ol', 'stairs'); CHIEFS.forEach((c, i) => {
@@ -112,7 +112,7 @@ export class Cup {
     this.round = r.round; this.level = r.level; this.on = true;
     g.leaveRoom(); g.newMatch(); g.randomCfg = cfg; U.setRoom({ state: 'idle' }); U.random = true; g.voted = PERSONAS[c.name].maps[0];
     // تفكير إنسان دايم، وبقوة مستواه في البطولة مو رتبته في العشوائي
-    const P = PERSONAS[c.name], was = P.rank, sw = A.switches; P.chief = CHIEF[c.name]; P.rank = P.chief.power; A.switches = { ...sw, mind: true };
+    const P = PERSONAS[c.name], was = P.rank, sw = A.switches; const plan = CHIEF[c.name]; P.chief = plan.plain ? undefined : plan; P.rank = plan.power; A.switches = { ...sw, mind: true };
     try { g.beginRobot({ ...ROBOTS.find((x) => x.name === c.name), rank: c.rank }, cfg); } finally { P.rank = was; delete P.chief; A.switches = sw; }
     box.classList.add('out'); setTimeout(() => box.remove(), 400);
   }
