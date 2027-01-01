@@ -716,7 +716,7 @@ begin
   execute replace(d, was, '''prize'', prize, ''why'', why);');
 end $$;
 
--- بطولة الأركان: سبعة قادة روبوت بالترتيب. خسارة وحدة تطلّعك وترجع من البداية بعد 3 أيام، والعملات اللي جمعتها لك.
+-- بطولة الأركان: سبعة قادة روبوت بالترتيب. خسارة وحدة تطلّعك وترجع من البداية بعد 3 أيام (أول قائد: ساعة)، والعملات اللي جمعتها لك.
 -- السيرفر هو اللي يعرف مستواك ويعطي الجوائز، ومقفلة لين يشغّلها الأدمن. الأدمن يقدر يجربها وهي مقفلة.
 insert into app.switches (name, live) values ('cup', false);
 alter table app.players add column rukn int not null default 0; -- كم مرة فاز بالبطولة. واحد أو أكثر: لقب ركن
@@ -753,7 +753,7 @@ begin
     if c.back_at > now() then return jsonb_build_object('error', 'cup_wait') || app.cup_state(p.id); end if;
     if c.round is not null then
       if c.slipped then
-        update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + interval '3 days' where player_id = p.id;
+        update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + case when c.level = 0 then interval '1 hour' else interval '3 days' end where player_id = p.id;
         return jsonb_build_object('error', 'cup_left') || app.cup_state(p.id);
       end if;
       update app.cups set slipped = true where player_id = p.id;
@@ -767,7 +767,7 @@ begin
     update app.cups set round = null, round_at = null where player_id = p.id;
     return app.cup_state(p.id) || jsonb_build_object('was', c.level, 'prize', 0);
   elsif p_outcome = 'loss' then
-    update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + interval '3 days' where player_id = p.id;
+    update app.cups set level = 0, round = null, round_at = null, slipped = false, run_at = null, back_at = now() + case when c.level = 0 then interval '1 hour' else interval '3 days' end where player_id = p.id;
     return app.cup_state(p.id) || jsonb_build_object('was', c.level, 'prize', 0);
   elsif p_outcome is distinct from 'win' then return jsonb_build_object('error', 'no_round'); end if;
   -- فوز أسرع من المعقول ما ينحسب
