@@ -17,6 +17,7 @@ const MODES = {
   new: ['سوّ حسابك', 'اسم ورمز سري، وتبدأ تجمع نقاط ورتب. بدون إيميل ولا رقم جوال.', 'سوّ حساب'],
   set: ['حط رمز لحسابك', 'بدون رمز ممكن يضيع حسابك ونقاطك إذا غيّرت جهازك أو تغيّر رابط اللعبة. ياخذ 10 ثواني.', 'احفظ الرمز'],
   must: ['لازم تحط رمز أول', 'ما تقدر تلعب لين تحط رمز سري لحسابك. ياخذ 10 ثواني، وبعدها تدخل الجولة على طول.', 'احفظ والعب'],
+  back: ['رجع لك حسابك', 'الرمز المؤقت خلص. حط رمز سري جديد تحفظه عندك.', 'احفظ الرمز'],
   login: ['هلا فيك من جديد', 'اكتب اسمك ورمزك السري، وترجع لك نقاطك وقاعدتك.', 'ادخل'],
   code: ['ادخل برمز الاسترجاع', 'الرمز الطويل اللي حفظته من «حسابي». بعد ما تدخل حط رمز سري جديد.', 'ادخل'],
 };
@@ -25,7 +26,7 @@ export function initJoin(home) {
   const { account, act } = home, box = $('ask-name'), form = $('ask-form'), name = $('ask-user'), pin = $('ask-pin'), code = $('ask-code'), err = form.querySelector('.error'), go = form.querySelector('.btn');
   const fresh = (m) => m === 'won' || m === 'new' || m === 'limit'; let mode = 'new', then = null, back = null, must = false;
   const show = (m) => {
-    const words = MODES[m]; must = m === 'must'; if (must) m = 'set';
+    const words = MODES[m]; must = m === 'must'; if (must || m === 'back') m = 'set';
     mode = m; const isNew = fresh(m); [$('ask-title').textContent, $('ask-text').textContent, go.textContent] = words; err.textContent = '';
     for (const e of form.querySelectorAll('[data-in]')) e.hidden = !e.dataset.in.split(' ').includes(isNew ? 'new' : m);
     $('ask-have').style.visibility = m === 'set' ? 'hidden' : ''; $('ask-have').textContent = isNew ? 'عندي حساب' : 'حساب جديد'; $('ask-gift').hidden = !isNew; $('ask-done').hidden = true; $('ask-main').hidden = false;
@@ -51,6 +52,7 @@ export function initJoin(home) {
     act.chime(); store.set('7rb.asked', '');
     if (mode === 'set') { close()?.(); home.render(); return; }
     if (mode === 'code') { home.keepLook(await account.look(), r.color || account.me?.color || color); home.render(); show('set'); focus(); return; }
+    if (mode === 'login' && account.me?.pin === false) { home.keepLook(await account.look(), r.color || account.me.color || color); home.render(); pin.value = ''; show('back'); focus(); return; } // دخل برمز مؤقت
     if (isNew) { home.lookChanged(); $('ask-main').hidden = true; $('ask-done').hidden = false; $('ask-hi').textContent = account.me?.name || name.value.trim(); $('ask-won').textContent = `${r.gift || 0}`; $('ask-won').parentElement.hidden = !r.gift; $('ask-ok').focus({ preventScroll: true }); pin.value = ''; } else { const f = close(); home.keepLook(await account.look(), r.color || account.me?.color || color); f?.(); }
     home.render();
   };
