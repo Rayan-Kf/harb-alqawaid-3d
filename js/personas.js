@@ -38,8 +38,8 @@ export const PERSONAS = {
 // power: قوة التفكير. الكبار يبدون بدفاعين جويين، وهذا أكثر شي فرق
 const C = (power, open, o) => ({ power, opens: [open], build: [AD, ML, DP, RD, AD], upgrades: ['RADAR', 'LAUNCH_SPEED', 'MAG_MISSILE', 'BATTERY_CAPACITY', 'BATTERY_RELOAD', 'MAG_DRONE'], fakes: 0, fortify: 2, reserve: 0.3, press: true, focus: 0.95, tempo: 0.9, ...o });
 export const CHIEF = {
-  'البرق': C(6.5, [ML, DP, AD, RD], { focus: 0.6, tempo: 0.7 }),
-  'ظل الجبل': C(6, [AD, DP, AD, RD], { manual: [[RD, AD, AD, ML]], fakes: 1, focus: 0.3 }),
+  'البرق': { power: 5, plain: true }, // أول قائد: بطبعه العادي بدون الخطة القوية، عشان الجديد يقدر يعدّيه
+  'ظل الجبل': C(4, [ML, AD, RD, DP], { fakes: 1, focus: 0.3 }),
   'الدرع': C(8, [RD, AD, AD, ML], { focus: 0.8 }),
   'المدار': C(7, [AD, ML, AD, RD], { aim: { ad: 3, radar: 14, guns: 0.5, air: 1, tent: 4 } }),
   'صقر الصحراء': C(8, [RD, AD, AD, ML]),
