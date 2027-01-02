@@ -2,6 +2,7 @@
 // خبر جديد؟ حطه أول القائمة برقم ما تكرر، واللي ما شافه يطلع له. when: ما يطلع إلا إذا الميزة مفتوحة له
 import { officer } from './officer.js';
 import { store } from './ui.js';
+import { DAY } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -35,11 +36,18 @@ export class News {
     const play = button('cup-btn', 'يلا نلعب'), art = el('div', 'news-art', ...big.art.map(([who, rank]) => officer(who, rank, { smile: 0.5, box: '-100 -488 200 332' })));
     const card = el('div', 'news-card', el('div', 'news-top', art, el('div', 'news-big', el('small', '', 'الجديد في اللعبة'), el('h2', '', big.title), el('p', '', big.text), button('cup-btn gold', big.button, big.go))),
       el('div', 'news-more', ...rest.map((n) => { const d = el(n.go ? 'button' : 'div', '', el('b', '', n.title), el('span', '', n.text)); if (n.go) d.onclick = () => close(n.go); return d; })),
-      el('div', 'news-foot', play, el('small', '', 'تلقاها في أي وقت من الجرس فوق')), x);
+      el('div', 'news-foot', play, el('small', '', 'تلقاها في الجرس فوق لمدة يوم')), x);
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', 'وش الجديد؟');
     this.box = el('div', 'news', card); document.body.append(this.box); addEventListener('keydown', esc, true); card.tabIndex = -1; card.focus({ preventScroll: true });
   }
 
-  // سطرها في الجرس
-  row() { const b = el('button', 'btn small', 'شفها'); b.onclick = () => { this.home.alerts = false; this.home.render(); this.show(); }; return el('div', 'news-row', el('div', '', el('b', '', 'وش الجديد؟'), el('span', '', this.list.slice(0, 2).map((n) => n.title).join('، '))), b); }
+  // سطرها في الجرس: يبقى يوم من أول ما طلع، أو لين يضغط «إزالة». وإذا جا خبر جديد يرجع
+  get shelf() { const [ids = '', at = '0'] = (store.get('7rb.newsrow') || '').split('|'); return { ids: ids.split(','), at: +at }; }
+  keep(at) { store.set('7rb.newsrow', `${[...new Set([...this.shelf.ids, ...this.list.map((n) => n.id)])].filter(Boolean).join()}|${at}`); }
+  row() {
+    if (this.list.some((n) => !this.shelf.ids.includes(n.id))) this.keep(Date.now());
+    if (Date.now() - this.shelf.at > DAY) return null;
+    const b = el('button', 'btn small', 'شفها'); b.onclick = () => { this.home.alerts = false; this.home.render(); this.show(); };
+    return el('div', 'news-row', el('div', '', el('b', '', 'وش الجديد؟'), el('span', '', this.list.slice(0, 2).map((n) => n.title).join('، '))), b, this.home.drop('وش الجديد؟', () => this.keep(0)));
+  }
 }
