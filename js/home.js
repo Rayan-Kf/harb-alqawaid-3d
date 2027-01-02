@@ -26,6 +26,8 @@ const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board' }, 
 const saved = (t) => { for (const e of document.querySelectorAll('.look-saved')) e.textContent = t; };
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
+const BIN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.500h16M9 6.500V4.200h6v2.300M6.300 6.500l.9 13.300h9.600l.9-13.300M10 10.500v5.500M14 10.500v5.500"/></svg>';
+
 export class Home {
   // act: { play(mode), invite(friend), join(invite), canJoin(), room(), name(n), color(c), chime() }
   constructor(account, act) {
@@ -222,8 +224,8 @@ export class Home {
     return li;
   }
 
-  // «إزالة» جنب الإشعار
-  drop(what, run) { const b = el('button', 'btn small drop', 'إزالة'); b.setAttribute('aria-label', `إزالة إشعار ${what}`); b.onclick = () => { run(); this.act.audio?.click(); this.render(); }; return b; }
+  // سلة «إزالة» جنب الإشعار
+  drop(what, run) { const b = el('button', 'btn small drop'); b.innerHTML = BIN; b.title = 'إزالة'; b.setAttribute('aria-label', `إزالة إشعار ${what}`); b.onclick = () => { run(); this.act.audio?.click(); this.render(); }; return b; }
 
   // الجرس: دعوات اللعب وطلبات الصداقة ومعها أزرارها، وتحتها سجل اللي راح
   renderAlerts() {
