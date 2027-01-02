@@ -47,7 +47,7 @@ export const MORE = {
   "{} طلّعك من البطولة": "{} knocked you out", "وصلت للمستوى {} من 7.": "You reached level {} of 7.", "وصلت للمستوى {} من 7. والعملات اللي جمعتها لك: {}.": "You reached level {} of 7. The coins you earned are yours: {}.", "ترجع تبدأ من النقيب بعد": "You can start again from the Captain in",
   "شف وين كان قائده": "See where his commander was",
   "صمم شخصيتك": "Design your character", "شخصيتك": "Your character", "كذا يشوفك خصمك قبل الجولة. شكل بس، وما يعطيك أفضلية.": "This is how your opponent sees you before a match. Looks only, no advantage.", "الوجه": "Face", "القبعة": "Headwear", "اللحية": "Beard", "النظارة": "Glasses", "الزي": "Uniform",
-  "لون البشرة": "Skin tone", "لون البشرة {}": "Skin tone {}", "اللون {}": "Color {}", "لون الشعر": "Hair color", "لون الشعر {}": "Hair color {}", "بيريه": "Beret", "كاب ضابط": "Officer cap", "كاب ميداني": "Field cap",
+  "لون البشرة": "Skin tone", "لون البشرة {}": "Skin tone {}", "اللون {}": "Color {}", "لون الشعر": "Hair color", "لون الشعر {}": "Hair color {}", "بريهه": "Beret", "كاب ضابط": "Officer cap", "كاب ميداني": "Field cap",
   "خوذة": "Helmet", "شماغ": "Shemagh", "بدون قبعة": "No hat", "خفيفة": "Stubble", "شنب": "Mustache", "لحية": "Beard", "لحية وشنب": "Full beard", "شمسية": "Sunglasses",
   "نظر": "Glasses", "رملي": "Sand", "زيتي": "Olive", "كحلي": "Navy", "ثلجي": "Snow", "بني": "Brown", "اللون": "Color", "احفظ شخصيتك": "Save character",
   "محفوظة": "Saved", "شكل عشوائي": "Random look",
