@@ -26,6 +26,8 @@ const GATE = { store: 'store', base: 'store', stats: 'stats', board: 'board' }, 
 const saved = (t) => { for (const e of document.querySelectorAll('.look-saved')) e.textContent = t; };
 const RANK = { home: 0, room: 1, battle: 2, offline: 3 };
 
+const BIN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.500h16M9 6.500V4.200h6v2.300M6.300 6.500l.9 13.300h9.600l.9-13.300M10 10.500v5.500M14 10.500v5.500"/></svg>';
+
 export class Home {
   // act: { play(mode), invite(friend), join(invite), canJoin(), room(), name(n), color(c), chime() }
   constructor(account, act) {
@@ -222,16 +224,19 @@ export class Home {
     return li;
   }
 
+  // سلة «إزالة» جنب الإشعار
+  drop(what, run) { const b = el('button', 'btn small drop'); b.innerHTML = BIN; b.title = 'إزالة'; b.setAttribute('aria-label', `إزالة إشعار ${what}`); b.onclick = () => { run(); this.act.audio?.click(); this.render(); }; return b; }
+
   // الجرس: دعوات اللعب وطلبات الصداقة ومعها أزرارها، وتحتها سجل اللي راح
   renderAlerts() {
     const box = $('alerts'), A = this.account; box.classList.toggle('hidden', !this.alerts); $('bell').setAttribute('aria-expanded', String(!!this.alerts));
     if (!this.alerts) return;
-    const N = this.notes, ul = el('ul', 'people'), old = N.past(), can = this.act.canJoin();
+    const N = this.notes, ul = el('ul', 'people'), old = N.past(), can = this.act.canJoin(), news = this.news.row();
     ul.append(...A.invites.map((i) => this.row(i, 'يدعوك تلعب معه', ...(can ? [this.button(i.id, 'انضم', () => this.answer(i, true), 'primary')] : []), this.button(i.id, 'ارفض', () => this.answer(i, false)))));
     ul.append(...A.requests.map((p) => this.row(p, 'يبي يضيفك', this.button(p.id, 'اقبل', () => A.addFriend(p.id), 'primary'), this.button(p.id, 'ارفض', () => A.removeFriend(p.id)))));
-    ul.append(...old.map((n) => { const li = this.row(n.p, noteText(n)); li.classList.add('past'); li.append(el('time', '', ago(n.at))); return li; }));
+    ul.append(...old.map((n) => { const li = this.row(n.p, noteText(n)); li.classList.add('past'); li.append(el('time', '', ago(n.at)), this.drop(n.p.name, () => N.remove(n))); return li; }));
     const at = box.querySelector('ul')?.scrollTop || 0;
-    box.replaceChildren(el('h3', '', 'الإشعارات'), this.news.row(), ul.childElementCount ? ul : el('p', 'note', 'ما عندك إشعارات')); ul.scrollTop = at; N.read();
+    box.replaceChildren(el('h3', '', 'الإشعارات'), ...(news ? [news] : []), ...(ul.childElementCount ? [ul] : news ? [] : [el('p', 'note', 'ما عندك إشعارات')])); ul.scrollTop = at; N.read();
   }
 
   // ترتيب اللاعبين: يتحدث وأنت فاتح الرئيسية أو صفحة الترتيب

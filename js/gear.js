@@ -8,7 +8,7 @@ const CLOTH = ['#5c6136', '#a08d5c', '#38485e', '#303336', '#c3cacc'], CHECK = [
 const HATS = [['beret', ['#2f5a2b', '#7c2520', '#2f4f7a', '#2a2c2e', '#a08d5c']], ['cap', []], ['field', CLOTH], ['helmet', CLOTH], ['shemagh', CHECK], ['hair', []]];
 // at: مكان الرقم. names: أسماء الخيارات. colors: ألوانها
 export const PARTS = {
-  skin: { at: 0, colors: SKIN.map((c) => c[0]) }, hat: { at: 1, names: ['بيريه', 'كاب ضابط', 'كاب ميداني', 'خوذة', 'شماغ', 'بدون قبعة'] }, hatColor: { at: 2 },
+  skin: { at: 0, colors: SKIN.map((c) => c[0]) }, hat: { at: 1, names: ['بريهه', 'كاب ضابط', 'كاب ميداني', 'خوذة', 'شماغ', 'بدون قبعة'] }, hatColor: { at: 2 },
   beard: { at: 3, names: ['بدون', 'خفيفة', 'شنب', 'لحية', 'لحية وشنب'] }, hair: { at: 4, colors: HAIR }, glasses: { at: 5, names: ['بدون', 'شمسية', 'نظر'] }, uniform: { at: 6, names: ['رملي', 'زيتي', 'كحلي', 'أسود', 'ثلجي', 'بني'] },
 };
 export const hatColors = (face) => HATS[face[1]][1], isCheck = (face) => HATS[face[1]][0] === 'shemagh';
@@ -23,7 +23,7 @@ export function wear(code) {
 
 export const drape = (id, line) => P('M-60-420C-92-360-96-300-84-246-60-232-40-250-30-286L30-286C40-250 60-232 84-246 96-300 92-360 60-420Z', `url(#sh${id})`, line);
 
-// ترجع true إذا القبعة من هنا، والبيريه وكاب الضابط يرسمهم cadre.js
+// ترجع true إذا القبعة من هنا، والبريهه وكاب الضابط يرسمهم cadre.js
 export function gear({ head, defs, hat, face, fx, id, line }) {
   if (hat === 'shemagh') { const w = face.hatColor; defs.append(S('pattern', { id: `sh${id}`, width: 15, height: 15, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, S('rect', { width: 15, height: 15, fill: '#f4efe4' }), P('M0 0h7v7H0ZM8 8h6v6H8Z', w), P('M7 3h8M3 7v8', 'none', { stroke: w, 'stroke-width': 1.6 }))); }
   if (face.stubble) head.append(P(`M-56-366C-54-332-34-313 0-313S54-332 56-366C48-346 ${30 + fx}-342 ${fx}-342S-48-346-56-366Z`, face.hair, { opacity: 0.26 }));

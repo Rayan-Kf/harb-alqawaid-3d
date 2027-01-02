@@ -1,6 +1,8 @@
-// سجل الإشعارات: دعوات اللعب، ومين قبل صداقتك، ومين رفض دعوتك. ينحفظ في الجهاز لحساب واحد، آخر 20
+// سجل الإشعارات: دعوات اللعب، ومين قبل صداقتك، ومين رفض دعوتك. ينحفظ في الجهاز لحساب واحد، آخر 20.
+// كل إشعار يروح بعد يوم، أو إذا ضغط «إزالة»
 import { store } from './ui.js';
 
+export const DAY = 864e5;
 const KEY = '7rb.notes', MAX = 20, card = (p) => ({ id: p.id, name: p.name, color: p.color, flag: p.flag });
 const TEXT = { invite: 'فاتتك دعوته للعب', joined: 'دعاك ولعبت معه', refused: 'رفضت دعوته', friend: 'صرتوا أصدقاء', declined: 'رفض دعوتك للعب' };
 
@@ -29,7 +31,9 @@ export class Notes {
   // رد على الدعوة: انضم أو رفض
   answered(i, yes) { const n = this.list.find((x) => x.key === `${i.id}:${i.at}`); if (n) { n.k = yes ? 'joined' : 'refused'; n.read = true; this.save(); } }
   // اللي راحت. الدعوة الشغالة تطلع لحالها فوق ومعها أزرارها
-  past() { return this.list.filter((n) => !(n.k === 'invite' && this.live?.has(n.key))); }
+  past() { return this.list.filter((n) => !n.gone && Date.now() - n.at < DAY && !(n.k === 'invite' && this.live?.has(n.key))); }
+  // يبقى مسجّل إنه انشال، عشان ما يرجع مع المزامنة الجاية
+  remove(n) { n.gone = n.read = true; this.save(); }
   get unread() { return this.past().filter((n) => !n.read).length; }
   read() { if (!this.unread) return; for (const n of this.past()) n.read = true; this.save(); }
 }
