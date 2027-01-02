@@ -1,4 +1,4 @@
-// جيم جديد مع نفس الخصم بعد اللعب العشوائي: لازم الاثنين يضغطون، وإذا واحد طلع خلاص. الروبوت يوافق دايم.
+// جولة جديدة مع نفس الخصم بعد اللعب العشوائي: لازم الاثنين يضغطون، وإذا واحد طلع خلاص. الروبوت يوافق دايم.
 import { Duel } from './duel.js';
 import { Hooks } from './hooks.js';
 import { Guard } from './guard.js';
@@ -40,8 +40,8 @@ export class Rematch {
     $('result-again').classList.toggle('primary', !show);
     if (!this.on) return;
     b.disabled = this.mine; b.classList.toggle('rev', this.hooks.lost && !this.mine);
-    b.textContent = this.mine ? `ننتظر ${this.name()}` : this.hooks.lost ? `خذ ثارك من ${this.name()}` : 'جيم جديد مع نفس الخصم';
-    const text = this.gone ? `${this.name()} طلع` : this.mine ? 'إذا وافق خصمك تبدأون على طول' : this.foe ? `${this.name()} يبي جيم جديد معك` : '';
+    b.textContent = this.mine ? `ننتظر ${this.name()}` : this.hooks.lost ? `خذ ثارك من ${this.name()}` : 'جولة جديدة مع نفس الخصم';
+    const text = this.gone ? `${this.name()} طلع` : this.mine ? 'إذا وافق خصمك تبدأون على طول' : this.foe ? `${this.name()} يبي جولة جديدة معك` : '';
     note.textContent = text; note.classList.toggle('hidden', !text);
   }
 
