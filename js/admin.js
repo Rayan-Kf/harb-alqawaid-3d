@@ -1,6 +1,7 @@
 // صفحة الأدمن: مفاتيح تشغّل وتقفل أشياء في اللعبة عند كل اللاعبين.
 // السيرفر هو اللي يقرر مين الأدمن (عمود admin في جدول اللاعبين) ويتأكد في كل ضغطة، فإظهار الصفحة لحاله ما يعطي أحد صلاحية.
 import { errorText } from './account.js';
+import { rescueRow } from './rescue.js';
 
 // وضع الأدمن: في هالجهاز بس. وهو شغال كل جولة ضد البوت بلا حدود وما تنحسب، وكل أشكال المتجر مفتوحة.
 // ما يلمس الحساب أبداً: الشكل المستعار محفوظ هنا، فإذا انقفل يرجع كل شي مثل ما هو في السيرفر.
@@ -43,7 +44,7 @@ export class Admin {
       row.className = 'admin-row'; label.className = 'toggle'; box.type = 'checkbox'; box.id = `admin-${key}`; title.textContent = name; state.className = 'admin-state'; note.className = 'note'; note.textContent = about;
       label.append(box, knob, title, state); row.append(label, note); this.boxes[key] = { box, state };
       box.onchange = () => this.flip(key, box.checked); return row;
-    }), this.duoRow(), this.cupRow(), this.directRow());
+    }), this.duoRow(), this.cupRow(), this.directRow(), rescueRow(account, audio));
   }
 
   // 2 ضد 2: مقفل، أو الأدمن يجربه لحاله، أو للكل

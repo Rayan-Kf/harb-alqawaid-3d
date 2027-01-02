@@ -58,7 +58,7 @@ export function streakBox(r) {
   const total = lost ? r.was : r.streak, left = n < 3 ? 3 - n : 5 - n, goal = money(n < 3 ? AT[3] : AT[5]), box = el('div', `streak${lost ? ' lost' : ''}`), p = el('p'), row = el('div', 'steps'), u = el('u'), gifts = el('div', 'gifts');
   p.append(el('b', '', lost ? 'انكسرت سلسلتك' : total === 1 ? 'بدأت سلسلتك!' : `${total > 10 ? `${total} انتصار` : wins(total)} ورا بعض!`), el('span', '', r.prize ? `أخذت ${money(r.prize)} عملة` : lost ? (left ? `كان باقي لك ${wins(left)} على ${goal} عملة` : `كانت ${wins(total)}`) : `باقي لك ${wins(left)} على ${goal} عملة`));
   u.style.width = `${(n - 1) * 25}%`; row.append(u, ...[1, 2, 3, 4, 5].map((i) => el('i', `${i <= n ? 'on' : ''}${AT[i] ? ' big' : ''}`, i > n ? i : lost && i === n ? '✕' : lost ? i : '✓')));
-  for (const [i, text] of [[3, `${money(AT[3])} عملة`], [5, `${money(AT[5])} عملة وشارة نار`]]) { const g = el('span', !lost && n >= i ? 'got' : ''); g.append(el('small', '', `فوز ${i}`), el('b', '', text)); gifts.append(g); }
+  for (const [i, text] of [[3, `${money(AT[3])} عملة`], [5, `${money(AT[5])} عملة وعلامة نار`]]) { const g = el('span', !lost && n >= i ? 'got' : ''); g.append(el('small', '', `فوز ${i}`), el('b', '', text)); gifts.append(g); }
   box.append(p, row, gifts); return box;
 }
 
